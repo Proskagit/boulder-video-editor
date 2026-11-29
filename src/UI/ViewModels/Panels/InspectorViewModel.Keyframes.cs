@@ -17,7 +17,10 @@ namespace AiVideoEditor.UI.ViewModels.Panels;
 public sealed partial class InspectorViewModel
 {
     private TransformKeyframeEditor? _keyframeEditor;
-    private TransformKeyframeEditor KeyframeEditor => _keyframeEditor ??= new TransformKeyframeEditor(_edit, () => _rate);
+    private TransformKeyframeEditor KeyframeEditor => _keyframeEditor ??= new TransformKeyframeEditor(_edit, () => _rate)
+    {
+        DrawnScaleAt = (clip, source) => FollowFramingAt?.Invoke(clip, source)?.Scale   // D080 amendment 3
+    };
 
     /// <summary>Moves the playhead to the previous (-1) / next (+1) keyframe of the clip; set by the main window.</summary>
     public Func<int, bool>? GoToKeyframe { get; set; }

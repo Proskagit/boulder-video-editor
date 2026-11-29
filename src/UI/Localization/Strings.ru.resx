@@ -3398,9 +3398,6 @@
   <data name="Inspector_FollowOffsetTip" xml:space="preserve">
     <value>Где стоит скалолаз в кадре на участке слежения под указателем, в пикселях от центра (+X вправо, +Y вниз). Или тяните кадр в Preview.</value>
   </data>
-  <data name="Transform_CropOnFollow" xml:space="preserve">
-    <value>Обрезка — не на кадре участка слежения (там картинку двигает слежение): поставьте указатель вне участков</value>
-  </data>
   <data name="Inspector_PlateCorner" xml:space="preserve">
     <value>Угол плашки</value>
   </data>

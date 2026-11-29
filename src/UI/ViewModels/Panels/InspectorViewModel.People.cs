@@ -127,8 +127,10 @@ public sealed partial class InspectorViewModel
             var scaled = clip is null ? -1 : FollowScalePart(clip);
             var part = scaled >= 0 ? clip!.Follow!.Parts[scaled] : null;
             HasFollowScale = part is not null;
+            // D080 amendment 3: a part with keyframes shows the state of its keyframes on the playhead's frame.
+            if (part is { Keyframes: not null } && ScaleState(clip!, scaled) is { } keyed) part = keyed;
             FollowDynamicScale = part?.DynamicScale == true;
-            FollowScaleIsAuto = part?.Zoom is null;
+            FollowScaleIsAuto = part?.Zoom is null || part.Keyframes is not null && part.Zoom == FollowZoom.AutoZoom;
             FollowScalePercent = part is { DynamicScale: true } ? Math.Round((decimal)(part.Zoom ?? FollowZoom.AutoZoom) * 100) : null;
         }
         finally
@@ -197,16 +199,43 @@ public sealed partial class InspectorViewModel
 
     private bool CanResetFollowScale() => !FollowScaleIsAuto;
 
-    /// <summary>One change of the part the offset fields show (one undo step).</summary>
+    /// <summary>One change of the part under the playhead (one undo step). D080 amendment 3 (the owner: the dynamic scale kept in
+    /// the keyframes): on a part with keyframes the change goes into its keyframe on the playhead's frame (a new one there when
+    /// none) — the dynamic scale and its zoom, or the static scale the picture has there when it is turned off.</summary>
     private void EditFollowPart(Func<FollowPart, FollowPart> change, Core.Interfaces.ClipPropertyGesture? gesture = null)
     {
         if (_syncing || PeopleClip is not VideoClip { Follow: { } follow } clip || RejectWhileLocked()) return;
         var index = FollowScalePart(clip);
         if (index < 0) return;
+        if (follow.Parts[index].Keyframes is not null && ScaleState(clip, index) is { } state)
+        {
+            var changed = change(state);
+            if (changed == state) return;
+            var owner = new UI.Services.KeyframeOwner(clip.Id, index);
+            var frame = KeyframeFrame(clip);
+            var shown = KeyframeEditor.ValueAt(clip, owner, frame);
+            var scale = shown.Scale;
+            if (!changed.DynamicScale && state.DynamicScale && PlayheadSourceTime(clip) is { } at && FollowFramingAt?.Invoke(clip, at) is { } drawn)
+                scale = Math.Clamp(drawn.Scale, ClipPropertyLimits.MinScale, ClipPropertyLimits.MaxScale);   // no jump where it turns off
+            var value = shown with { Scale = scale, Zoom = changed.DynamicScale ? changed.Zoom ?? FollowZoom.AutoZoom : null };
+            Apply(KeyframeEditor.SetValue(clip, owner, frame, value, gesture));
+            return;
+        }
         var part = change(follow.Parts[index]);
         if (part == follow.Parts[index]) return;
         Apply(_edit.SetClipFollow(clip.Id, follow.WithPart(index, part), gesture: gesture));
     }
+
+    /// <summary>D080 amendment 3: a keyframed part's scale state on the playhead's frame, as a part (its switch and its zoom).</summary>
+    private FollowPart? ScaleState(VideoClip clip, int index)
+    {
+        var part = clip.Follow!.Parts[index];
+        var shown = KeyframeEditor.ValueAt(clip, new UI.Services.KeyframeOwner(clip.Id, index), KeyframeFrame(clip));
+        return part with { DynamicScale = shown.Zoom is not null, Zoom = shown.Zoom };
+    }
+
+    /// <summary>D080 amendment 3: where Follow draws the clip at a source time (wired by the main window), or null.</summary>
+    public Func<VideoClip, MediaTime, VisualProperties?>? FollowFramingAt { get; set; }
 
     /// <summary>D080 (the owner's answer to Q3): a new followed part has the dynamic scale on unless the clip was scaled by
     /// hand — then Follow keeps that scale and only centres the climber.</summary>

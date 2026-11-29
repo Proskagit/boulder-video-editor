@@ -43,7 +43,8 @@ public sealed record FollowPart(MediaTime? From = null, MediaTime? To = null, Me
     /// (<see cref="TransformValue.X"/> / <see cref="TransformValue.Y"/>, as <see cref="OffsetX"/> / <see cref="OffsetY"/>) and
     /// the picture's scale while the part follows; null — the static offset and the clip's own scale.</summary>
     public TransformValue FramingAt(MediaTime time, double clipScale) =>
-        Keyframes is { } keys ? keys.At(time) : new TransformValue(OffsetX, OffsetY, clipScale);
+        Keyframes is { } keys ? keys.At(time)
+            : new TransformValue(OffsetX, OffsetY, clipScale, DynamicScale ? Zoom ?? People.FollowZoom.AutoZoom : null);
 
     public bool HasTarget => TargetTime is not null && TargetPoint is not null;
 

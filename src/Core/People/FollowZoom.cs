@@ -6,27 +6,39 @@ using AiVideoEditor.Core.Entities;
 namespace AiVideoEditor.Core.People;
 
 /// <summary>
-/// D080 §3: a followed part's dynamic scale — the picture's <see cref="VisualProperties.Scale"/> per analysed frame of the
-/// trajectory, at <see cref="Zoom"/> over the starting frame on average (amendment 1). <see cref="At"/> interpolates linearly between
-/// the analysed frames (values never below the fill stay above it between them), holding the first / last value outside them.
-/// Immutable, read from any thread (the export's parallel rasterizers).
+/// D080 §3: a followed part's dynamic scale per analysed frame — amendment 3: kept independent of the zoom (<see cref="UnitLogs"/>:
+/// the logarithm of the scale at zoom 1, smoothed), so a keyframe can set its own zoom: <see cref="At(MediaTime, double)"/> is
+/// <c>exp(unit) × zoom</c> clamped to [<see cref="Floor"/>, <see cref="Ceiling"/>] (never a black border); <see cref="At(MediaTime)"/> at
+/// the part's own <see cref="Zoom"/>. Linear between the analysed frames, the ends held. Immutable, read from any thread.
 /// </summary>
-public sealed record FollowZoomCurve(ImmutableArray<MediaTime> Times, ImmutableArray<double> Scales, double Zoom, bool IsAuto)
+public sealed record FollowZoomCurve(ImmutableArray<MediaTime> Times, ImmutableArray<double> UnitLogs, double Floor, double Ceiling, double Zoom, bool IsAuto)
 {
-    public double At(MediaTime time)
+    /// <summary>The scale per analysed frame at the part's own zoom.</summary>
+    public ImmutableArray<double> Scales => UnitLogs.Select(l => Clamp(Math.Exp(l) * Zoom)).ToImmutableArray();
+
+    public double At(MediaTime time) => At(time, Zoom);
+
+    public double At(MediaTime time, double zoom)
     {
-        if (time <= Times[0]) return Scales[0];
-        if (time >= Times[^1]) return Scales[^1];
-        int lo = 0, hi = Times.Length - 1;
-        while (hi - lo > 1)
+        double unit;
+        if (time <= Times[0]) unit = UnitLogs[0];
+        else if (time >= Times[^1]) unit = UnitLogs[^1];
+        else
         {
-            var mid = (lo + hi) / 2;
-            if (Times[mid] <= time) lo = mid; else hi = mid;
+            int lo = 0, hi = Times.Length - 1;
+            while (hi - lo > 1)
+            {
+                var mid = (lo + hi) / 2;
+                if (Times[mid] <= time) lo = mid; else hi = mid;
+            }
+            var span = (Times[hi] - Times[lo]).Ticks;
+            var f = span > 0 ? (time - Times[lo]).Ticks / (double)span : 0;
+            unit = UnitLogs[lo] + (UnitLogs[hi] - UnitLogs[lo]) * f;
         }
-        var span = (Times[hi] - Times[lo]).Ticks;
-        var f = span > 0 ? (time - Times[lo]).Ticks / (double)span : 0;
-        return Scales[lo] + (Scales[hi] - Scales[lo]) * f;
+        return Clamp(Math.Exp(unit) * zoom);
     }
+
+    private double Clamp(double scale) => Math.Clamp(scale, Floor, Math.Max(Floor, Ceiling));
 }
 
 /// <summary>
@@ -85,16 +97,36 @@ public static class FollowZoom
         var inPart = Enumerable.Range(0, heights.Length).Where(i => times[i] >= from && times[i] <= to).ToList();
         if (inPart.Count == 0) inPart = Enumerable.Range(0, heights.Length).ToList();
         var reference = inPart.Average(i => Math.Log(heights[i]));
-        var (lo, hi) = (Math.Log(fill), Math.Log(Math.Max(fill, ClipPropertyLimits.MaxScale)));
+        // Amendment 3: the curve at zoom 1 (a keyframe sets its own zoom); the limits clamp the scale drawn.
         var logs = new double[heights.Length];
         for (var i = 0; i < heights.Length; i++)
-            logs[i] = Math.Clamp(Math.Log(start * used) + Compensation * (reference - Math.Log(heights[i])), lo, hi);
+            logs[i] = Math.Log(start) + Compensation * (reference - Math.Log(heights[i]));
         var sigma = new MediaTime((long)(FollowSettings.SigmaOf(smoothness).Ticks * SmoothingFactor));
         var smoothed = FollowCamera.Smooth(times, logs, sigma);
-        // Only rounding is corrected here: the mean of clamped logarithms is already within the limits.
-        var scales = smoothed.Select(l => Math.Clamp(Math.Exp(l), fill, Math.Max(fill, ClipPropertyLimits.MaxScale))).ToImmutableArray();
-        return new FollowZoomCurve(times, scales, used, isAuto);
+        return new FollowZoomCurve(times, smoothed, fill, ClipPropertyLimits.MaxScale, used, isAuto);
     }
+
+    /// <summary>
+    /// D080 amendment 3 (the owner: the dynamic scale kept in the part's keyframes): the picture's scale of a followed part at
+    /// <paramref name="time"/>. With keyframes, between two of them the scale passes from the earlier one's to the later one's — a
+    /// dynamic keyframe's scale is the curve at its zoom, a static one's its Scale (so a dynamic stretch ends into a static scale
+    /// smoothly); without keyframes the curve at the part's zoom when <paramref name="dynamic"/>, else the clip's own scale.
+    /// <paramref name="staticScale"/> overrides a static keyframe's scale (the crop camera's zoom: 1).
+    /// </summary>
+    public static double ScaleAt(TransformKeyframes? keys, FollowZoomCurve? curve, bool dynamic, MediaTime time, double ownScale, double? staticScale = null)
+    {
+        if (keys is not null)
+        {
+            var (a, b, f) = keys.Segment(time);
+            double Of(TransformKeyframe k) => k.Zoom is { } z && curve is not null ? curve.At(time, z) : staticScale ?? k.Scale;
+            var sa = Of(a);
+            return f <= 0 ? sa : sa + (Of(b) - sa) * f;
+        }
+        return dynamic && curve is not null ? curve.At(time) : staticScale ?? ownScale;
+    }
+
+    /// <summary>Whether a part uses the dynamic scale anywhere (its own switch or a keyframe's zoom).</summary>
+    public static bool UsesDynamic(FollowPart part) => part.DynamicScale || part.Keyframes?.Keys.Any(k => k.Zoom is not null) == true;
 
     /// <summary>Whether the user has scaled the clip by hand (D080, the owner's answer to Q3): its own scale is neither «Вписать»
     /// nor «Заполнить», or its keyframes change the scale — then a new followed part keeps that scale and only centres the

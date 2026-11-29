@@ -3394,9 +3394,6 @@ If you don't save, your changes will be lost.</value>
   <data name="Inspector_FollowOffsetTip" xml:space="preserve">
     <value>Where the climber stands in the frame on the followed part under the playhead, in pixels from the centre (+X right, +Y down). Or drag the frame in the Preview.</value>
   </data>
-  <data name="Transform_CropOnFollow" xml:space="preserve">
-    <value>Crop — not on a frame of a followed part (Follow moves the picture there): put the playhead outside the parts</value>
-  </data>
   <data name="Inspector_PlateCorner" xml:space="preserve">
     <value>Plate corner</value>
   </data>

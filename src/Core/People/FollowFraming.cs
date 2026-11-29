@@ -127,7 +127,8 @@ public sealed record FollowFramingPart(int Index, FollowPath Path, MediaTime Fro
     public TransformValue FramingAt(MediaTime time, double clipScale)
     {
         var framing = Keyframes is { } keys ? keys.At(time) : new TransformValue(OffsetX, OffsetY, clipScale);
-        return Zoom is { } zoom ? framing with { Scale = zoom.At(time) } : framing;
+        // D080 amendment 3: the keyframes' scale passes between dynamic and static keyframes.
+        return Zoom is null && Keyframes is null ? framing : framing with { Scale = FollowZoom.ScaleAt(Keyframes, Zoom, Zoom is not null, time, clipScale) };
     }
 }
 

@@ -848,4 +848,8 @@ internal sealed class KeyframeDto
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public KeyframeEasing? Easing { get; set; }
+
+    /// <summary>Format v30 (D080 amendment 3): a followed part's keyframe with «Динамический масштаб» — its zoom (absent: static).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? Zoom { get; set; }
 }

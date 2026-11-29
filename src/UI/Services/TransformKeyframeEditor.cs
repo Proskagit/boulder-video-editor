@@ -57,6 +57,9 @@ public sealed class TransformKeyframeEditor
     /// <summary>New keyframe ids (tests).</summary>
     public Func<Guid> NewId { get; set; } = Guid.NewGuid;
 
+    /// <summary>D080 amendment 3: the scale Follow draws a clip at a source time (wired from the people analyses), or null.</summary>
+    public Func<VideoClip, MediaTime, double?>? DrawnScaleAt { get; set; }
+
     private FrameRate Rate => _rate();
 
     // ---- time --------------------------------------------------------------------------------------------------------
@@ -101,7 +104,16 @@ public sealed class TransformKeyframeEditor
         var source = SourceAt(clip, frame);
         var own = VisualProperties.At(clip, source)!.Value;
         if (owner.FollowPart is { } part && clip.Follow is { } follow && part < follow.Parts.Length)
-            return follow.Parts[part].FramingAt(source, own.Scale);
+        {
+            var value = follow.Parts[part].FramingAt(source, own.Scale);
+            // D080 amendment 3 (review): between a dynamic and a static keyframe the picture's scale is a blend of the climber
+            // curve and the static scale — the frame's value is the static scale actually drawn there, so a keyframe added or
+            // edited there keeps the picture as it is.
+            if (follow.Parts[part].Keyframes is { } keys && keys.Segment(source) is var (a, b, f) && f > 0 && (a.Zoom is null) != (b.Zoom is null)
+                && DrawnScaleAt?.Invoke(clip, source) is { } drawn)
+                value = value with { Scale = Math.Clamp(drawn, ClipPropertyLimits.MinScale, ClipPropertyLimits.MaxScale), Zoom = null };
+            return value;
+        }
         return new TransformValue(own.PositionX, own.PositionY, own.Scale);
     }
 
@@ -233,8 +245,12 @@ public sealed class TransformKeyframeEditor
         var gesture = new ClipPropertyGesture("Delete Keyframe");
         if (keys.Without(id) is { } rest) return Write(clip, owner, rest, gesture);
         if (owner.FollowPart is { } part && clip.Follow is { } follow)
-            return _edit.SetClipFollow(clip.Id, follow.WithPart(part, follow.Parts[part] with { Keyframes = null, OffsetX = key.X, OffsetY = key.Y }),
-                gesture: gesture);
+            // D080 amendment 3 (review): the last keyframe's dynamic scale stays the part's own (the picture keeps it).
+            return _edit.SetClipFollow(clip.Id, follow.WithPart(part, follow.Parts[part] with
+                {
+                    Keyframes = null, OffsetX = key.X, OffsetY = key.Y, DynamicScale = key.Zoom is not null,
+                    Zoom = key.Zoom ?? follow.Parts[part].Zoom
+                }), gesture: gesture);
         var visual = VisualProperties.Of(clip)!.Value;
         return _edit.SetClipProperties(clip.Id, new ClipPropertyChange
         {

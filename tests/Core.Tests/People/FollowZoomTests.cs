@@ -247,9 +247,11 @@ public class FollowZoomTests
         var resolution = FollowResolution.For(clip, FollowSettings.Whole(), Tracks(frames), Landscape, Source4K);
         Assert.Equal(FollowState.Following, resolution.State);
         Assert.True(resolution.Parts[0].AutoChosen);
-        // An uncropped clip keeps D061's rule: two as near — the user picks.
+        // D080 amendment 3 (the owner): an uncropped clip too.
         var whole = new VideoClip { MediaAssetId = Guid.NewGuid(), Duration = MediaTime.FromSeconds(10), SourceOut = MediaTime.FromSeconds(10), Scale = 1.5 };
-        Assert.Equal(FollowState.NeedsTarget, FollowResolution.For(whole, FollowSettings.Whole(), Tracks(frames), Landscape, Source4K).State);
+        var uncropped = FollowResolution.For(whole, FollowSettings.Whole(), Tracks(frames), Landscape, Source4K);
+        Assert.Equal(FollowState.Following, uncropped.State);
+        Assert.True(uncropped.Parts[0].AutoChosen);
     }
 
     [Fact]
@@ -289,14 +291,39 @@ public class FollowZoomTests
     {
         var frames = Enumerable.Range(0, 101).Select(i => new[] { Person(0.5, 0.5, w: 0.15, h: 0.3) }).ToArray();
         var clip = new VideoClip { MediaAssetId = Guid.NewGuid(), Duration = MediaTime.FromSeconds(10), SourceOut = MediaTime.FromSeconds(10) };
-        var keys = new TransformKeyframes(ImmutableArray.Create(new TransformKeyframe(Guid.NewGuid(), S(0), 100, 0, 3)));
-        var follow = new FollowSettings(ImmutableArray.Create(new FollowPart(Keyframes: keys, DynamicScale: true, Zoom: 1.5)));
+        // D080 amendment 3: the keyframe holds the dynamic scale (its zoom), not the part.
+        var keys = new TransformKeyframes(ImmutableArray.Create(new TransformKeyframe(Guid.NewGuid(), S(0), 100, 0, 3, Zoom: 1.5)));
+        var follow = new FollowSettings(ImmutableArray.Create(new FollowPart(Keyframes: keys)));
         var resolution = FollowResolution.For(clip, follow, Tracks(frames), Landscape, Source4K);
         var v = resolution.Framing!.At(S(5));
-        Assert.Equal(1.5, v.Scale, 3);                                    // the curve's, not the keyframe's 3
+        Assert.Equal(1.5, v.Scale, 3);                                    // the curve at the keyframe's zoom, not its static 3
         // The climber (x 0.5 of the source) stands 100 px right of the canvas centre, as the key puts him.
         var g = CompositionMath.Layout(Landscape, Source4K, v);
         Assert.Equal(960 + 100, g.Transform.Apply(new PointD(0.5 * Source4K.Width, 0.5 * Source4K.Height)).X, 0);
+    }
+
+    [Fact]
+    public void The_dynamic_scale_of_one_keyframe_passes_into_the_static_scale_of_the_next()
+    {
+        // D080 amendment 3 (the owner): dynamic up to a keyframe, static after it — the scale passes between them, no jump.
+        var frames = Enumerable.Range(0, 101).Select(i => new[] { Person(0.5, 0.5, w: 0.15, h: 0.3) }).ToArray();
+        var clip = new VideoClip { MediaAssetId = Guid.NewGuid(), Duration = MediaTime.FromSeconds(10), SourceOut = MediaTime.FromSeconds(10) };
+        var keys = new TransformKeyframes(ImmutableArray.Create(
+            new TransformKeyframe(Guid.NewGuid(), S(2), 0, 0, 1, Zoom: 1.6),
+            new TransformKeyframe(Guid.NewGuid(), S(8), 0, 0, 1.2)));
+        var resolution = FollowResolution.For(clip, FollowSettings.Of(new FollowPart(Keyframes: keys)), Tracks(frames), Landscape, Source4K);
+        var f = resolution.Framing!;
+        Assert.Equal(1.6, f.At(S(2)).Scale, 3);                           // the dynamic keyframe: the curve at its zoom
+        Assert.Equal(1.4, f.At(S(5)).Scale, 3);                           // half-way
+        Assert.Equal(1.2, f.At(S(8)).Scale, 3);                           // the static keyframe
+        Assert.Equal(1.2, f.At(S(9.5)).Scale, 3);                         // static after it
+        var previous = f.At(S(2)).Scale;
+        for (var t = 2.0; t <= 8; t += 1 / 30.0)
+        {
+            var s = f.At(S(t)).Scale;
+            Assert.True(Math.Abs(s - previous) < 0.01, $"{t:F2} s");
+            previous = s;
+        }
     }
 
     [Fact]

@@ -302,6 +302,16 @@ public sealed class MainWindowViewModel : ViewModelBase
     {
         Inspector.People = people;
         if (people is null) return;
+        // D080 amendment 3: the scale Follow draws, for a keyframe where the dynamic scale is turned off.
+        Inspector.FollowFramingAt = (clip, sourceTime) =>
+        {
+            var project = _projectService.Current;
+            if (clip.Follow is not { } follow || !people.Analyses.Tracks.TryGetValue(clip.MediaAssetId, out var tracks) ||
+                Core.Playback.PlaybackSnapshotBuilder.DisplaySize(project.MediaAssets.FirstOrDefault(a => a.Id == clip.MediaAssetId)?.Metadata) is not { } source)
+                return null;
+            var canvas = new Core.Composition.FrameSize(project.Settings.FrameWidth, project.Settings.FrameHeight);
+            return Core.People.FollowResolution.For(clip, follow, tracks, canvas, source).Framing?.At(sourceTime);
+        };
         if (Inspector.HoldMarkup is { } markup)
         {
             markup.FollowPositionAt = (clip, sourceTime) =>

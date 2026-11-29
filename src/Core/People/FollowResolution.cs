@@ -91,11 +91,12 @@ public sealed record FollowResolution(FollowState State, FollowTrajectory? Traje
             // D080 amendment 2 (the owner's project: two cropped halves stayed «pick a climber»): on a cropped clip only the
             // people inside its window count, and when two there are about as near — or nobody is there at the part's start —
             // the most prominent (where somebody is first seen) is followed anyway, marked chosen automatically (the user may
-            // pick another). An uncropped clip keeps D061's rule (several as near: the user picks).
+            // pick another). D080 amendment 3 (the owner): an uncropped clip too (D061's «several as near: the user picks» is
+            // replaced — Follow always follows somebody when somebody is seen).
             else if (FollowTarget.AutoTrack(tracks, from, to, region) is { } only) trajectory = FollowTarget.Resolve(tracks, only);
             else if ((FollowTarget.Prominent(tracks, from, to, region)
-                      ?? (region is null ? null : FollowTarget.Prominent(tracks, from, to, region, anyway: true))
-                      ?? (region is not null && FollowTarget.FirstSeen(tracks, from, to, region) is { } first
+                      ?? FollowTarget.Prominent(tracks, from, to, region, anyway: true)
+                      ?? (FollowTarget.FirstSeen(tracks, from, to, region) is { } first
                           ? FollowTarget.Prominent(tracks, first, to, region, anyway: true) : null)) is { } prominent)
             {
                 trajectory = FollowTarget.Resolve(tracks, prominent);
@@ -119,15 +120,16 @@ public sealed record FollowResolution(FollowState State, FollowTrajectory? Traje
             // D080 amendment 1: a cropped clip — the crop camera (the window stays, the crop follows the climber).
             if (FollowCropCamera.IsCropMode(visual))
             {
-                var cropZoom = part.DynamicScale
+                var cropZoom = FollowZoom.UsesDynamic(part)
                     ? FollowZoom.Solve(trajectory, from, to, canvas, source, visual, 1, part.Zoom, follow.Smoothness, floor: 1)
                     : null;
+                if (!part.DynamicScale && part.Keyframes is null) cropZoom = null;
                 var (cropPath, why) = FollowCropCamera.Solve(trajectory, canvas, source, visual, follow.Smoothness, t =>
                 {
                     var own = TransformKeyframes.Apply(visual, clip.Keyframes, t);
                     var f = part.FramingAt(t, own.Scale);
                     return (f.X, f.Y);
-                }, cropZoom);
+                }, part.Keyframes is null && !part.DynamicScale ? null : cropZoom, part.Keyframes);
                 if (cropPath is null) unavailable = why;
                 else
                 {
@@ -141,7 +143,7 @@ public sealed record FollowResolution(FollowState State, FollowTrajectory? Traje
                 continue;
             }
             // D080: the dynamic scale — the part's own scale per frame, so the climber keeps his share of the frame.
-            var zoom = part.DynamicScale
+            var zoom = FollowZoom.UsesDynamic(part)
                 ? FollowZoom.Solve(trajectory, from, to, canvas, source, visual, TransformKeyframes.Apply(visual, clip.Keyframes, from).Scale,
                     part.Zoom, follow.Smoothness)
                 : null;
@@ -149,7 +151,9 @@ public sealed record FollowResolution(FollowState State, FollowTrajectory? Traje
             {
                 var own = TransformKeyframes.Apply(visual, clip.Keyframes, t);
                 var framing = part.FramingAt(t, own.Scale);
-                return (zoom is null ? framing : framing with { Scale = zoom.At(t) }, own.PositionX, own.PositionY);
+                // D080 amendment 3: a keyframe's dynamic scale, or the part's own; static keyframes their Scale.
+                var scale = FollowZoom.ScaleAt(part.Keyframes, zoom, part.DynamicScale, t, own.Scale);
+                return (framing with { Scale = scale }, own.PositionX, own.PositionY);
             };
             var (path, reason) = FollowCamera.Solve(trajectory, canvas, source, visual, follow.Smoothness, part.OffsetX, part.OffsetY, framingAt);
             if (path is null) unavailable = reason;

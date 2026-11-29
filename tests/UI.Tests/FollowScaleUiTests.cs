@@ -1,5 +1,6 @@
 using AiVideoEditor.Core.Common;
 using AiVideoEditor.Core.Entities;
+using AiVideoEditor.Core.People;
 using AiVideoEditor.Project;
 using AiVideoEditor.Timeline;
 using AiVideoEditor.UI.Common;
@@ -87,6 +88,71 @@ public sealed class FollowScaleUiTests
         _undo.Undo();
         Assert.Null(clip.Follow!.Parts[0].Zoom);                              // back to the automatic one in one step
         Assert.True(clip.Follow.Parts[0].DynamicScale);
+    }
+
+    [Fact]
+    public void On_a_part_with_keyframes_the_switch_and_the_zoom_go_into_the_keyframe_on_the_playhead()
+    {
+        // D080 amendment 3 (the owner): the dynamic scale kept per keyframe — on at one keyframe, off at the next.
+        var (inspector, clip) = Shown(scale: 1);
+        var keys = new AiVideoEditor.Core.Composition.TransformKeyframes(System.Collections.Immutable.ImmutableArray.Create(
+            new AiVideoEditor.Core.Composition.TransformKeyframe(Guid.NewGuid(), MediaTime.FromSeconds(4), 0, 0, 1)));
+        Assert.True(_edit.SetClipFollow(clip.Id, FollowSettings.Of(new FollowPart(Keyframes: keys))).Success);
+        Reshow();                                                               // the playhead at 4 s: on the keyframe
+        Assert.True(inspector.HasFollowScale);
+        Assert.False(inspector.FollowDynamicScale);
+
+        inspector.FollowDynamicScale = true;
+        Reshow();
+        var key = Assert.Single(clip.Follow!.Parts[0].Keyframes!.Keys);
+        Assert.Equal(FollowZoom.AutoZoom, key.Zoom);
+        Assert.False(clip.Follow.Parts[0].DynamicScale);                        // the part's own switch untouched
+        Assert.True(inspector.FollowDynamicScale);
+        Assert.Equal(120m, inspector.FollowScalePercent);
+
+        inspector.FollowScalePercent = 150;
+        Reshow();
+        Assert.Equal(1.5, clip.Follow!.Parts[0].Keyframes!.Keys[0].Zoom);
+
+        inspector.FollowDynamicScale = false;
+        Reshow();
+        Assert.Null(clip.Follow!.Parts[0].Keyframes!.Keys[0].Zoom);
+    }
+
+    [Theory]
+    [InlineData(true)]     // dynamic → static
+    [InlineData(false)]    // static → dynamic
+    public void A_keyframe_added_between_a_dynamic_and_a_static_one_keeps_the_scale_drawn_there(bool dynamicFirst)
+    {
+        // D080 amendment 3 (review): the frame's value there is the scale Follow draws (the blend), static — no jump.
+        var (_, clip) = Shown(scale: 1);
+        var keys = new AiVideoEditor.Core.Composition.TransformKeyframes(System.Collections.Immutable.ImmutableArray.Create(
+            new AiVideoEditor.Core.Composition.TransformKeyframe(Guid.NewGuid(), MediaTime.FromSeconds(2), 0, 0, 1, Zoom: dynamicFirst ? 1.6 : null),
+            new AiVideoEditor.Core.Composition.TransformKeyframe(Guid.NewGuid(), MediaTime.FromSeconds(8), 0, 0, 1.2, Zoom: dynamicFirst ? null : 1.6)));
+        Assert.True(_edit.SetClipFollow(clip.Id, FollowSettings.Of(new FollowPart(Keyframes: keys))).Success);
+        var editor = new TransformKeyframeEditor(_edit, () => Rate) { DrawnScaleAt = (_, _) => 1.47 };
+        var frame = editor.FrameOf(clip, MediaTime.FromSeconds(5));
+        Assert.True(editor.Toggle(clip, frame).Result.Success);
+        var added = clip.Follow!.Parts[0].Keyframes!.Keys[1];
+        Assert.Equal(1.47, added.Scale, 6);
+        Assert.Null(added.Zoom);
+    }
+
+    [Fact]
+    public void Removing_the_last_dynamic_keyframe_leaves_the_dynamic_scale_as_the_parts_own()
+    {
+        var (_, clip) = Shown(scale: 1);
+        var id = Guid.NewGuid();
+        var keys = new AiVideoEditor.Core.Composition.TransformKeyframes(System.Collections.Immutable.ImmutableArray.Create(
+            new AiVideoEditor.Core.Composition.TransformKeyframe(id, MediaTime.FromSeconds(2), 30, 0, 1, Zoom: 1.4)));
+        Assert.True(_edit.SetClipFollow(clip.Id, FollowSettings.Of(new FollowPart(Keyframes: keys))).Success);
+        var editor = new TransformKeyframeEditor(_edit, () => Rate);
+        Assert.True(editor.Delete(clip, new KeyframeOwner(clip.Id, 0), id).Success);
+        var part = clip.Follow!.Parts[0];
+        Assert.Null(part.Keyframes);
+        Assert.True(part.DynamicScale);
+        Assert.Equal(1.4, part.Zoom);
+        Assert.Equal(30, part.OffsetX);
     }
 
     [Fact]

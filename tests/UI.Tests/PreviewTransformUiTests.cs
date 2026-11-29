@@ -1004,15 +1004,22 @@ public sealed class PreviewTransformUiTests : IAsyncLifetime
     }
 
     [Fact]
-    public void Crop_is_not_offered_on_a_frame_Follow_places()
+    public void On_a_followed_part_the_crop_tool_edits_the_clips_own_frame()
     {
+        // D080 amendment 3 (the owner: the crop handles were gone on a followed clip): the Crop tool shows the clip's own frame
+        // (its window) with its handles; a drag crops the clip.
         var clip = AddVideo();
         Assert.True(_edit.SetClipFollow(clip.Id, FollowSettings.Whole()).Success);
         Tool.FollowAt = (c, t) => (0, VisualProperties.Of(c)!.Value with { PositionX = 100, PositionY = 0 });
         Tool.IsCropOn = true;
         Assert.Equal(0, Tool.Target!.FollowPart);
-        Assert.False(Tool.HasCropHandles);
-        Assert.Equal(AiVideoEditor.UI.Localization.Strings.Transform_CropOnFollow, Tool.ModeText);
+        Assert.True(Tool.HasCropHandles);
+        Assert.Equal(960, Tool.Target.Frame.Center.X, 6);                  // the own frame, not where Follow puts the picture
+        var right = Tool.Target.Frame.HandlePoint(CropEdges.Right);
+        Assert.True(Tool.BeginCrop(CropEdges.Right, right));
+        Tool.UpdateGesture(new PointD(right.X - 200, right.Y), keepAxis: false);
+        Tool.EndGesture();
+        Assert.True(Visual(clip).Crop.Right > 0.05);
     }
 
     private static string Strings_FollowText() => AiVideoEditor.UI.Localization.Strings.Transform_FollowText;

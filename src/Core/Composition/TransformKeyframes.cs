@@ -17,7 +17,9 @@ public enum KeyframeEasing
 /// <summary>The three animated transform values (D063 §1): a position in canvas pixels from the canvas centre (+X right,
 /// +Y down) and a scale — of a video clip (its Position X / Y and Scale) or of a followed part (the climber's place in the
 /// frame, its offset X / Y, and the picture's scale while following).</summary>
-public readonly record struct TransformValue(double X, double Y, double Scale);
+/// D080 amendment 3: <see cref="Zoom"/> — a followed part's dynamic scale at this value (its zoom over the starting frame, null:
+/// the static <see cref="Scale"/>); never set for a clip's own transform.
+public readonly record struct TransformValue(double X, double Y, double Scale, double? Zoom = null);
 
 /// <summary>
 /// D063 §1: one transform keyframe — its <see cref="Time"/> in the video's source time (like a followed part's range: Trim,
@@ -26,11 +28,15 @@ public readonly record struct TransformValue(double X, double Y, double Scale);
 /// <see cref="FollowPart.Keyframes"/> (that followed part's framing). <see cref="Id"/> identifies it in the editor (the
 /// selection, a drag).
 /// </summary>
-public sealed record TransformKeyframe(Guid Id, MediaTime Time, double X, double Y, double Scale, KeyframeEasing Easing = KeyframeEasing.Linear)
+/// <para>D080 amendment 3 (format v30): <see cref="Zoom"/> — on a followed part's keyframe, «Динамический масштаб» at this
+/// keyframe (its zoom over the starting frame); null — the static <see cref="Scale"/>. Between a dynamic and a static keyframe the
+/// picture passes from the one scale to the other.</para>
+public sealed record TransformKeyframe(Guid Id, MediaTime Time, double X, double Y, double Scale, KeyframeEasing Easing = KeyframeEasing.Linear,
+    double? Zoom = null)
 {
-    public TransformValue Value => new(X, Y, Scale);
+    public TransformValue Value => new(X, Y, Scale, Zoom);
 
-    public TransformKeyframe WithValue(TransformValue value) => this with { X = value.X, Y = value.Y, Scale = value.Scale };
+    public TransformKeyframe WithValue(TransformValue value) => this with { X = value.X, Y = value.Y, Scale = value.Scale, Zoom = value.Zoom };
 }
 
 /// <summary>
@@ -71,6 +77,7 @@ public sealed record TransformKeyframes
             if (Math.Abs(k.X) > ClipPropertyLimits.MaxPositionMagnitude || Math.Abs(k.Y) > ClipPropertyLimits.MaxPositionMagnitude) return false;
             if (k.Scale < ClipPropertyLimits.MinScale || k.Scale > ClipPropertyLimits.MaxScale) return false;
             if (!Enum.IsDefined(k.Easing)) return false;
+            if (k.Zoom is { } z && !(double.IsFinite(z) && z >= People.FollowZoom.MinZoom && z <= People.FollowZoom.MaxZoom)) return false;
         }
         return true;
     }
@@ -95,7 +102,27 @@ public sealed record TransformKeyframes
         var (a, b) = (Keys[lo], Keys[hi]);
         if (time == a.Time) return a.Value;
         var f = Ease(a.Easing, (time - a.Time).Ticks / (double)(b.Time - a.Time).Ticks);
-        return new TransformValue(Lerp(a.X, b.X, f), Lerp(a.Y, b.Y, f), Lerp(a.Scale, b.Scale, f));
+        // D080 amendment 3: the zoom interpolates between two dynamic keyframes; from a dynamic to a static one (or back) the value
+        // shown is the earlier keyframe's state (the picture's scale passes between them in FollowZoom.ScaleAt).
+        var zoom = a.Zoom is { } za && b.Zoom is { } zb ? Lerp(za, zb, f) : a.Zoom;
+        return new TransformValue(Lerp(a.X, b.X, f), Lerp(a.Y, b.Y, f), Lerp(a.Scale, b.Scale, f), zoom);
+    }
+
+    /// <summary>D080 amendment 3: the keyframes around source time <paramref name="time"/> and the eased share between them
+    /// (the same key twice, share 0, before the first, after the last or exactly on one).</summary>
+    public (TransformKeyframe A, TransformKeyframe B, double F) Segment(MediaTime time)
+    {
+        if (time <= Keys[0].Time) return (Keys[0], Keys[0], 0);
+        if (time >= Keys[^1].Time) return (Keys[^1], Keys[^1], 0);
+        int lo = 0, hi = Keys.Length - 1;
+        while (hi - lo > 1)
+        {
+            var mid = (lo + hi) / 2;
+            if (Keys[mid].Time <= time) lo = mid; else hi = mid;
+        }
+        var (a, b) = (Keys[lo], Keys[hi]);
+        if (time == a.Time) return (a, a, 0);
+        return (a, b, Ease(a.Easing, (time - a.Time).Ticks / (double)(b.Time - a.Time).Ticks));
     }
 
     /// <summary>The keyframe at exactly <paramref name="time"/>, or null.</summary>
@@ -137,13 +164,13 @@ public sealed record TransformKeyframes
             return (With(changed)!, changed);
         }
         var before = Keys.LastOrDefault(k => k.Time < time);
-        var added = new TransformKeyframe((newId ?? Guid.NewGuid)(), time, value.X, value.Y, value.Scale, before?.Easing ?? KeyframeEasing.Linear);
+        var added = new TransformKeyframe((newId ?? Guid.NewGuid)(), time, value.X, value.Y, value.Scale, before?.Easing ?? KeyframeEasing.Linear, value.Zoom);
         return (With(added)!, added);
     }
 
     /// <summary>A keyframe list from nothing: one keyframe at <paramref name="time"/>.</summary>
     public static TransformKeyframes Single(MediaTime time, TransformValue value, Func<Guid>? newId = null) =>
-        new(ImmutableArray.Create(new TransformKeyframe((newId ?? Guid.NewGuid)(), time, value.X, value.Y, value.Scale)));
+        new(ImmutableArray.Create(new TransformKeyframe((newId ?? Guid.NewGuid)(), time, value.X, value.Y, value.Scale, Zoom: value.Zoom)));
 
     /// <summary>The easing curve: 0 → 0, 1 → 1, monotonic (cubic ease in, out, in-out).</summary>
     public static double Ease(KeyframeEasing easing, double f)

@@ -12475,7 +12475,7 @@ but still taking the list's 16 px spacing, one per hidden section. A category pa
 
 ## D080 — Phase 61: Follow keeps the climber at a scale; the Inspector's sections in the owner's order *(set by the owner on 2026-11-24)*
 
-**Status: implemented 2026-11-24, amendments 1–2 2026-11-29 — waiting for the owner's manual check** (the answers to §6 below; `docs/PHASE61_MANUAL_TEST_PLAN.md`). The scope set by
+**Status: implemented 2026-11-24, amendments 1–3 2026-11-29 — waiting for the owner's manual check** (the answers to §6 below; `docs/PHASE61_MANUAL_TEST_PLAN.md`). The scope set by
 the product owner on 2026-11-24. Branch `feat/phase-61-follow-zoom` from `main` `79bf086`. `project.json` **v29 → v30** (one new
 field of a followed part, §3.4).
 
@@ -12706,6 +12706,49 @@ down by the vertical scroll (`TimelineView.PinRuler`) — always at the top, ove
 
 Tests: `FollowZoomTests` (inside the window, a climber walking in later; an uncropped clip still waits for a pick),
 `Phase61AmendmentTests` (V3 under V1), `CanvasGuideSnapTests`, `TimelineRulerPinTests`.
+
+### Amendment 3 — the owner's check of 1.14.2 (2026-11-29)
+
+**The climber chosen automatically on every clip** (the owner: «на некадрированных клипах тоже можно сделать автовыбор»): D061's
+«several people about as near and nobody picked — the user picks» is **replaced**: the most prominent at the part's start (or where
+somebody is first seen) is followed and marked chosen automatically; «Выбрать скалолаза» picks another. A part with nobody seen at
+all still reports it.
+
+**The crop handles on a followed clip** (they were gone — «crop: not on a followed part's frame»): the Crop tool now shows the clip's
+own frame on a followed part — its window, which a cropped clip's Follow keeps in place — with its handles; a drag crops the clip
+(the hint `Transform_CropOnFollow` removed).
+
+**The dynamic scale in the part's keyframes** (the owner: «динамический масштаб должен запоминаться до ключевого кадра, а если после он
+выключен — дальше статичный масштаб»): a followed part's keyframe keeps «Динамический масштаб» — `TransformKeyframe.Zoom` (format v30,
+`keyframes[].zoom`; null — the keyframe's static Scale). Between two keyframes the picture's scale passes from the earlier one's to the
+later one's by the segment's easing (`FollowZoom.ScaleAt`): a dynamic keyframe's scale is the climber curve at its zoom, a static
+one's its Scale — so a dynamic stretch ends smoothly in a static scale and back. The curve is kept independent of the zoom
+(`FollowZoomCurve.UnitLogs`, clamped to [«Заполнить», max] when drawn). On a part with keyframes the Inspector's check box, «Масштаб,
+%» and «Авто», and the Preview's wheel / corner, write the keyframe on the playhead's frame (a new one there when none); turning the
+dynamic scale off there stores the scale the picture has on that frame (no jump). A keyframe added on a dynamic part takes its zoom.
+On a cropped clip a static keyframe means the crop's own size (zoom 1). The part's own switch and zoom stay for a part without
+keyframes (and for the first keyframe added).
+
+**After the review (FAIL → fixed):** between a dynamic and a static keyframe the frame's value is the static scale Follow
+actually draws there (`TransformKeyframeEditor.DrawnScaleAt`, wired from the analyses in the Inspector and the Preview), so a keyframe
+added or edited there (the ◆ button, the climber's drag, an offset typed) keeps the picture; removing the last keyframe leaves its
+dynamic scale and zoom as the part's own. Recorded consequences: a part with keyframes follows its keyframes' zoom only — a part saved
+by 1.14.0–1.14.2 with «Динамический масштаб» on and only static keyframes now draws their static scale (turn it on at a keyframe);
+the scale is clamped to «Заполнить» after the smoothing (no border; where the curve meets the fill the scale stops with a corner instead
+of rounding into it); on a cropped clip turning the dynamic scale off at a keyframe returns the crop to its own size (zoom 1); the Crop
+tool on an uncropped followed part shows the clip's own frame, and its first crop turns that clip's Follow into the crop camera.
+
+**Playback stutters with the two cropped, followed 4K clips** (the owner: «воспроизведение на ЦП, ГП ~20 %»). Inspected: the Preview
+already decodes on the graphics card (FFmpeg `-hwaccel auto`: NVDEC), but at Preview quality «Оригинал» every 4K 60 fps frame of
+both clips is copied to the processor and cropped, scaled and composed there (the Preview's painter is a CPU one, as the export's —
+D059 / D077) — two such streams are ~4 GB of pixels a second. Not changed in this amendment: composing on the graphics card is a new
+renderer (an architectural change, the owner's decision; D077 recorded the owner's NO to a GPU path for the export). Meanwhile Preview
+quality «1080p» decodes both at ≤ 1920 × 1080 (a quarter of the pixels). **Proposed to the owner:** a separate research phase — the
+Preview's decode at the drawn size even at «Оригинал» (as the export does since D077) and / or a GPU compositor for the Preview.
+
+Tests: `FollowZoomTests` (a dynamic keyframe passes into a static one; the keyframe's zoom; uncropped auto-pick),
+`PeopleCompositionTests` / `FollowCameraTests` (D061's «the user picks» replaced), `FollowScaleUiTests` (the switch and the zoom into
+the keyframe), `FollowScalePersistenceTests` (a keyframe's zoom), `PreviewTransformUiTests` (the crop tool on a followed part).
 
 **Step 1 done (2026-11-24): the Inspector's order (§2).** `InspectorView.axaml` reordered (a clip: frame, the text sections,
 people, holds, training, fit, color, timing, audio, clip; a group: frame, holds, color, audio); the rail's lit group is now the one

@@ -547,7 +547,7 @@ public static class ProjectSerializer
     private static List<KeyframeDto> ToDto(TransformKeyframes keyframes) => keyframes.Keys.Select(k => new KeyframeDto
     {
         Id = k.Id, TimeTicks = k.Time.Ticks, X = k.X, Y = k.Y, Scale = k.Scale,
-        Easing = k.Easing == KeyframeEasing.Linear ? null : k.Easing
+        Easing = k.Easing == KeyframeEasing.Linear ? null : k.Easing, Zoom = k.Zoom
     }).ToList();
 
     private static List<VolumePointDto>? ToDto(VolumeEnvelope? points) =>
@@ -592,7 +592,7 @@ public static class ProjectSerializer
     private static TransformKeyframes FromDto(List<KeyframeDto> dto)
     {
         var keys = dto.Select(k => new TransformKeyframe(k.Id, new MediaTime(k.TimeTicks), k.X, k.Y, k.Scale,
-            k.Easing is not { } easing ? KeyframeEasing.Linear : Enum.IsDefined(easing) ? easing : throw Damaged("unknown keyframe easing"))).ToImmutableArray();
+            k.Easing is not { } easing ? KeyframeEasing.Linear : Enum.IsDefined(easing) ? easing : throw Damaged("unknown keyframe easing"), k.Zoom)).ToImmutableArray();
         if (!TransformKeyframes.AreValid(keys)) throw Damaged("transform keyframes out of order or out of range");
         return new TransformKeyframes(keys);
     }

@@ -110,11 +110,12 @@ public class PeopleCompositionTests
     }
 
     [Fact]
-    public void Several_people_as_near_without_a_pick_keep_the_clip_framing()
+    public void Several_people_as_near_without_a_pick_follow_one_chosen_automatically()
     {
+        // D080 amendment 3 (the owner): D061's «the user picks» replaced — the most prominent is followed (marked automatic).
         Clip(FollowSettings.Whole(), routes: true);
         var two = Tracks(Enumerable.Range(0, 101).Select(i => new[] { Person(0.3, 0.5, colour: 0), Person(0.7, 0.5, colour: 12) }).ToArray());
-        Assert.Equal(PlanOn(5, null).Operations, PlanOn(5, With(two)).Operations, new OperationComparer());
+        Assert.False(PlanOn(5, null).Operations.SequenceEqual(PlanOn(5, With(two)).Operations, new OperationComparer()));
     }
 
     [Fact]

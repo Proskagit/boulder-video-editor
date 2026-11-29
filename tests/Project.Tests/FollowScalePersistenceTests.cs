@@ -93,6 +93,25 @@ public class FollowScalePersistenceTests
         Assert.All(old.Parts, p => { Assert.False(p.DynamicScale); Assert.Null(p.Zoom); });
     }
 
+    [Fact]
+    public void A_keyframes_zoom_survives_a_save_open_save()
+    {
+        // D080 amendment 3: a followed part's keyframe keeps its dynamic scale (its zoom); a static one writes none.
+        var project = Build(dynamic: false);
+        var clip = project.Timeline.VideoTracks[0].Clips.OfType<VideoClip>().Single();
+        var keys = new AiVideoEditor.Core.Composition.TransformKeyframes(ImmutableArray.Create(
+            new AiVideoEditor.Core.Composition.TransformKeyframe(Guid.Parse("44444444-4444-4444-4444-444444444444"), MediaTime.FromSeconds(2.5), 0, 0, 1, Zoom: 1.3),
+            new AiVideoEditor.Core.Composition.TransformKeyframe(Guid.Parse("55555555-5555-5555-5555-555555555555"), MediaTime.FromSeconds(3.5), 0, 0, 1.1)));
+        clip.Follow = clip.Follow!.WithPart(1, clip.Follow.Parts[1] with { Keyframes = keys });
+        var first = Save(project);
+        var json = Parts(JsonNode.Parse(first)!)[1]!["keyframes"]!.AsArray();
+        Assert.Equal(1.3, json[0]!["zoom"]!.GetValue<double>());
+        Assert.Null(json[1]!["zoom"]);
+        var loaded = Load(first).Timeline.VideoTracks[0].Clips.OfType<VideoClip>().Single().Follow!.Parts[1].Keyframes!;
+        Assert.Equal(keys, loaded);
+        Assert.Equal(first, Save(Load(first)));
+    }
+
     [Theory]
     [InlineData(0.5)]
     [InlineData(3.5)]

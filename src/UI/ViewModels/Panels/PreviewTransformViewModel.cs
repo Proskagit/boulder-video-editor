@@ -97,7 +97,11 @@ public sealed partial class PreviewTransformViewModel : ViewModelBase
         _status = status;
         _lock = editingLock ?? new EditingLock();
         _measureText = measureText ?? MeasureWithPainter;
-        _keyframes = new TransformKeyframeEditor(edit, projects);
+        _keyframes = new TransformKeyframeEditor(edit, projects)
+        {
+            // D080 amendment 3: the scale Follow draws, for a keyframe added between a dynamic and a static one.
+            DrawnScaleAt = (clip, source) => FollowAt?.Invoke(clip, source)?.Visual.Scale
+        };
         if (userSettings is not null) SnapThresholdPixels = () => userSettings.Current.CanvasSnapPixels;
 
         _projects.TimelineChanged += (_, _) => Refresh();
@@ -250,7 +254,7 @@ public sealed partial class PreviewTransformViewModel : ViewModelBase
     public static readonly CropEdges[] WidthHandles = { CropEdges.Left, CropEdges.Right };
 
     /// <summary>Crop shows the eight crop handles — pictures only.</summary>
-    public bool HasCropHandles => Tool == PreviewTool.Crop && CanEdit && Target is { IsText: false, Geometry: not null, FollowPart: null };
+    public bool HasCropHandles => Tool == PreviewTool.Crop && CanEdit && Target is { IsText: false, Geometry: not null };
 
     public bool IsGestureActive => _gesture is not null;
 
@@ -312,7 +316,6 @@ public sealed partial class PreviewTransformViewModel : ViewModelBase
         if (!IsPaused) return PlayingText;
         if (Target is { IsLocked: true } locked) return string.Format(Messages.Edit_TrackLocked, locked.Track.Name);
         if (Tool == PreviewTool.Crop && Target is { IsText: true }) return TextHasNoCrop;
-        if (Tool == PreviewTool.Crop && Target is { FollowPart: not null }) return Strings.Transform_CropOnFollow;
         if (Tool == PreviewTool.Move && Target is { FollowPart: not null } followed)
             return Core.People.FollowCropCamera.IsCropMode(followed.Visual) ? Strings.Transform_FollowCropText : Strings.Transform_FollowText;
         return Tool == PreviewTool.Crop ? CropText : MoveText;
@@ -399,8 +402,15 @@ public sealed partial class PreviewTransformViewModel : ViewModelBase
             if (followAt(video, source) is { } follow)
             {
                 followPart = follow.Part;
-                placed = follow.Visual;
-                if (video.Follow!.Parts[follow.Part] is { DynamicScale: true } zoomed) followShare = zoomed.Zoom ?? Core.People.FollowZoom.AutoZoom;
+                // D080 amendment 3 (the owner: the crop handles were gone on a followed clip): the Crop tool edits the clip's own
+                // frame — its window, which a cropped clip's Follow keeps in place — so there the frame is the clip's own.
+                placed = Tool == PreviewTool.Crop ? visual : follow.Visual;
+                var shownPart = video.Follow!.Parts[follow.Part];
+                // D080 amendment 3: a keyframed part's state on this frame (its keyframes' zoom), else the part's own.
+                var zoomNow = shownPart.Keyframes is not null
+                    ? _keyframes.ValueAt(video, new KeyframeOwner(video.Id, follow.Part), frame).Zoom
+                    : shownPart.DynamicScale ? shownPart.Zoom ?? Core.People.FollowZoom.AutoZoom : null;
+                followShare = zoomNow;
             }
         }
         var geometry = CompositionMath.Layout(canvas, size, placed);
@@ -714,6 +724,12 @@ public sealed partial class PreviewTransformViewModel : ViewModelBase
             return TimelineEditResult.Unchanged();
         var share = Math.Clamp(Math.Round(start * ratio * 100) / 100, Core.People.FollowZoom.MinZoom, Core.People.FollowZoom.MaxZoom);
         var part = follow.Parts[index];
+        if (part.Keyframes is not null)
+        {
+            var owner = new KeyframeOwner(video.Id, index);
+            var value = _keyframes.ValueAt(video, owner, target.TimelineFrame);
+            return value.Zoom == share ? TimelineEditResult.Unchanged() : _keyframes.SetValue(video, owner, target.TimelineFrame, value with { Zoom = share }, gesture);
+        }
         if (part.Zoom == share) return TimelineEditResult.Unchanged();
         return _edit.SetClipFollow(video.Id, follow.WithPart(index, part with { Zoom = share })!, gesture: gesture);
     }

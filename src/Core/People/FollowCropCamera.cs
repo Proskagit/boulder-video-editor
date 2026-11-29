@@ -13,9 +13,12 @@ namespace AiVideoEditor.Core.People;
 public sealed record FollowCropPath(ImmutableArray<MediaTime> Times, ImmutableArray<double> CenterX, ImmutableArray<double> CenterY,
     FollowZoomCurve? Zoom)
 {
+    /// <summary>D080 amendment 3: the part's keyframes (a keyframe's zoom, or 1 on a static one).</summary>
+    public TransformKeyframes? Keys { get; init; }
+
     public (double X, double Y, double Zoom) At(MediaTime time)
     {
-        var zoom = Zoom?.At(time) ?? 1;
+        var zoom = FollowZoom.ScaleAt(Keys, Zoom, Zoom is not null, time, 1, staticScale: 1);
         if (time <= Times[0]) return (CenterX[0], CenterY[0], zoom);
         if (time >= Times[^1]) return (CenterX[^1], CenterY[^1], zoom);
         int lo = 0, hi = Times.Length - 1;
@@ -62,7 +65,8 @@ public static class FollowCropCamera
     /// <summary>The crop path, or null with the reason. <paramref name="framingAt"/>: the climber's place in the window (canvas
     /// pixels from its centre) per source time.</summary>
     public static (FollowCropPath? Path, FollowUnavailable Reason) Solve(FollowTrajectory trajectory, FrameSize canvas, FrameSize source,
-        VisualProperties visual, FollowSmoothness smoothness, Func<MediaTime, (double X, double Y)> framingAt, FollowZoomCurve? zoom)
+        VisualProperties visual, FollowSmoothness smoothness, Func<MediaTime, (double X, double Y)> framingAt, FollowZoomCurve? zoom,
+        TransformKeyframes? keys = null)
     {
         if (Affine2D.QuarterTurns(visual.RotationDegrees) is null) return (null, FollowUnavailable.Rotation);
         var points = trajectory.Points;
@@ -74,7 +78,7 @@ public static class FollowCropCamera
         var ys = new double[anchors.Length];
         for (var i = 0; i < anchors.Length; i++)
         {
-            var z = zoom?.At(times[i]) ?? 1;
+            var z = FollowZoom.ScaleAt(keys, zoom, zoom is not null, times[i], 1, staticScale: 1);
             var crop = CropAt(visual.Crop, ownX, ownY, z);
             // The climber's place in the window (canvas pixels) as a vector in normalized source coordinates at this crop.
             var g = CompositionMath.Layout(canvas, source, visual with { Crop = crop, PositionX = 0, PositionY = 0 });
@@ -88,6 +92,6 @@ public static class FollowCropCamera
             (xs[i], ys[i]) = CenterOf(kept);
         }
         var sigma = FollowSettings.SigmaOf(smoothness);
-        return (new FollowCropPath(times, FollowCamera.Smooth(times, xs, sigma), FollowCamera.Smooth(times, ys, sigma), zoom), FollowUnavailable.None);
+        return (new FollowCropPath(times, FollowCamera.Smooth(times, xs, sigma), FollowCamera.Smooth(times, ys, sigma), zoom) { Keys = keys }, FollowUnavailable.None);
     }
 }

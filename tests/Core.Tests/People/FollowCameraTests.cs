@@ -194,10 +194,10 @@ public class FollowCameraTests
     [Fact]
     public void A_part_that_cannot_follow_is_reported_while_another_one_follows()
     {
-        // One person in the first 5 s; two people as near in the last 5 s.
+        // One person in the first 5 s; nobody in the last 5 s (D080 amendment 3: two as near are no longer a problem).
         var frames = Enumerable.Range(0, 101).Select(i => i < 50
             ? new[] { Person(0.3, 0.5, colour: 0) }
-            : new[] { Person(0.3, 0.5, colour: 0), Person(0.7, 0.5, colour: 12) }).ToArray();
+            : Array.Empty<PersonDetection>()).ToArray();
         var clip = new VideoClip { MediaAssetId = Guid.NewGuid(), Duration = MediaTime.FromSeconds(10), SourceOut = MediaTime.FromSeconds(10), Scale = 2 };
         var follow = new FollowSettings(ImmutableArray.Create(new FollowPart(MediaTime.FromSeconds(0.5), MediaTime.FromSeconds(4)),
             new FollowPart(MediaTime.FromSeconds(6), MediaTime.FromSeconds(9))));
