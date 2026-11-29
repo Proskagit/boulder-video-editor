@@ -67,9 +67,9 @@ public static class FollowZoom
 
     /// <summary>The dynamic scale of a part <c>[from, to]</c>; null when the climber is never seen. <paramref name="baseScale"/>:
     /// the clip's own scale at the part's start; <paramref name="zoom"/>: the user's zoom over the starting frame, null —
-    /// automatic.</summary>
+    /// automatic. <paramref name="floor"/>: the lowest value (null — «Заполнить»; the crop camera's zoom: 1).</summary>
     public static FollowZoomCurve? Solve(FollowTrajectory trajectory, MediaTime from, MediaTime to, FrameSize canvas, FrameSize source,
-        VisualProperties visual, double baseScale, double? zoom, FollowSmoothness smoothness)
+        VisualProperties visual, double baseScale, double? zoom, FollowSmoothness smoothness, double? floor = null)
     {
         var points = trajectory.Points;
         if (points.IsDefaultOrEmpty || !points.Any(p => p.IsSeen && p.Box is not null)) return null;
@@ -77,7 +77,7 @@ public static class FollowZoom
         if (heights is null) return null;
         var times = points.Select(p => p.Time).ToImmutableArray();
 
-        var fill = CompositionMath.FillScale(canvas, source, visual);
+        var fill = floor ?? CompositionMath.FillScale(canvas, source, visual);
         var start = Math.Max(baseScale, fill);
         var isAuto = zoom is null;
         var used = Math.Clamp(zoom ?? AutoZoom, MinZoom, MaxZoom);

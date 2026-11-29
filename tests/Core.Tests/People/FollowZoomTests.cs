@@ -149,6 +149,64 @@ public class FollowZoomTests
         Assert.Equal(2.0, resolution.Framing.At(S(8.5)).Scale, 2);
     }
 
+    /// <summary>A 4K clip cropped to its right square (2160 × 2160) on a 1080p canvas, put on the right half.</summary>
+    private static VideoClip RightSquare() => new()
+    {
+        MediaAssetId = Guid.NewGuid(), Duration = MediaTime.FromSeconds(10), SourceOut = MediaTime.FromSeconds(10),
+        Crop = new CropRect(0.4375, 0, 0, 0), PositionX = 480
+    };
+
+    private static FollowResolution Walking(VideoClip clip, FollowSettings follow) => FollowResolution.For(clip, follow,
+        Tracks(Enumerable.Range(0, 101).Select(i => new[] { Person(0.3 + i * 0.004, 0.5, w: 0.15, h: 0.3) }).ToArray()), Landscape, Source4K);
+
+    [Fact]
+    public void On_a_cropped_clip_the_window_stays_and_the_climber_is_in_its_middle()
+    {
+        // D080 amendment 1 (the owner): Follow keeps the climber in the middle of the cropped square, not of the canvas.
+        var clip = RightSquare();
+        var own = CompositionMath.Layout(Landscape, Source4K, VisualProperties.Of(clip)!.Value).Bounds;
+        var resolution = Walking(clip, FollowSettings.Whole());
+        Assert.Equal(FollowState.Following, resolution.State);
+        foreach (var t in new[] { 3.0, 5.0, 7.0 })
+        {
+            var v = resolution.Framing!.At(S(t));
+            var g = CompositionMath.Layout(Landscape, Source4K, v);
+            Assert.Equal(own, g.Bounds);                                                   // the window never moves
+            Assert.True(v.Crop.Left >= 0 && v.Crop.Right >= -1e-12, $"{v.Crop}");           // the crop inside the source
+            var x = 0.3 + t * 0.04;
+            var climber = g.Transform.Apply(new PointD(x * Source4K.Width - g.SourceRect.X, 0.5 * Source4K.Height - g.SourceRect.Y));
+            Assert.Equal(own.X + own.Width / 2, climber.X, 0);                              // in the middle of the square
+        }
+    }
+
+    [Fact]
+    public void In_the_crop_the_offset_places_the_climber_and_the_zoom_shrinks_the_crop()
+    {
+        var clip = RightSquare();
+        var own = CompositionMath.Layout(Landscape, Source4K, VisualProperties.Of(clip)!.Value).Bounds;
+        var resolution = Walking(clip, FollowSettings.Of(new FollowPart(OffsetX: 100, DynamicScale: true, Zoom: 1.5)));
+        var v = resolution.Framing!.At(S(5));
+        var g = CompositionMath.Layout(Landscape, Source4K, v);
+        Assert.Equal(own.Width, g.Bounds.Width, 6);                                         // drawn at the window's size
+        Assert.Equal(0.5625 / 1.5, 1 - v.Crop.Left - v.Crop.Right, 6);                    // a crop 1.5 × smaller
+        var climber = g.Transform.Apply(new PointD(0.5 * Source4K.Width - g.SourceRect.X, 0.5 * Source4K.Height - g.SourceRect.Y));
+        Assert.Equal(own.X + own.Width / 2 + 100, climber.X, 0);
+    }
+
+    [Fact]
+    public void Two_cropped_halves_follow_each_their_own_climber()
+    {
+        var left = RightSquare();
+        left.Crop = new CropRect(0, 0, 0.4375, 0);
+        left.PositionX = -480;
+        var right = RightSquare();
+        var l = Walking(left, FollowSettings.Whole()).Framing!.At(S(5));
+        var r = Walking(right, FollowSettings.Whole()).Framing!.At(S(5));
+        Assert.Equal(l.Crop.Left, r.Crop.Left, 6);                                          // the same crop over the climber...
+        Assert.Equal(-480, l.PositionX);                                                    // ...each in its own window
+        Assert.Equal(480, r.PositionX);
+    }
+
     [Theory]
     [InlineData(1.0, false)]     // «Вписать»
     [InlineData(1.5, true)]

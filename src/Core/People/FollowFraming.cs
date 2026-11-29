@@ -118,6 +118,10 @@ public sealed record FollowFramingPart(int Index, FollowPath Path, MediaTime Fro
     /// <summary>D080: the part's dynamic scale per source time, or null (the scale of its keyframes, else the clip's).</summary>
     public FollowZoomCurve? Zoom { get; init; }
 
+    /// <summary>D080 amendment 1: a cropped clip's part — the crop moves over the source (its centre and zoom), the picture's
+    /// position and scale stay the clip's own; null for the picture camera.</summary>
+    public FollowCropPath? Crop { get; init; }
+
     /// <summary>The part's framing at <paramref name="time"/> (<see cref="FollowPart.FramingAt"/>); with the dynamic scale its
     /// scale is the curve's.</summary>
     public TransformValue FramingAt(MediaTime time, double clipScale)
@@ -155,7 +159,7 @@ public sealed class FollowFraming
 
     /// <summary>D063: some part has its own scale (framing keyframes) — the picture drawn may then be smaller than the clip's
     /// own transform, so the layer never hides what is below it on that account (<see cref="Composition.PictureLayer.OccludesBelow"/>).</summary>
-    public bool HasPartScale => Parts.Any(p => p.Keyframes is not null || p.Zoom is not null);
+    public bool HasPartScale => Parts.Any(p => p.Keyframes is not null || p.Zoom is not null || p.Crop is not null);
 
     /// <summary>The clip's static values (its rotation, opacity and crop are always these).</summary>
     public VisualProperties Visual { get; }
@@ -172,16 +176,27 @@ public sealed class FollowFraming
     {
         var own = OwnAt(time);
         double x = own.PositionX, y = own.PositionY, s = own.Scale;
+        var c = own.Crop;
+        double l = c.Left, t = c.Top, r = c.Right, b = c.Bottom;
         for (var i = 0; i < Parts.Length; i++)
         {
             var w = _blend.Weight(i, time);
             if (w <= 0) continue;
+            if (Parts[i].Crop is { } path)
+            {
+                // D080 amendment 1: the crop camera — the window stays, the crop glides to the part's (an edge blends the
+                // crop's edges; every blend of two crops inside the source stays inside it).
+                var (cx, cy, z) = path.At(time);
+                var moved = FollowCropCamera.CropAt(c, cx, cy, z);
+                (l, t, r, b) = (l + (moved.Left - c.Left) * w, t + (moved.Top - c.Top) * w, r + (moved.Right - c.Right) * w, b + (moved.Bottom - c.Bottom) * w);
+                continue;
+            }
             var (px, py, ps) = Placed(Parts[i], time, own);
             x += (px - own.PositionX) * w;
             y += (py - own.PositionY) * w;
             s += (ps - own.Scale) * w;
         }
-        return own with { PositionX = x, PositionY = y, Scale = s };
+        return own with { PositionX = x, PositionY = y, Scale = s, Crop = new CropRect(l, t, r, b) };
     }
 
     /// <summary>The part of the largest weight at <paramref name="time"/> (the one followed fully inside a part), or null

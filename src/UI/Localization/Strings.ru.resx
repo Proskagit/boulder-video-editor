@@ -4344,4 +4344,7 @@
   <data name="InspectorRail_Timing" xml:space="preserve">
     <value>Время</value>
   </data>
+  <data name="Transform_FollowCropText" xml:space="preserve">
+    <value>Слежение в кадрировании — тяните, чтобы сдвинуть откадрированный кадр; Alt + перетаскивание ставит скалолаза в нужное место внутри него; Ctrl + колесо — масштаб; Esc отменяет</value>
+  </data>
 </root>

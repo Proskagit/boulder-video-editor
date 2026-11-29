@@ -308,7 +308,8 @@ public sealed partial class PreviewTransformViewModel : ViewModelBase
         if (Target is { IsLocked: true } locked) return string.Format(Messages.Edit_TrackLocked, locked.Track.Name);
         if (Tool == PreviewTool.Crop && Target is { IsText: true }) return TextHasNoCrop;
         if (Tool == PreviewTool.Crop && Target is { FollowPart: not null }) return Strings.Transform_CropOnFollow;
-        if (Tool == PreviewTool.Move && Target is { FollowPart: not null }) return Strings.Transform_FollowText;
+        if (Tool == PreviewTool.Move && Target is { FollowPart: not null } followed)
+            return Core.People.FollowCropCamera.IsCropMode(followed.Visual) ? Strings.Transform_FollowCropText : Strings.Transform_FollowText;
         return Tool == PreviewTool.Crop ? CropText : MoveText;
     }
 
@@ -490,11 +491,14 @@ public sealed partial class PreviewTransformViewModel : ViewModelBase
         return Math.Round(Math.Clamp(width, ClipPropertyLimits.MinBoxWidth, ClipPropertyLimits.MaxBoxWidth));
     }
 
-    /// <summary>Starts dragging the target's position from <paramref name="pointer"/> (canvas).</summary>
-    public bool BeginMove(PointD pointer)
+    /// <summary>Starts dragging the target's position from <paramref name="pointer"/> (canvas). On a followed part the drag
+    /// moves the climber in the frame; D080 amendment 1 (the owner): on a cropped clip the drag moves the cropped window itself
+    /// and <paramref name="climber"/> (Alt held) moves the climber inside it.</summary>
+    public bool BeginMove(PointD pointer, bool climber = false)
     {
         if (Tool != PreviewTool.Move || !CanEdit || _gesture is not null || Target is not { } target) return false;
-        if (target is { FollowPart: { } part, Clip: VideoClip { Follow: { } follow } } && part < follow.Parts.Length)
+        var window = !climber && Core.People.FollowCropCamera.IsCropMode(target.Visual);
+        if (!window && target is { FollowPart: { } part, Clip: VideoClip { Follow: { } follow } } && part < follow.Parts.Length)
             return Start(new Gesture
             {
                 Kind = TransformGestureKind.FollowOffset, Undo = new ClipPropertyGesture("Move Climber in Frame"), Clip = target.Clip,

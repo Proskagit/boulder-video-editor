@@ -901,6 +901,33 @@ public sealed class PreviewTransformUiTests : IAsyncLifetime
     }
 
     [Fact]
+    public void On_a_cropped_followed_clip_a_drag_moves_the_window_and_alt_drag_moves_the_climber()
+    {
+        // D080 amendment 1 (the owner): two behaviours — the cropped frame itself, and the climber inside it.
+        var clip = AddVideo();
+        Assert.True(_edit.SetClipProperties(clip.Id, new ClipPropertyChange { Visual = Visual(clip) with { Crop = new CropRect(0.4375, 0, 0, 0) } }).Success);
+        Assert.True(_edit.SetClipFollow(clip.Id, FollowSettings.Whole()).Success);
+        Tool.FollowAt = (c, t) => (0, VisualProperties.Of(c)!.Value);
+        Assert.True(Tool.ActivateFor(clip.Id));
+        Assert.Equal(AiVideoEditor.UI.Localization.Strings.Transform_FollowCropText, Tool.ModeText);
+        var centre = Tool.Target!.Frame.Center;
+
+        Assert.True(Tool.BeginMove(centre));
+        Tool.UpdateGesture(new PointD(centre.X - 100, centre.Y), keepAxis: false);
+        Tool.EndGesture();
+        Assert.Equal(-100, Visual(clip).PositionX, 6);                     // the window moved
+        Assert.Equal(0, clip.Follow!.Parts[0].OffsetX);
+
+        Tool.Refresh();
+        centre = Tool.Target!.Frame.Center;
+        Assert.True(Tool.BeginMove(centre, climber: true));
+        Tool.UpdateGesture(new PointD(centre.X + 40, centre.Y), keepAxis: false);
+        Tool.EndGesture();
+        Assert.Equal(40, clip.Follow!.Parts[0].OffsetX);                    // the climber moved inside it
+        Assert.Equal(-100, Visual(clip).PositionX, 6);
+    }
+
+    [Fact]
     public void On_a_part_with_the_dynamic_scale_the_wheel_changes_the_climbers_share_not_the_clips_scale()
     {
         // D080 (Q4): the picture 10 % bigger → the climber's share 10 % bigger; the clip's own scale stays; one undo step.

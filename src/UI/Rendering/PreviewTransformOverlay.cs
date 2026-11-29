@@ -252,7 +252,7 @@ public sealed class PreviewTransformOverlay : Control, ICustomHitTest
                 var at = ToCanvas(press.Viewport, press.At);
                 press.Started = press.Kind switch
                 {
-                    PressKind.Move => t.BeginMove(at),
+                    PressKind.Move => t.BeginMove(at, climber: e.KeyModifiers.HasFlag(KeyModifiers.Alt)),
                     PressKind.Scale => t.BeginScale(press.Handle, at),
                     PressKind.TextWidth => t.BeginTextWidth(press.Handle, at),
                     PressKind.Crop => t.BeginCrop(press.Handle, at),

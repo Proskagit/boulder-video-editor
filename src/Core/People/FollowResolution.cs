@@ -106,6 +106,30 @@ public sealed record FollowResolution(FollowState State, FollowTrajectory? Traje
             }
             // D063 §4: with keyframes (the clip's or the part's) the framing is animated — the climber's place, the scale and
             // the clip's own position per analysed frame; without them exactly D061.
+            // D080 amendment 1: a cropped clip — the crop camera (the window stays, the crop follows the climber).
+            if (FollowCropCamera.IsCropMode(visual))
+            {
+                var cropZoom = part.DynamicScale
+                    ? FollowZoom.Solve(trajectory, from, to, canvas, source, visual, 1, part.Zoom, follow.Smoothness, floor: 1)
+                    : null;
+                var (cropPath, why) = FollowCropCamera.Solve(trajectory, canvas, source, visual, follow.Smoothness, t =>
+                {
+                    var own = TransformKeyframes.Apply(visual, clip.Keyframes, t);
+                    var f = part.FramingAt(t, own.Scale);
+                    return (f.X, f.Y);
+                }, cropZoom);
+                if (cropPath is null) unavailable = why;
+                else
+                {
+                    var still = new FollowPath(cropPath.Times, cropPath.Times.Select(_ => visual.PositionX).ToImmutableArray(),
+                        cropPath.Times.Select(_ => visual.PositionY).ToImmutableArray());
+                    paths.Add((still, from, to));
+                    framed.Add(new FollowFramingPart(i, still, from, to, part.OffsetX, part.OffsetY, part.Keyframes) { Crop = cropPath });
+                }
+                resolved.Add(new FollowPartResolution(i, from, to, cropPath is null ? FollowState.Unavailable : FollowState.Following, trajectory, why)
+                    { SeenFraction = trajectory.SeenFraction(from, to), Gaps = gaps, AutoChosen = auto, Zoom = cropZoom });
+                continue;
+            }
             // D080: the dynamic scale — the part's own scale per frame, so the climber keeps his share of the frame.
             var zoom = part.DynamicScale
                 ? FollowZoom.Solve(trajectory, from, to, canvas, source, visual, TransformKeyframes.Apply(visual, clip.Keyframes, from).Scale,
