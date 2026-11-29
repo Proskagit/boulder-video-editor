@@ -156,20 +156,27 @@ public sealed class AudioProcessingCoordinator : IDisposable
     /// jobs not done yet; null while none runs. Changes are raised by <see cref="StatusChanged"/>.</summary>
     public BackgroundActivity? Activity => ActivityQueue is { Count: > 0 } q ? q[0] : null;
 
-    /// <summary>D078 amendment 4: the running job (its progress) and the jobs still waiting, with their files' names.</summary>
+    /// <summary>D078 amendment 4: the running job (its progress) and the jobs still waiting, with their files' names.
+    /// D083 §2 (the owner: 17 lines of one file stayed «в очереди» for ever): only the jobs the project needs now, each once —
+    /// never the settings a slider's drag passed through (their states stay in memory, the results to be reused, but nobody
+    /// waits for them), nor what is done, cancelled or failed.</summary>
     public IReadOnlyList<BackgroundActivity> ActivityQueue
     {
         get
         {
             var queue = new List<BackgroundActivity>();
-            if (_running is { } running)
+            // A running job already stopped (by the user, or because nobody needs it any more) is not shown while it winds down.
+            if (_running is { } running && !running.Cancel.IsCancellationRequested)
                 queue.Add(new BackgroundActivity(Strings.Activity_Audio, StateOf(running.Job).Progress, 1, Path.GetFileName(running.Job.FilePath)));
-            foreach (var (job, state) in _jobs)
-                if ((_running is not { } r || r.Job != job) && !state.IsDone && state.Failure is null && !state.Cancelled)
+            foreach (var job in NeededJobs())
+                if ((_running is not { } r || r.Job != job) && StatusOf(job).State == AudioJobState.Waiting)
                     queue.Add(new BackgroundActivity(Strings.Activity_Audio, 0, 1, Path.GetFileName(job.FilePath), Running: false));
             return queue;
         }
     }
+
+    /// <summary>The jobs the project needs now, each once, in the order they run: the clean-ups, then the speech.</summary>
+    private IEnumerable<Job> NeededJobs() => _cleanups.Values.Concat(_speech.Values).Distinct();
 
     private AudioJobStatus StatusOf(Job job)
     {

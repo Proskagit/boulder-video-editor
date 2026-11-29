@@ -72,6 +72,12 @@ public partial class TimelineView : UserControl
                 _viewModel?.SuspendFollowing();
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
         ContentScroll.SizeChanged += (_, _) => SyncViewport();
+        // D083 §1: the headers' extent grows a layout pass later (the scroll bar's pad): catch up with the tracks' offset then.
+        HeaderScroll.ScrollChanged += (_, _) =>
+        {
+            if (Math.Abs(HeaderScroll.Offset.Y - ContentScroll.Offset.Y) > 0.5) HeaderScroll.Offset = new Vector(0, ContentScroll.Offset.Y);
+            PinHeaderCorner();
+        };
 
         Ruler.PointerPressed += OnRulerPressed;
         Ruler.PointerMoved += OnRulerMoved;
@@ -127,9 +133,24 @@ public partial class TimelineView : UserControl
 
     private void SyncViewport()
     {
+        // D083 §1: the headers get room for the tracks' horizontal scroll bar, else their scroll stops short at the bottom.
+        HeaderScrollPad.Height = HorizontalBarRoom(ContentScroll.Bounds.Height, ContentScroll.Viewport.Height);
         HeaderScroll.Offset = new Vector(0, ContentScroll.Offset.Y);
         _viewModel?.SetViewport(ContentScroll.Offset.X, ContentScroll.Viewport.Width);
         PinRuler(ContentScroll.Offset.Y);
+        PinHeaderCorner();
+    }
+
+    /// <summary>D083 §1: the height the tracks' scroll viewer gives to its horizontal bar (0 without one).</summary>
+    internal static double HorizontalBarRoom(double scrollHeight, double viewportHeight) =>
+        double.IsFinite(scrollHeight) && double.IsFinite(viewportHeight) ? Math.Max(0, Math.Round(scrollHeight - viewportHeight)) : 0;
+
+    /// <summary>D083 §1 (the owner: the markers' buttons were drawn over a track's buttons): the corner is moved by the headers'
+    /// own offset, so it is always at their top, even while their extent catches up with the tracks'.</summary>
+    private void PinHeaderCorner()
+    {
+        var y = HeaderScroll.Offset.Y;
+        HeaderCorner.RenderTransform = y > 0 ? new TranslateTransform(0, y) : null;
     }
 
     /// <summary>D080 amendment 2 (the owner: with ten tracks the time ruler scrolled away): the ruler, its range bar and the
@@ -139,7 +160,6 @@ public partial class TimelineView : UserControl
         var shift = offsetY > 0 ? new TranslateTransform(0, offsetY) : null;
         Ruler.RenderTransform = shift;
         RangeBar.RenderTransform = shift;
-        HeaderCorner.RenderTransform = shift;
     }
 
     protected override void OnKeyDown(KeyEventArgs e)

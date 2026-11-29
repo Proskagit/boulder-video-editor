@@ -2,6 +2,17 @@
 
 ## Current phase
 
+**v1.15.1 — the owner's three remarks on v1.15.0 (D083, 2026-11-29)** on `fix/v1.15-owner-remarks` (from `main` `a660e98`;
+`project.json` v30 unchanged; D082 reserved for Phase 63). §1 the markers' corner drawn over a track's buttons: the headers scrolled
+less than the tracks by the tracks' horizontal bar → a pad under the headers, the corner pinned by the headers' own offset, full
+width. §2 sound jobs «в очереди» for ever: the badge listed every setting a slider passed through → only the jobs the project
+needs, each once; regression test (17 lines on the old code, as on the owner's screenshot). §3 dragging `T` without holds: what
+exists recorded, two product questions (Q1 what follows `T`, Q2 the magnet) asked — waiting. Review `phase-reviewer`: PASS WITH
+NOTES (the wheel over the headers now inert — documented; status docs — updated). Gates: (2026-11-29) Debug / Release `--no-incremental -warnaserror` 0 / 0, `git diff --check` clean; Debug and Release +
+`AIVE_HEAVY_TESTS=1`: Vision 38, Project 791, Core 2 059, Export 153 (the known rasterizer-failure flake under the full load in both,
+green on its own rerun in both), Rendering 290, UI 1 406, Timeline 1 277, Video 439 (+2 skips), ExportEndToEnd 191 = 6 644. Manual plan
+`docs/V1151_MANUAL_TEST_PLAN.md`.
+
 **Phase 62 — the Preview at the size it is shown; sharp on pause; a faster colour correction (D081, 2026-11-29) — implemented,
 the owner's manual check open** on `feat/phase-62-preview-size` (from `origin/main` `54ca45f`; `project.json` v30 unchanged).
 **Step 0:** Phase 61 accepted (PR #92 merged). **Research** (no code): the owner's stutter at «Оригинал» is the HDR graph of D033

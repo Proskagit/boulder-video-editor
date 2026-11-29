@@ -102,6 +102,40 @@ public sealed class AudioProcessingCoordinatorTests : IDisposable
         Assert.False(_undo.CanUndo);
     });
 
+    /// <summary>D083 §2 (the owner, v1.15.0): a slider dragged across many strengths left a «в очереди» line for every value it
+    /// passed through, for ever; the queue lists only what the project still waits for, each once, and empties when it is done.</summary>
+    [Fact]
+    public Task The_badge_queue_lists_only_the_jobs_still_needed_and_empties_when_done() => _ui.Run(async () =>
+    {
+        var clip = AddAudio(new AudioCleanup(0, 5));
+        var service = new Service { Gate = new TaskCompletionSource() };
+        using var coordinator = new AudioProcessingCoordinator(_projects, service) { StartDelay = TimeSpan.FromMilliseconds(200) };
+        foreach (var strength in Enumerable.Range(2, 16).Select(i => i * 5))             // the drag: 10, 15 … 85 — a change each
+        {
+            clip.Cleanup = new AudioCleanup(0, strength);
+            _projects.NotifyTimelineChanged();
+        }
+        clip.Cleanup = new AudioCleanup(0, 85);
+        _projects.NotifyTimelineChanged();
+
+        var line = Assert.Single(coordinator.ActivityQueue);                              // the one wanted, not 17
+        Assert.Equal(Path.GetFileName(_projects.Current.MediaAssets[0].FilePath), line.Detail);
+
+        service.Gate.SetResult();
+        await coordinator.IdleAsync();
+        Assert.Equal(AudioJobState.Ready, coordinator.CleanupStatus(clip.MediaAssetId, clip.Cleanup).State);
+        Assert.Empty(coordinator.ActivityQueue);
+        Assert.Null(coordinator.Activity);
+
+        clip.Cleanup = new AudioCleanup(0, 40);                                            // a new setting, cancelled by the user
+        service.Gate = new TaskCompletionSource();
+        _projects.NotifyTimelineChanged();
+        Assert.Single(coordinator.ActivityQueue);
+        coordinator.Cancel(clip.MediaAssetId, clip.Cleanup);
+        await coordinator.IdleAsync();
+        Assert.Empty(coordinator.ActivityQueue);
+    });
+
     [Fact]
     public Task Without_the_voice_model_the_clean_up_fails_with_its_message_and_the_export_warns() => _ui.Run(async () =>
     {
