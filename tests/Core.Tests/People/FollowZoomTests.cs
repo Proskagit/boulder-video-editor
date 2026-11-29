@@ -193,6 +193,37 @@ public class FollowZoomTests
         Assert.Equal(own.X + own.Width / 2 + 100, climber.X, 0);
     }
 
+    [Theory]
+    [InlineData(90)]
+    [InlineData(270)]
+    public void A_cropped_clip_turned_a_quarter_keeps_the_climber_in_its_window_with_the_offset(double rotation)
+    {
+        var clip = RightSquare();
+        clip.Crop = new CropRect(0.4375, 0.2, 0, 0.2);                                       // room to move on both axes
+        clip.RotationDegrees = rotation;
+        var own = CompositionMath.Layout(Landscape, Source4K, VisualProperties.Of(clip)!.Value).Bounds;
+        var resolution = Walking(clip, FollowSettings.Of(new FollowPart(OffsetX: 60, OffsetY: -40)));
+        var v = resolution.Framing!.At(S(5));
+        var g = CompositionMath.Layout(Landscape, Source4K, v);
+        Assert.Equal(own, g.Bounds);
+        var climber = g.Transform.Apply(new PointD(0.5 * Source4K.Width - g.SourceRect.X, 0.5 * Source4K.Height - g.SourceRect.Y));
+        Assert.Equal(own.X + own.Width / 2 + 60, climber.X, 0);
+        Assert.Equal(own.Y + own.Height / 2 - 40, climber.Y, 0);
+    }
+
+    [Fact]
+    public void A_cropped_part_glides_in_and_out_and_its_crop_never_leaves_the_source()
+    {
+        var clip = RightSquare();
+        var resolution = Walking(clip, FollowSettings.Of(new FollowPart(S(3), S(7), DynamicScale: true, Zoom: 1.5)));
+        for (var t = 0.0; t < 10; t += 1 / 30.0)
+        {
+            var c = resolution.Framing!.At(S(t)).Crop;
+            Assert.True(c.Left >= -1e-12 && c.Top >= -1e-12 && c.Right >= -1e-12 && c.Bottom >= -1e-12 && c.Left + c.Right < 1, $"{t:F2} s {c}");
+        }
+        Assert.Equal(clip.Crop, resolution.Framing!.At(S(1)).Crop);                  // outside the part: the clip's own crop
+    }
+
     [Fact]
     public void Two_cropped_halves_follow_each_their_own_climber()
     {

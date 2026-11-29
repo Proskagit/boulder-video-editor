@@ -12631,7 +12631,7 @@ drag goes through the same `WriteFollowShare` as the wheel (tested by the wheel)
 
 **«Масштаб, %» is the zoom over the starting frame** (the owner: «насколько мы будем кропать исходное изображение» — replaces Q1's
 share of the frame's height). 100 % — the starting frame (the clip's own scale at the part's start, at least «Заполнить»), 120 % — a
-fifth closer; whole percent, step 1, 100–300 %, a slider beside the field (and beside the Transform section's Scale, 10–400 %). It is
+fifth closer; whole percent, step 1, 100–300 %, a slider beside the field (and beside the Transform section's Scale, over the field's 1–1000 %). It is
 the zoom **on average over the part**: around it the scale follows the climber's height (closer while he is small / far, back while
 he is big) by `FollowZoom.Compensation` = 0.6 of the change only, smoothed with `SmoothingFactor` = 4 × the camera's σ (Normal: 2 s)
 after a 3 s running median — the owner found the first version pumping «like a wheel turned back and forth». **The default is 120 %**
