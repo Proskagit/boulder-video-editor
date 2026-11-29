@@ -647,6 +647,7 @@ tracking task. Sketch: `docs/DEVELOPMENT_PLAN.md`, "Future ideas (not phases)".
 
 ## Follow-ups and backlog
 
+- **FU-TL.1 — the owner's remarks on v1.15.x, after Phase 63 (the product owner, 2026-11-30)** — *Backlog, taken up after the highlights phase; not critical.* (a) A clip's speed changed on the magnetic main track does not close the gap: the clips to the right stay where they were. (b) After «Обрезать слева» (Q) the playhead stays where it was — it should move to the cut; the same after deleting a piece or a clip.
 - **FU-PV.1 — the Preview's frame assembled on the graphics card (the product owner, 2026-11-29; D081 §1 (c), §5)** — *Future /
   Backlog.* Decoded frames kept as Direct3D 11 textures (FFmpeg's libraries in the app), the HDR LUT, the colour and the crop in
   shaders: sharp and smooth with Follow's zoom while playing. 15–25 days; the Preview drawn by other code than the CPU export (parity
