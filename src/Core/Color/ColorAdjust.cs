@@ -1,3 +1,6 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+
 namespace AiVideoEditor.Core.Color;
 
 /// <summary>
@@ -68,37 +71,61 @@ public sealed class ColorAdjust
         return made;
     }
 
-    /// <summary>Corrects one row of BGRA pixels in place.</summary>
+    /// <summary>Corrects one row of BGRA pixels in place. D081 §4: the same tables and integer arithmetic as always, read and
+    /// written through references (no bounds check per pixel) — the same bytes, several times faster.</summary>
     public void ApplyRow(Span<byte> row)
     {
         var s = _saturation256;
-        for (var i = 0; i + 3 < row.Length; i += 4)
+        ref var px = ref MemoryMarshal.GetReference(row);
+        ref var tb = ref MemoryMarshal.GetArrayDataReference(_b);
+        ref var tg = ref MemoryMarshal.GetArrayDataReference(_g);
+        ref var tr = ref MemoryMarshal.GetArrayDataReference(_r);
+        var pixels = row.Length / 4;
+        if (s == 256)
         {
-            int b = _b[row[i]], g = _g[row[i + 1]], r = _r[row[i + 2]];
-            if (s != 256)
+            for (var i = 0; i < pixels; i++)
             {
-                var luma = (54 * r + 183 * g + 19 * b) >> 8;
-                b = Math.Clamp(luma + (((b - luma) * s) >> 8), 0, 255);
-                g = Math.Clamp(luma + (((g - luma) * s) >> 8), 0, 255);
-                r = Math.Clamp(luma + (((r - luma) * s) >> 8), 0, 255);
+                ref var p = ref Unsafe.Add(ref px, i * 4);
+                p = Unsafe.Add(ref tb, p);
+                Unsafe.Add(ref p, 1) = Unsafe.Add(ref tg, Unsafe.Add(ref p, 1));
+                Unsafe.Add(ref p, 2) = Unsafe.Add(ref tr, Unsafe.Add(ref p, 2));
             }
-            row[i] = (byte)b;
-            row[i + 1] = (byte)g;
-            row[i + 2] = (byte)r;
+            return;
         }
+        for (var i = 0; i < pixels; i++)
+        {
+            ref var p = ref Unsafe.Add(ref px, i * 4);
+            int b = Unsafe.Add(ref tb, p), g = Unsafe.Add(ref tg, Unsafe.Add(ref p, 1)), r = Unsafe.Add(ref tr, Unsafe.Add(ref p, 2));
+            var luma = (54 * r + 183 * g + 19 * b) >> 8;
+            p = Clamp(luma + (((b - luma) * s) >> 8));
+            Unsafe.Add(ref p, 1) = Clamp(luma + (((g - luma) * s) >> 8));
+            Unsafe.Add(ref p, 2) = Clamp(luma + (((r - luma) * s) >> 8));
+        }
+
+        static byte Clamp(int v) => (byte)(v < 0 ? 0 : v > 255 ? 255 : v);
     }
 
+    /// <summary>D081 §4: rows per task when a large picture is corrected in parallel (one task per row cost more than the rows).</summary>
+    public const int RowsPerTask = 32;
+
+    /// <summary>Below this many pixels a picture is corrected on the caller's thread.</summary>
+    public const long ParallelPixels = 200_000;
+
     /// <summary>Corrects <paramref name="height"/> rows of <paramref name="width"/> BGRA pixels, <paramref name="stride"/> bytes
-    /// apart, in place — rows in parallel for a large picture.</summary>
+    /// apart, in place — blocks of rows in parallel for a large picture.</summary>
     public void Apply(byte[] pixels, int offset, int width, int height, int stride)
     {
         var rowBytes = width * 4;
-        if ((long)width * height < 200_000)
+        if ((long)width * height < ParallelPixels)
         {
             for (var y = 0; y < height; y++) ApplyRow(pixels.AsSpan(offset + y * stride, rowBytes));
             return;
         }
-        Parallel.For(0, height, y => ApplyRow(pixels.AsSpan(offset + y * stride, rowBytes)));
+        Parallel.For(0, (height + RowsPerTask - 1) / RowsPerTask, block =>
+        {
+            for (int y = block * RowsPerTask, end = Math.Min(height, y + RowsPerTask); y < end; y++)
+                ApplyRow(pixels.AsSpan(offset + y * stride, rowBytes));
+        });
     }
 
     public static double SrgbToLinear(double x) => x <= 0.04045 ? x / 12.92 : Math.Pow((x + 0.055) / 1.055, 2.4);

@@ -69,10 +69,5 @@ public static class ExportDecodeSizes
     }
 
     /// <summary>The largest factor <paramref name="t"/> stretches a length by (its largest singular value).</summary>
-    public static double LargestScale(Affine2D t)
-    {
-        var s = t.A * t.A + t.B * t.B + t.C * t.C + t.D * t.D;
-        var det = t.A * t.D - t.B * t.C;
-        return Math.Sqrt((s + Math.Sqrt(Math.Max(0, s * s - 4 * det * det))) / 2);
-    }
+    public static double LargestScale(Affine2D t) => PreviewDecodeSizes.LargestScale(t);
 }

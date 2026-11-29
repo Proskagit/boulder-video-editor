@@ -89,6 +89,39 @@ public sealed class PreviewQualityTests : IAsyncLifetime
     }
 
     [Fact]
+    public void At_original_the_preview_decodes_each_video_at_the_size_it_is_shown_D081()
+    {
+        _projects.Current.Settings.FrameWidth = 3840;
+        _projects.Current.Settings.FrameHeight = 2160;
+        var preview = Preview();
+        Assert.Equal(new(3840, 2160), Decoding(_uhd).DecodeBound);           // no view reported yet: the source's size
+
+        preview.SetViewArea(1300, 731.25, 1);                                  // the owner's Preview: ≈ 1 300 px for a 4K canvas
+        Assert.Equal(new(1440, 810), Decoding(_uhd).DecodeBound);             // a third shown → three eighths decoded
+        Assert.Equal(new(540, 960), Decoding(_portrait).DecodeBound);         // the portrait clip is fitted smaller still
+
+        var version = _playback.Last!.SnapshotVersion;
+        preview.SetViewArea(1300.4, 731.25, 1);                                // less than a pixel: nothing rebuilt
+        Assert.Equal(version, _playback.Last!.SnapshotVersion);
+
+        preview.SetViewArea(2600, 1462.5, 1.5);                                // a large window at 150 %: the source itself
+        Assert.Equal(new(3840, 2160), Decoding(_uhd).DecodeBound);
+    }
+
+    [Fact]
+    public void The_quality_stays_an_upper_limit_beside_the_shown_size_D081()
+    {
+        _projects.Current.Settings.FrameWidth = 3840;
+        _projects.Current.Settings.FrameHeight = 2160;
+        var preview = Preview();
+        preview.QualityIndex = (int)PreviewQuality.Medium;
+        preview.SetViewArea(1300, 731.25, 1);
+        Assert.Equal(new(1440, 810), Decoding(_uhd).DecodeBound);             // smaller than 1080p: the shown size
+        preview.SetViewArea(3840, 2160, 1);
+        Assert.Equal(new(1920, 1080), Decoding(_uhd).DecodeBound);            // larger: «Среднее» bounds it
+    }
+
+    [Fact]
     public void The_export_snapshot_never_takes_the_preview_bound() =>
         Assert.All(PlaybackSnapshotBuilder.Build(_projects.Current, 1).Assets.Values, a => Assert.Null(a.DecodeBound));
 

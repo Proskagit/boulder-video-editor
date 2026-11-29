@@ -16,6 +16,9 @@ public partial class PreviewView : UserControl
     private static readonly TimeSpan TickInterval = TimeSpan.FromMilliseconds(10);
 
     private readonly DispatcherTimer _timer;
+
+    /// <summary>D081 §3: the composition area's size reaches the view model 300 ms after it stops changing.</summary>
+    private readonly DispatcherTimer _areaTimer;
     private PreviewViewModel? _viewModel;
 
     public PreviewView()
@@ -27,8 +30,17 @@ public partial class PreviewView : UserControl
         Composition.PropertyChanged += (_, e) =>
         {
             if (e.Property == BoundsProperty || e.Property == Rendering.CompositionView.CanvasProperty)
+            {
                 EmptyHint.MaxWidth = EmptyHintWidth(Composition.Bounds.Size, Composition.Canvas);
+                _areaTimer!.Stop();
+                _areaTimer.Start();
+            }
         };
+        _areaTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(300), DispatcherPriority.Background, (_, _) =>
+        {
+            _areaTimer!.Stop();
+            ReportArea();
+        });
     }
 
     /// <summary>D069 §2: the widest the empty hint may be — the canvas fitted into <paramref name="area"/> (letterboxed, as
@@ -44,6 +56,13 @@ public partial class PreviewView : UserControl
     {
         base.OnDataContextChanged(e);
         _viewModel = DataContext as PreviewViewModel;
+        ReportArea();
+    }
+
+    private void ReportArea()
+    {
+        var size = Composition.Bounds.Size;
+        _viewModel?.SetViewArea(size.Width, size.Height, TopLevel.GetTopLevel(this)?.RenderScaling ?? 1);
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -55,6 +74,7 @@ public partial class PreviewView : UserControl
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _timer.Stop();
+        _areaTimer.Stop();
         base.OnDetachedFromVisualTree(e);
     }
 }

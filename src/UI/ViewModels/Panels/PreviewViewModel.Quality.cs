@@ -57,11 +57,28 @@ public sealed partial class PreviewViewModel
 
     private PreviewQuality Quality => (PreviewQuality)QualityIndex;
 
-    /// <summary>The snapshot's assets decoded at the chosen quality (D071 §4).</summary>
+    /// <summary>D081 §3: the Preview's composition area (units) and the window's render scaling; null until the view reports
+    /// it (and in tests without a view) — then no bound of this kind.</summary>
+    internal (double Width, double Height, double Scaling)? ViewArea { get; private set; }
+
+    /// <summary>D081 §3: the Preview's composition area changed size (the view debounces it): the videos are decoded again at
+    /// the size they are shown at when that changes their bound (a timeline snapshot at once; the source viewer at its next
+    /// file, as a new quality, D071 §5).</summary>
+    public void SetViewArea(double width, double height, double renderScaling)
+    {
+        if (PreviewDecodeSizes.ViewScale(width, height, renderScaling, ProjectCanvas()) is null) return;
+        if (ViewArea is { } old && Math.Abs(old.Width - width) < 1 && Math.Abs(old.Height - height) < 1 && old.Scaling == renderScaling) return;
+        ViewArea = (width, height, renderScaling);
+        if (!IsSourceMode && !_released) RebuildSnapshot();
+    }
+
+    /// <summary>The snapshot's assets decoded at the chosen quality (D071 §4) and no larger than they are shown (D081 §3).</summary>
     private PlaybackSnapshot WithPreviewDecoding(PlaybackSnapshot snapshot)
     {
         var quality = Quality;
         var assets = _projectService.Current.MediaAssets.ToDictionary(a => a.Id);
+        var screen = ViewArea is { } area && PreviewDecodeSizes.ViewScale(area.Width, area.Height, area.Scaling, snapshot.Canvas) is { } view
+            ? PreviewDecodeSizes.For(snapshot, view) : new Dictionary<Guid, FrameSize>();
         return snapshot.WithAssets(asset =>
         {
             if (asset.Kind != MediaKind.Video) return asset;
@@ -70,7 +87,12 @@ public sealed partial class PreviewViewModel
             var m = media?.Metadata;
             var (w, h) = (m?.DisplayWidth ?? m?.Width, m?.DisplayHeight ?? m?.Height);
             var bound = PreviewDecoding.Bound(quality, w, h) ?? (w is > 0 && h is > 0 ? new FrameSize(w.Value, h.Value) : (FrameSize?)null);
+            if (screen.TryGetValue(asset.Id, out var needed))
+                bound = bound is { } b ? Smaller(b, needed) : needed;
             return asset with { DecodeBound = bound };
         });
     }
+
+    /// <summary>The tighter of two bounds: each side the smaller (the decoder keeps the aspect ratio inside the box).</summary>
+    private static FrameSize Smaller(FrameSize a, FrameSize b) => new(Math.Min(a.Width, b.Width), Math.Min(a.Height, b.Height));
 }

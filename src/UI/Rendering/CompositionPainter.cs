@@ -417,15 +417,21 @@ public static class FrameBitmap
             Correct(target.Address, target.RowBytes, frame.Width, frame.Height, Core.Color.ColorAdjust.For(color));   // in the bitmap's memory
     }
 
-    /// <summary>D069 §7: the correction applied to the bitmap's rows in place (rows in parallel for a large picture).</summary>
+    /// <summary>D069 §7: the correction applied to the bitmap's rows in place (blocks of rows in parallel for a large picture).</summary>
     private static unsafe void Correct(nint address, int rowBytes, int width, int height, Core.Color.ColorAdjust adjust)
     {
         var bytes = width * DecodedFrame.BytesPerPixel;
-        if ((long)width * height < 200_000)
+        if ((long)width * height < Core.Color.ColorAdjust.ParallelPixels)
         {
             for (var y = 0; y < height; y++) adjust.ApplyRow(new Span<byte>((byte*)address + (long)y * rowBytes, bytes));
             return;
         }
-        Parallel.For(0, height, y => adjust.ApplyRow(new Span<byte>((byte*)address + (long)y * rowBytes, bytes)));
+        // D081 §4: blocks of rows per task (one task per row cost more than the rows).
+        const int rows = Core.Color.ColorAdjust.RowsPerTask;
+        Parallel.For(0, (height + rows - 1) / rows, block =>
+        {
+            for (int y = block * rows, end = Math.Min(height, y + rows); y < end; y++)
+                adjust.ApplyRow(new Span<byte>((byte*)address + (long)y * rowBytes, bytes));
+        });
     }
 }
