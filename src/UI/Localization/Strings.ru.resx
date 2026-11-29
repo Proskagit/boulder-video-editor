@@ -4344,4 +4344,7 @@
   <data name="Transform_FollowCropText" xml:space="preserve">
     <value>Слежение в кадрировании — тяните, чтобы сдвинуть откадрированный кадр; Alt + перетаскивание ставит скалолаза в нужное место внутри него; Ctrl + колесо — масштаб; Esc отменяет</value>
   </data>
+  <data name="Color_ResetChannelTip" xml:space="preserve">
+    <value>Сбросить: к значению «Автоулучшения», если оно было, иначе к 0</value>
+  </data>
 </root>

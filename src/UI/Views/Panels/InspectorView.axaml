@@ -58,6 +58,13 @@
       <Setter Property="CornerRadius" Value="{DynamicResource SmallControlCornerRadius}"/>
     </Style>
     <!-- D068 amendment 1 (as CapCut): the slider between the label and its field, on the field's line. -->
+    <!-- D080 amendment 4: a colour slider's reset — a small icon button after its field. -->
+    <Style Selector="Button.colorReset">
+      <Setter Property="Padding" Value="4,2"/>
+      <Setter Property="MinHeight" Value="0"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
     <Style Selector="Slider.inline">
       <Setter Property="Width" Value="72"/>
       <Setter Property="Margin" Value="8,-12,8,-12"/>
@@ -1368,6 +1375,10 @@
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
                       <controls:CommitNumericUpDown Value="{Binding ColorExposure, Mode=TwoWay}" Increment="1" Minimum="{Binding MinColor}"
                                      Maximum="{Binding MaxColor}" FormatString="0"/>
+                      <Button x:Name="ColorExposureReset" Classes="colorReset" Command="{Binding ResetColorChannelCommand}" CommandParameter="0"
+                              ToolTip.Tip="{x:Static l:Strings.Color_ResetChannelTip}">
+                        <controls:IconPath Glyph="{x:Static controls:Icons.Reset}" Width="12" Height="12"/>
+                      </Button>
                     </StackPanel>
                   </Grid>
                   <Grid ColumnDefinitions="Auto,Auto,Auto">
@@ -1377,6 +1388,10 @@
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
                       <controls:CommitNumericUpDown Value="{Binding ColorBrightness, Mode=TwoWay}" Increment="1" Minimum="{Binding MinColor}"
                                      Maximum="{Binding MaxColor}" FormatString="0"/>
+                      <Button x:Name="ColorBrightnessReset" Classes="colorReset" Command="{Binding ResetColorChannelCommand}" CommandParameter="1"
+                              ToolTip.Tip="{x:Static l:Strings.Color_ResetChannelTip}">
+                        <controls:IconPath Glyph="{x:Static controls:Icons.Reset}" Width="12" Height="12"/>
+                      </Button>
                     </StackPanel>
                   </Grid>
                   <Grid ColumnDefinitions="Auto,Auto,Auto">
@@ -1386,6 +1401,10 @@
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
                       <controls:CommitNumericUpDown Value="{Binding ColorContrast, Mode=TwoWay}" Increment="1" Minimum="{Binding MinColor}"
                                      Maximum="{Binding MaxColor}" FormatString="0"/>
+                      <Button x:Name="ColorContrastReset" Classes="colorReset" Command="{Binding ResetColorChannelCommand}" CommandParameter="2"
+                              ToolTip.Tip="{x:Static l:Strings.Color_ResetChannelTip}">
+                        <controls:IconPath Glyph="{x:Static controls:Icons.Reset}" Width="12" Height="12"/>
+                      </Button>
                     </StackPanel>
                   </Grid>
                   <Grid ColumnDefinitions="Auto,Auto,Auto">
@@ -1395,6 +1414,10 @@
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
                       <controls:CommitNumericUpDown Value="{Binding ColorHighlights, Mode=TwoWay}" Increment="1" Minimum="{Binding MinColor}"
                                      Maximum="{Binding MaxColor}" FormatString="0"/>
+                      <Button x:Name="ColorHighlightsReset" Classes="colorReset" Command="{Binding ResetColorChannelCommand}" CommandParameter="3"
+                              ToolTip.Tip="{x:Static l:Strings.Color_ResetChannelTip}">
+                        <controls:IconPath Glyph="{x:Static controls:Icons.Reset}" Width="12" Height="12"/>
+                      </Button>
                     </StackPanel>
                   </Grid>
                   <Grid ColumnDefinitions="Auto,Auto,Auto">
@@ -1404,6 +1427,10 @@
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
                       <controls:CommitNumericUpDown Value="{Binding ColorShadows, Mode=TwoWay}" Increment="1" Minimum="{Binding MinColor}"
                                      Maximum="{Binding MaxColor}" FormatString="0"/>
+                      <Button x:Name="ColorShadowsReset" Classes="colorReset" Command="{Binding ResetColorChannelCommand}" CommandParameter="4"
+                              ToolTip.Tip="{x:Static l:Strings.Color_ResetChannelTip}">
+                        <controls:IconPath Glyph="{x:Static controls:Icons.Reset}" Width="12" Height="12"/>
+                      </Button>
                     </StackPanel>
                   </Grid>
                   <Grid ColumnDefinitions="Auto,Auto,Auto">
@@ -1413,6 +1440,10 @@
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
                       <controls:CommitNumericUpDown Value="{Binding ColorSaturation, Mode=TwoWay}" Increment="1" Minimum="{Binding MinColor}"
                                      Maximum="{Binding MaxColor}" FormatString="0"/>
+                      <Button x:Name="ColorSaturationReset" Classes="colorReset" Command="{Binding ResetColorChannelCommand}" CommandParameter="5"
+                              ToolTip.Tip="{x:Static l:Strings.Color_ResetChannelTip}">
+                        <controls:IconPath Glyph="{x:Static controls:Icons.Reset}" Width="12" Height="12"/>
+                      </Button>
                     </StackPanel>
                   </Grid>
                   <Grid ColumnDefinitions="Auto,Auto,Auto">
@@ -1422,6 +1453,10 @@
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
                       <controls:CommitNumericUpDown Value="{Binding ColorTemperature, Mode=TwoWay}" Increment="1" Minimum="{Binding MinColor}"
                                      Maximum="{Binding MaxColor}" FormatString="0"/>
+                      <Button x:Name="ColorTemperatureReset" Classes="colorReset" Command="{Binding ResetColorChannelCommand}" CommandParameter="6"
+                              ToolTip.Tip="{x:Static l:Strings.Color_ResetChannelTip}">
+                        <controls:IconPath Glyph="{x:Static controls:Icons.Reset}" Width="12" Height="12"/>
+                      </Button>
                     </StackPanel>
                   </Grid>
                   <Grid ColumnDefinitions="Auto,Auto,Auto">
@@ -1431,6 +1466,10 @@
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
                       <controls:CommitNumericUpDown Value="{Binding ColorTint, Mode=TwoWay}" Increment="1" Minimum="{Binding MinColor}"
                                      Maximum="{Binding MaxColor}" FormatString="0"/>
+                      <Button x:Name="ColorTintReset" Classes="colorReset" Command="{Binding ResetColorChannelCommand}" CommandParameter="7"
+                              ToolTip.Tip="{x:Static l:Strings.Color_ResetChannelTip}">
+                        <controls:IconPath Glyph="{x:Static controls:Icons.Reset}" Width="12" Height="12"/>
+                      </Button>
                     </StackPanel>
                   </Grid>
               </StackPanel>

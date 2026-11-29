@@ -637,6 +637,11 @@ public static class ProjectSerializer
                     Exposure = v.Color.Exposure, Brightness = v.Color.Brightness, Contrast = v.Color.Contrast, Highlights = v.Color.Highlights,
                     Shadows = v.Color.Shadows, Saturation = v.Color.Saturation, Temperature = v.Color.Temperature, Tint = v.Color.Tint
                 },
+                ColorAuto = v.ColorAuto is { } auto ? new ColorDto
+                {
+                    Exposure = auto.Exposure, Brightness = auto.Brightness, Contrast = auto.Contrast, Highlights = auto.Highlights,
+                    Shadows = auto.Shadows, Saturation = auto.Saturation, Temperature = auto.Temperature, Tint = auto.Tint
+                } : null,
                 Follow = v.Follow is { } follow ? ToDto(follow) : null,
                 Keyframes = v.Keyframes is { } keyframes ? ToDto(keyframes) : null,
                 VolumePoints = ToDto(v.Volumes),
@@ -1220,6 +1225,7 @@ public static class ProjectSerializer
                     : v.Background == "blur" ? ClipBackground.Blur : throw Damaged("unknown clip background"),
                 // v1–v25: neutral (D069 §7).
                 Color = formatVersion < Phase50Version || v.Color is null ? Core.Color.ColorCorrection.Neutral : ReadColor(v.Color),
+                ColorAuto = formatVersion < FollowScaleVersion || v.ColorAuto is null ? null : ReadColor(v.ColorAuto),
                 // v1–v19: neither (D061).
                 Follow = formatVersion < PeopleVersion || v.Follow is null ? null : FromDto(v.Follow, formatVersion),
                 // v1–v23: none (D063).

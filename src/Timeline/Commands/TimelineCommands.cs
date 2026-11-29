@@ -374,6 +374,14 @@ public sealed class SetTrackMixCommand(Track track, TrackMix before, TrackMix af
     }
 }
 
+/// <summary>D080 amendment 4: a clip's «Автоулучшение» values set (with its colour, one step) or cleared.</summary>
+public sealed class SetClipColorAutoCommand(VideoClip clip, Core.Color.ColorCorrection? before, Core.Color.ColorCorrection? after) : IUndoableCommand
+{
+    public string Description => "Change Colour";
+    public void Execute() => clip.ColorAuto = after;
+    public void Undo() => clip.ColorAuto = before;
+}
+
 /// <summary>D069 §7: a video clip's colour correction; the changes of one gesture (a slider's drag) merge into one step.</summary>
 public sealed class SetClipColorCommand(VideoClip clip, Core.Color.ColorCorrection before, Core.Color.ColorCorrection after, object? gesture = null)
     : IMergeableCommand

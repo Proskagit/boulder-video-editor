@@ -112,6 +112,21 @@ public class FollowScalePersistenceTests
         Assert.Equal(first, Save(Load(first)));
     }
 
+    [Fact]
+    public void The_auto_enhance_values_survive_a_save_open_save()
+    {
+        // D080 amendment 4: the values a colour slider's reset returns to.
+        var project = Build(dynamic: false);
+        var clip = project.Timeline.VideoTracks[0].Clips.OfType<VideoClip>().Single();
+        clip.Color = AiVideoEditor.Core.Color.ColorCorrection.FromValues(new[] { 10, 0, 5, 0, 0, 3, -4, 0 });
+        clip.ColorAuto = AiVideoEditor.Core.Color.ColorCorrection.FromValues(new[] { 12, 0, 5, 0, 0, 3, -4, 0 });
+        var first = Save(project);
+        var loaded = Load(first).Timeline.VideoTracks[0].Clips.OfType<VideoClip>().Single();
+        Assert.Equal(clip.ColorAuto, loaded.ColorAuto);
+        Assert.Equal(first, Save(Load(first)));
+        Assert.Null(JsonNode.Parse(Save(Build(dynamic: false)))!["timeline"]!["videoTracks"]![0]!["clips"]![0]!["colorAuto"]);
+    }
+
     [Theory]
     [InlineData(0.5)]
     [InlineData(3.5)]

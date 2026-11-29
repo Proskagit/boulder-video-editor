@@ -352,6 +352,9 @@ public interface ITimelineEditService
     /// slider's drag) merge into one. Refused for a clip without a picture of its own, on a locked track, or out of range.</summary>
     TimelineEditResult SetClipColor(Guid clipId, Color.ColorCorrection color, object? gesture = null);
 
+    /// <summary>D080 amendment 4: the colour and the «Автоулучшение» values together, one Undo step (null: forgotten).</summary>
+    TimelineEditResult SetClipColorWithAuto(Guid clipId, Color.ColorCorrection color, Color.ColorCorrection? auto);
+
     /// <summary>D061: whether a video clip's hold outlines are hidden behind people (Occlusion); one undo step.</summary>
     TimelineEditResult SetClipHidesOutlinesBehindPeople(Guid clipId, bool hides);
 

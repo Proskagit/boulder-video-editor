@@ -614,7 +614,7 @@ public sealed partial class PreviewTransformViewModel : ViewModelBase
                 g.Target.Frame.HandlePoint(Opposite(g.Handle)), g.Target.Frame.HandlePoint(g.Handle), new PointD(pointer.X + g.Offset.X, pointer.Y + g.Offset.Y)),
             TransformGestureKind.Scale => PreviewTransformMath.ScaleFromCorner(g.Start, g.Target.Frame.Center, g.Target.Frame.HandlePoint(g.Handle),
                 new PointD(pointer.X + g.Offset.X, pointer.Y + g.Offset.Y)),
-            _ => Crop(g, pointer)
+            _ => SnapCrop(g, pointer)
         };
         next = Snap(g, next);
         if (g.Kind == TransformGestureKind.Scale && g.Target.FollowPart is not null)
@@ -693,8 +693,7 @@ public sealed partial class PreviewTransformViewModel : ViewModelBase
         if (_gesture == g)
         {
             SnappedEdges = edges;
-            SnapGuideX = guideX;
-            SnapGuideY = guideY;
+            if (g.Kind != TransformGestureKind.Crop) (SnapGuideX, SnapGuideY) = (guideX, guideY);   // a crop sets its own (SnapCrop)
         }
         return raw;
     }
@@ -783,6 +782,42 @@ public sealed partial class PreviewTransformViewModel : ViewModelBase
             }
         }
         if (_gesture == g) ModeText = string.Format(Strings.Transform_FollowValue, Num(moved.OffsetX), Num(moved.OffsetY));
+    }
+
+    /// <summary>D080 amendment 4 (the owner: the crop snapped nowhere): the dragged crop edge snaps onto a canvas edge or centre
+    /// line, or another picture's edge or centre, the nearest within the threshold (an unturned picture); the guide line is shown.</summary>
+    private VisualProperties SnapCrop(Gesture g, PointD pointer)
+    {
+        var next = Crop(g, pointer);
+        double? guideX = null, guideY = null;
+        if (g.Target.Source is { } source && Affine2D.QuarterTurns(next.RotationDegrees) == 0 && SnapThresholdCanvas() is var threshold and > 0)
+        {
+            var b = CompositionMath.Layout(Canvas, source, next).Bounds;
+            var others = g.Others ??= OtherPictures(g.Target);
+            var xs = new List<double> { 0, Canvas.Width / 2.0, Canvas.Width };
+            var ys = new List<double> { 0, Canvas.Height / 2.0, Canvas.Height };
+            foreach (var o in others)
+            {
+                xs.AddRange(new[] { o.X, o.X + o.Width / 2, o.Right });
+                ys.AddRange(new[] { o.Y, o.Y + o.Height / 2, o.Bottom });
+            }
+            static double? Nearest(double edge, List<double> guides, double limit) =>
+                guides.Where(x => Math.Abs(x - edge) <= limit).OrderBy(x => Math.Abs(x - edge)).Select(x => (double?)x).FirstOrDefault();
+            double dx = 0, dy = 0;
+            if ((g.Handle.HasFlag(CropEdges.Left) || g.Handle.HasFlag(CropEdges.Right)) &&
+                Nearest(g.Handle.HasFlag(CropEdges.Left) ? b.X : b.Right, xs, threshold) is { } gx)
+                (dx, guideX) = (gx - (g.Handle.HasFlag(CropEdges.Left) ? b.X : b.Right), gx);
+            if ((g.Handle.HasFlag(CropEdges.Top) || g.Handle.HasFlag(CropEdges.Bottom)) &&
+                Nearest(g.Handle.HasFlag(CropEdges.Top) ? b.Y : b.Bottom, ys, threshold) is { } gy)
+                (dy, guideY) = (gy - (g.Handle.HasFlag(CropEdges.Top) ? b.Y : b.Bottom), gy);
+            if (dx != 0 || dy != 0) next = Crop(g, new PointD(pointer.X + dx, pointer.Y + dy));
+        }
+        if (_gesture == g)
+        {
+            SnapGuideX = guideX;
+            SnapGuideY = guideY;
+        }
+        return next;
     }
 
     private VisualProperties Crop(Gesture g, PointD pointer)

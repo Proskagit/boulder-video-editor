@@ -2,6 +2,18 @@
 
 ## Current phase
 
+**D080 amendments 3–4 (the owner's remarks on 1.14.2, 2026-11-29)** on PR #92: the climber chosen automatically on every clip; the
+crop handles on a followed part (the clip's own frame); the dynamic scale kept in the part's keyframes (`TransformKeyframe.Zoom`, a
+dynamic keyframe passes smoothly into a static one; a keyframe added between them keeps the drawn scale); ONNX Runtime loaded at start
+and a plain «restart» message when it cannot be (the owner's 0x8007045A, not reproducible); the crop edge snaps to the canvas edges /
+centre and other pictures; a ↺ beside each colour slider (to the «Автоулучшение» value, else 0; `VideoClip.ColorAuto`). Playback
+stutter analysed (CPU composition at «Оригинал»), a separate GPU-renderer research phase proposed (prompt given to the owner).
+Reviews: amendment 3 FAIL (a keyframe split between dynamic and static changed the picture) → fixed → PASS WITH NOTES (with
+amendment 4). Gates (2026-11-29): Debug / Release `--no-incremental -warnaserror` 0 / 0, `git diff --check` clean; Debug and Release +
+`AIVE_HEAVY_TESTS=1`: Vision 38, Project 791, Core 2 045, Export 153 (Release: the known rasterizer-failure flake once under the full
+load, green on its own rerun), Rendering 290, UI 1 401, Timeline 1 277, Video 439 (+2 skips), ExportEndToEnd 191 = 6 625. Portable
+`artifacts/portable/BoulderVideoEditor-1.14.3-win-x64`.
+
 **D080 amendment 2 (the owner's check of 1.14.1, 2026-11-29)** on PR #92: Follow on the owner's two cropped clips was «pick a
 climber» (people outside the window counted) — on a cropped clip only the people inside its window count and the most prominent
 (where somebody is first seen) is chosen automatically (verified read-only on a copy of «25.11.26» with the cached analyses: both

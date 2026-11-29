@@ -12475,7 +12475,7 @@ but still taking the list's 16 px spacing, one per hidden section. A category pa
 
 ## D080 — Phase 61: Follow keeps the climber at a scale; the Inspector's sections in the owner's order *(set by the owner on 2026-11-24)*
 
-**Status: implemented 2026-11-24, amendments 1–3 2026-11-29 — waiting for the owner's manual check** (the answers to §6 below; `docs/PHASE61_MANUAL_TEST_PLAN.md`). The scope set by
+**Status: implemented 2026-11-24, amendments 1–4 2026-11-29 — waiting for the owner's manual check** (the answers to §6 below; `docs/PHASE61_MANUAL_TEST_PLAN.md`). The scope set by
 the product owner on 2026-11-24. Branch `feat/phase-61-follow-zoom` from `main` `79bf086`. `project.json` **v29 → v30** (one new
 field of a followed part, §3.4).
 
@@ -12736,7 +12736,9 @@ dynamic scale and zoom as the part's own. Recorded consequences: a part with key
 by 1.14.0–1.14.2 with «Динамический масштаб» on and only static keyframes now draws their static scale (turn it on at a keyframe);
 the scale is clamped to «Заполнить» after the smoothing (no border; where the curve meets the fill the scale stops with a corner instead
 of rounding into it); on a cropped clip turning the dynamic scale off at a keyframe returns the crop to its own size (zoom 1); the Crop
-tool on an uncropped followed part shows the clip's own frame, and its first crop turns that clip's Follow into the crop camera.
+tool on an uncropped followed part shows the clip's own frame, and its first crop turns that clip's Follow into the crop camera. On a
+cropped clip a keyframe added between a dynamic and a static one is static (the crop's own size, zoom 1) — there the frame still
+changes (a keyframe has no crop zoom of its own; recorded, the owner may ask for it).
 
 **Playback stutters with the two cropped, followed 4K clips** (the owner: «воспроизведение на ЦП, ГП ~20 %»). Inspected: the Preview
 already decodes on the graphics card (FFmpeg `-hwaccel auto`: NVDEC), but at Preview quality «Оригинал» every 4K 60 fps frame of
@@ -12749,6 +12751,31 @@ Preview's decode at the drawn size even at «Оригинал» (as the export d
 Tests: `FollowZoomTests` (a dynamic keyframe passes into a static one; the keyframe's zoom; uncropped auto-pick),
 `PeopleCompositionTests` / `FollowCameraTests` (D061's «the user picks» replaced), `FollowScaleUiTests` (the switch and the zoom into
 the keyframe), `FollowScalePersistenceTests` (a keyframe's zoom), `PreviewTransformUiTests` (the crop tool on a followed part).
+
+### Amendment 4 — the owner's remarks of 2026-11-29 (after 1.14.2)
+
+**The analysis failed with «The type initializer for 'Microsoft.ML.OnnxRuntime.NativeMethods' threw an exception»** (C0249.MP4, a
+new project): the log has Windows 0x8007045A — `onnxruntime.dll` was found but its initialization failed, the first time ONNX was
+used in that session (the earlier sessions that day had the analyses from the cache; the runtime itself loads normally on this PC —
+checked in a separate process, also after Windows' own `System32\onnxruntime.dll` 1.17; the files of the portable build are
+complete; the system MSVC runtime is 14.51). Not reproducible; such a failure sticks to the process, so «Повторить анализ» could not
+help. **Decided:** the runtime is loaded once in the background right at start (`OnnxRuntimeWarmUp`), before anything else of the
+session (dragging files in from Explorer loads shell extensions into the process); should it still fail, the status says plainly
+«не удалось загрузить среду ИИ (ONNX Runtime) в этом запуске — перезапустите приложение» (`People_RuntimeFailed`).
+
+**The crop snaps** (the owner: Move snapped, the crop did not): the dragged crop edge snaps onto a canvas edge or centre line, or
+onto another picture's edge or centre, the nearest within the threshold (an unturned picture), with the guide line shown
+(`PreviewTransformViewModel.SnapCrop`).
+
+**A reset beside each colour slider** (the owner): ↺ after the field returns that slider to the value «Автоулучшение» last set, else
+to 0 — one Undo step. The values «Автоулучшение» sets are kept with the clip (`VideoClip.ColorAuto`, format v30 `colorAuto`, copied
+with the clip); the section's reset clears them with the colour.
+
+**The GPU renderer** (the owner: «воспроизведение на ГП, если есть видеокарта; настройка или по умолчанию»): a separate research phase
+with a preliminary estimate first — the prompt for its own chat was given to the owner (not started here).
+
+Tests: `PreviewTransformUiTests` (a crop edge snaps to the canvas centre), `InspectorColorTests` (the reset to 0 / to the auto value,
+one step, the section's reset forgets them), `FollowScalePersistenceTests` (`colorAuto`).
 
 **Step 1 done (2026-11-24): the Inspector's order (§2).** `InspectorView.axaml` reordered (a clip: frame, the text sections,
 people, holds, training, fit, color, timing, audio, clip; a group: frame, holds, color, audio); the rail's lit group is now the one

@@ -90,6 +90,10 @@ public sealed class VideoClip : MediaBackedClip
     /// <summary>D069 §7 (format v26): the colour correction of the clip's picture (neutral: none).</summary>
     public Color.ColorCorrection Color { get; set; } = AiVideoEditor.Core.Color.ColorCorrection.Neutral;
 
+    /// <summary>D080 amendment 4 (format v30): the values «Автоулучшение» last set — a slider's reset returns to its value here
+    /// (null: never enhanced — to 0); cleared by the section's reset.</summary>
+    public Color.ColorCorrection? ColorAuto { get; set; }
+
     /// <summary>D057 §3.7: what fills the canvas around the picture — black (D018, the default) or the clip's own picture,
     /// filled to the canvas and blurred (`project.json` v19).</summary>
     public ClipBackground Background { get; set; }

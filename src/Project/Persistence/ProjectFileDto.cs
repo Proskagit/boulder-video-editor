@@ -389,6 +389,10 @@ internal sealed class VideoClipDto : MediaBackedClipDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ColorDto? Color { get; set; }
 
+    /// <summary>Format v30 (D080 amendment 4): the values «Автоулучшение» last set (absent: never enhanced).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ColorDto? ColorAuto { get; set; }
+
     /// <summary>Format v20 (D061): the clip's automatic Follow; written only when on.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public FollowDto? Follow { get; set; }

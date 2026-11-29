@@ -536,6 +536,26 @@ public sealed class PreviewTransformUiTests : IAsyncLifetime
     }
 
     [Fact]
+    public void A_crop_edge_snaps_to_the_canvas_centre_and_shows_the_guide()
+    {
+        // D080 amendment 4 (the owner): the crop snapped nowhere.
+        var clip = AddVideo();
+        Tool.IsCropOn = true;
+        var right = Tool.Target!.Frame.HandlePoint(CropEdges.Right);
+        Assert.True(Tool.BeginCrop(CropEdges.Right, right));
+        Tool.UpdateGesture(new PointD(966, 540), keepAxis: false);          // 6 canvas px right of the centre line
+        Assert.Equal(960, Tool.SnapGuideX);
+        Tool.EndGesture();
+        Assert.Equal(0.5, Visual(clip).Crop.Right, 6);
+        Assert.Null(Tool.SnapGuideX);
+
+        Assert.True(Tool.BeginCrop(CropEdges.Right, Tool.Target!.Frame.HandlePoint(CropEdges.Right)));
+        Tool.UpdateGesture(new PointD(700, 540), keepAxis: false);          // far from every guide: no snap
+        Tool.EndGesture();
+        Assert.Equal(1 - 700 / 1920.0, Visual(clip).Crop.Right, 3);
+    }
+
+    [Fact]
     public void Cropping_a_portrait_clip_on_a_landscape_canvas_keeps_its_size_on_the_screen()
     {
         var clip = AddVideo("phone.mp4", 1080, 1920);

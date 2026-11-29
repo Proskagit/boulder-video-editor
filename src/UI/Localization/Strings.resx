@@ -4340,4 +4340,7 @@ Everything else works without the models. They can also be installed later: «Se
   <data name="Transform_FollowCropText" xml:space="preserve">
     <value>Follow in the crop — drag to move the cropped frame; Alt + drag places the climber in it; Ctrl + the wheel scales; Esc cancels</value>
   </data>
+  <data name="Color_ResetChannelTip" xml:space="preserve">
+    <value>Reset: to the «Auto» value if it was used, else to 0</value>
+  </data>
 </root>
