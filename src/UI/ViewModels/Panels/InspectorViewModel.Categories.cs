@@ -8,15 +8,19 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AiVideoEditor.UI.ViewModels.Panels;
 
-/// <summary>D068 item 8: the groups of a clip's Inspector sections, chosen on the panel's rail.</summary>
+/// <summary>D068 item 8: the groups of a clip's Inspector sections, chosen on the panel's rail — D080 amendment 1 (the owner):
+/// in the order of the sections (D080 §2), «Клип» last.</summary>
 public enum InspectorCategory
 {
-    Clip,
+    Transform,
     Text,
     People,
     Holds,
     Fit,
-    Audio
+    Color,
+    Timing,
+    Audio,
+    Clip
 }
 
 /// <summary>One button of the Inspector's rail: its icon, name and whether the shown clip has it.</summary>
@@ -40,8 +44,8 @@ public sealed partial class InspectorCategoryItem : ObservableObject
 }
 
 /// <summary>
-/// D068 item 8, changed by amendment 1 (the owner): a single clip's sections are grouped — Clip (frame, timing, clip), Text /
-/// Template, People, Holds, FIT, Sound — and stay one list; the rail on the panel's left edge is navigation only: a button
+/// D068 item 8, changed by amendment 1 (the owner): a single clip's sections are grouped — since D080 amendment 1 one group per
+/// section in the list's order: Кадр, Текст / Шаблон, Люди, Зацепки, FIT, Цвет, Время, Звук, Клип — and stay one list; the rail on the panel's left edge is navigation only: a button
 /// scrolls the list so that its group's first section is at the top, and the button of the group at the top is lit while
 /// the user scrolls.
 /// </summary>
@@ -55,7 +59,7 @@ public sealed partial class InspectorViewModel
 
     /// <summary>The group at the top of the list (lit on the rail).</summary>
     [ObservableProperty]
-    private InspectorCategory _selectedCategory = InspectorCategory.Clip;
+    private InspectorCategory _selectedCategory = InspectorCategory.Transform;
 
     /// <summary>Asks the view to scroll the list to a group's first section.</summary>
     public event EventHandler<InspectorCategory>? ScrollToCategoryRequested;
@@ -65,12 +69,15 @@ public sealed partial class InspectorViewModel
         var select = new RelayCommand<InspectorCategory>(ChooseCategory);
         return new[]
         {
-            new InspectorCategoryItem(InspectorCategory.Clip, Strings.InspectorRail_Clip, Icons.VideoTrack, select),
+            new InspectorCategoryItem(InspectorCategory.Transform, Strings.InspectorRail_Transform, Icons.Crop, select),
             new InspectorCategoryItem(InspectorCategory.Text, Strings.InspectorRail_Text, Icons.Text, select),
             new InspectorCategoryItem(InspectorCategory.People, Strings.InspectorRail_People, Icons.Person, select),
             new InspectorCategoryItem(InspectorCategory.Holds, Strings.InspectorRail_Holds, Icons.Hold, select),
             new InspectorCategoryItem(InspectorCategory.Fit, Strings.InspectorRail_Fit, Icons.Pulse, select),
-            new InspectorCategoryItem(InspectorCategory.Audio, Strings.InspectorRail_Audio, Icons.AudioTrack, select)
+            new InspectorCategoryItem(InspectorCategory.Color, Strings.InspectorRail_Color, Icons.Color, select),
+            new InspectorCategoryItem(InspectorCategory.Timing, Strings.InspectorRail_Timing, Icons.Clock, select),
+            new InspectorCategoryItem(InspectorCategory.Audio, Strings.InspectorRail_Audio, Icons.AudioTrack, select),
+            new InspectorCategoryItem(InspectorCategory.Clip, Strings.InspectorRail_Clip, Icons.VideoTrack, select)
         };
     }
 
@@ -91,6 +98,9 @@ public sealed partial class InspectorViewModel
     /// <summary>Whether the shown clip has the group's sections (the same conditions as the sections' own visibility).</summary>
     public bool IsCategoryAvailable(InspectorCategory category) => Group.IsActive ? GroupHas(category) : category switch
     {
+        InspectorCategory.Transform => HasVisualProperties,
+        InspectorCategory.Color => HasColor,
+        InspectorCategory.Timing => ShowsFades || HasSpeed,
         InspectorCategory.Clip => true,
         InspectorCategory.Text => HasTextProperties || HasTemplate,
         InspectorCategory.People => HasPeopleSection,
@@ -103,7 +113,8 @@ public sealed partial class InspectorViewModel
     /// <summary>D069 amendment 2: the groups of several selected clips — Clip (frame, colour), Holds (outlines), Sound.</summary>
     private bool GroupHas(InspectorCategory category) => category switch
     {
-        InspectorCategory.Clip => Group.HasClipSection || Group.HasColor,
+        InspectorCategory.Transform => Group.HasClipSection,
+        InspectorCategory.Color => Group.HasColor,
         InspectorCategory.Holds => Group.HasHoldStyle,
         InspectorCategory.Audio => Group.HasAudio,
         _ => false
@@ -116,7 +127,8 @@ public sealed partial class InspectorViewModel
     private void RefreshCategories()
     {
         HookCategoryInputs();
-        if (!IsCategoryAvailable(SelectedCategory)) SelectedCategory = InspectorCategory.Clip;
+        if (!IsCategoryAvailable(SelectedCategory))
+            SelectedCategory = Enum.GetValues<InspectorCategory>().FirstOrDefault(IsCategoryAvailable, InspectorCategory.Clip);
         RefreshCategoryItems();
         OnPropertyChanged(nameof(ShowsRail));
     }
@@ -133,7 +145,7 @@ public sealed partial class InspectorViewModel
     private static readonly HashSet<string> CategoryInputs = new()
     {
         nameof(HasTextProperties), nameof(HasTemplate), nameof(HasPeopleSection), nameof(ShowsTraining), nameof(ShowsFitMarks),
-        nameof(ShowsFitLink), nameof(HasAudioProperties), nameof(IsSingleClipSelected), nameof(HoldMarkup), nameof(TemplateKind)
+        nameof(ShowsFitLink), nameof(HasAudioProperties), nameof(HasVisualProperties), nameof(HasColor), nameof(ShowsFades), nameof(HasSpeed), nameof(IsSingleClipSelected), nameof(HoldMarkup), nameof(TemplateKind)
     };
 
     private void HookCategoryInputs()

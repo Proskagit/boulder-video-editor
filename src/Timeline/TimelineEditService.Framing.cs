@@ -40,6 +40,26 @@ public sealed partial class TimelineEditService
         return TimelineEditResult.Ok(new[] { clip.Id });
     }
 
+    /// <summary>D080 amendment 4: the colour and the «Автоулучшение» values a slider's reset returns to, together — one Undo step
+    /// (<paramref name="auto"/> null: forgotten, the section's reset).</summary>
+    public TimelineEditResult SetClipColorWithAuto(Guid clipId, Core.Color.ColorCorrection color, Core.Color.ColorCorrection? auto)
+    {
+        ArgumentNullException.ThrowIfNull(color);
+        var plan = new EditPlan(Sequence, Settings);
+        if (Resolve(plan, new[] { clipId }, out var clips) is { } resolveError) return TimelineEditResult.Fail(resolveError);
+        if (clips[0] is not VideoClip clip) return TimelineEditResult.Fail(Messages.Frame_NoPicture);
+        var track = plan.TrackOf(clip);
+        if (track.IsLocked) return TimelineEditResult.Fail(string.Format(Messages.Edit_TrackLocked, track.Name));
+        if (!color.IsValid || auto is { IsValid: false }) return TimelineEditResult.Fail(Messages.Color_OutOfRange);
+        if (clip.Color == color && Equals(clip.ColorAuto, auto)) return TimelineEditResult.Unchanged();
+        var command = new CompositeCommand("Change Colour", new IUndoableCommand[]
+        {
+            new Commands.SetClipColorCommand(clip, clip.Color, color), new Commands.SetClipColorAutoCommand(clip, clip.ColorAuto, auto)
+        });
+        ExecuteTracked(new Commands.NotifyingCommand(command, _projectService.NotifyTimelineChanged));
+        return TimelineEditResult.Ok(new[] { clip.Id });
+    }
+
     /// <summary>D061: switches a video clip's Follow on (with its settings: target, smoothness) or off (null) — one undo step;
     /// with <paramref name="hideOutlinesBehindPeople"/> the outlines' Occlusion is set in the same step (D061 amendment 1:
     /// switching Follow on switches Occlusion on).</summary>

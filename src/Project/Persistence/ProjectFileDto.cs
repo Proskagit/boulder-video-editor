@@ -389,6 +389,10 @@ internal sealed class VideoClipDto : MediaBackedClipDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ColorDto? Color { get; set; }
 
+    /// <summary>Format v30 (D080 amendment 4): the values «Автоулучшение» last set (absent: never enhanced).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ColorDto? ColorAuto { get; set; }
+
     /// <summary>Format v20 (D061): the clip's automatic Follow; written only when on.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public FollowDto? Follow { get; set; }
@@ -826,6 +830,14 @@ internal sealed class FollowPartDto
     /// <summary>Format v24 (D063 §4): the part's framing keyframes (the offset and the scale); written only when it has some.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<KeyframeDto>? Keyframes { get; set; }
+
+    /// <summary>Format v30 (D080): «Динамический масштаб» (written only when on) and the user's share of the frame's height
+    /// (absent: automatic; kept while the scale is off, so turning it on again brings the user's share back).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? DynamicScale { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? Zoom { get; set; }
 }
 
 /// <summary>Format v24 (D063): one transform keyframe — its id, its source time (100 ns ticks), its values and the easing of
@@ -840,4 +852,8 @@ internal sealed class KeyframeDto
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public KeyframeEasing? Easing { get; set; }
+
+    /// <summary>Format v30 (D080 amendment 3): a followed part's keyframe with «Динамический масштаб» — its zoom (absent: static).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? Zoom { get; set; }
 }

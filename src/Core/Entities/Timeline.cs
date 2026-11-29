@@ -71,6 +71,12 @@ public sealed class Sequence
     /// one after another. Off for a project saved before v26 and for a sequence built in code; a new project turns it on.</summary>
     public bool MagneticMainTrack { get; set; }
 
+    /// <summary>D080 amendment 2 (the owner's project: a track moved below V1 with ▲▼ became «the lowest» and the magnet pulled its
+    /// clips and the texts over them to the left): the main track is the sequence's first video track — the V1 it was made with —
+    /// wherever ▲▼ put it in the layer order (moving a track changes its Order, never its place in the list); null without video
+    /// tracks.</summary>
+    public Track? MainVideoTrack => VideoTracks.Count > 0 ? VideoTracks[0] : null;
+
     /// <summary>D064 §1: the project's master volume (linear 0–2).</summary>
     public double MasterVolume { get; set; } = 1.0;
 

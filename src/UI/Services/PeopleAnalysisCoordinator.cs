@@ -524,7 +524,10 @@ public sealed class PeopleAnalysisCoordinator : IDisposable
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "People analysis ({Kind}) failed for {File}.", work.Kind, work.File.FilePath);
-                failure = string.Format(Messages.People_AnalysisFailed, ex.Message);
+                // D080 amendment 4: the AI runtime that failed to load stays failed for this session — say so plainly.
+                failure = ex is TypeInitializationException or DllNotFoundException || ex.InnerException is DllNotFoundException
+                    ? Messages.People_RuntimeFailed
+                    : string.Format(Messages.People_AnalysisFailed, ex.Message);
             }
             _running = null;
             if (project != _projectCancel) break;

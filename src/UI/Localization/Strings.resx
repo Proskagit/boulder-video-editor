@@ -3394,9 +3394,6 @@ If you don't save, your changes will be lost.</value>
   <data name="Inspector_FollowOffsetTip" xml:space="preserve">
     <value>Where the climber stands in the frame on the followed part under the playhead, in pixels from the centre (+X right, +Y down). Or drag the frame in the Preview.</value>
   </data>
-  <data name="Transform_CropOnFollow" xml:space="preserve">
-    <value>Crop — not on a frame of a followed part (Follow moves the picture there): put the playhead outside the parts</value>
-  </data>
   <data name="Inspector_PlateCorner" xml:space="preserve">
     <value>Plate corner</value>
   </data>
@@ -4312,5 +4309,38 @@ Everything else works without the models. They can also be installed later: «Se
   </data>
   <data name="Follow_Continuing" xml:space="preserve">
     <value>Following continues from here — press «Stop following here» where it should end.</value>
+  </data>
+  <data name="Inspector_FollowDynamicScale" xml:space="preserve">
+    <value>Dynamic scale</value>
+  </data>
+  <data name="Inspector_FollowDynamicScaleTip" xml:space="preserve">
+    <value>On the blue followed part the picture zooms with the climber so he stays about the same size while he climbs away; never below «Fill» (no black borders). Off — the clip's own scale.</value>
+  </data>
+  <data name="Inspector_FollowScale" xml:space="preserve">
+    <value>Scale, %</value>
+  </data>
+  <data name="Inspector_FollowScaleTip" xml:space="preserve">
+    <value>How much the followed part crops the starting frame: 100 % — the starting frame, 120 % — a fifth closer. The picture follows the climber around it, gently: closer while he is far, back while he is near.</value>
+  </data>
+  <data name="Inspector_FollowScaleAuto" xml:space="preserve">
+    <value>Auto</value>
+  </data>
+  <data name="Inspector_FollowScaleAutoMark" xml:space="preserve">
+    <value>auto</value>
+  </data>
+  <data name="InspectorRail_Transform" xml:space="preserve">
+    <value>Frame</value>
+  </data>
+  <data name="InspectorRail_Color" xml:space="preserve">
+    <value>Colour</value>
+  </data>
+  <data name="InspectorRail_Timing" xml:space="preserve">
+    <value>Timing</value>
+  </data>
+  <data name="Transform_FollowCropText" xml:space="preserve">
+    <value>Follow in the crop — drag to move the cropped frame; Alt + drag places the climber in it; Ctrl + the wheel scales; Esc cancels</value>
+  </data>
+  <data name="Color_ResetChannelTip" xml:space="preserve">
+    <value>Reset: to the «Auto» value if it was used, else to 0</value>
   </data>
 </root>

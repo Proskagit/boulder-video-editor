@@ -91,7 +91,20 @@ public sealed partial class InspectorViewModel
     {
         if (_clip is not VideoClip clip || RejectWhileLocked()) return;
         _colorGesture = null;
-        var result = _edit.SetClipColor(clip.Id, ColorCorrection.Neutral);
+        var result = _edit.SetClipColorWithAuto(clip.Id, ColorCorrection.Neutral, null);   // D080 amendment 4: the auto values forgotten too
+        if (!result.Success) _status.ReportWarning(result.Message ?? Strings.Inspector_ClipNotChanged);
+    }
+
+    /// <summary>D080 amendment 4 (the owner): one slider back — to «Автоулучшение»'s value when it was used, else to 0; one Undo
+    /// step. The parameter is the slider's index (0 exposure … 7 tint).</summary>
+    [RelayCommand]
+    private void ResetColorChannel(string? index)
+    {
+        if (_clip is not VideoClip clip || !int.TryParse(index, out var i) || i is < 0 or > 7 || RejectWhileLocked()) return;
+        _colorGesture = null;
+        var value = clip.ColorAuto?.Values[i] ?? 0;
+        if (clip.Color.Values[i] == value) return;
+        var result = _edit.SetClipColor(clip.Id, clip.Color.With(i, value));
         if (!result.Success) _status.ReportWarning(result.Message ?? Strings.Inspector_ClipNotChanged);
     }
 
@@ -121,7 +134,7 @@ public sealed partial class InspectorViewModel
             var suggested = Core.Color.AutoEnhance.Suggest(stats);
             if (_clip != clip || RejectWhileLocked()) return;   // another clip shown or an export started meanwhile
             _colorGesture = null;
-            var result = _edit.SetClipColor(clip.Id, suggested);
+            var result = _edit.SetClipColorWithAuto(clip.Id, suggested, suggested);   // D080 amendment 4: remembered for the resets
             if (!result.Success) _status.ReportWarning(result.Message ?? Strings.Inspector_ClipNotChanged);
             else _status.Report(Strings.Color_AutoDone);
         }

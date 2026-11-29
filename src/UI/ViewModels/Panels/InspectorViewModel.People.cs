@@ -1,5 +1,6 @@
 using System.Globalization;
 using AiVideoEditor.Core.Common;
+using AiVideoEditor.Core.Composition;
 using AiVideoEditor.Core.Entities;
 using AiVideoEditor.Core.People;
 using AiVideoEditor.Core.Playback;
@@ -122,12 +123,125 @@ public sealed partial class InspectorViewModel
             var shown = index >= 0 ? KeyframeEditor.ValueAt(clip!, new UI.Services.KeyframeOwner(clip!.Id, index), KeyframeFrame(clip!)) : default;
             FollowOffsetX = index >= 0 ? (decimal)shown.X : null;
             FollowOffsetY = index >= 0 ? (decimal)shown.Y : null;
+            // D080 amendment 1 (the owner): the scale belongs to the blue part — shown only with the playhead inside one.
+            var scaled = clip is null ? -1 : FollowScalePart(clip);
+            var part = scaled >= 0 ? clip!.Follow!.Parts[scaled] : null;
+            HasFollowScale = part is not null;
+            // D080 amendment 3: a part with keyframes shows the state of its keyframes on the playhead's frame.
+            if (part is { Keyframes: not null } && ScaleState(clip!, scaled) is { } keyed) part = keyed;
+            FollowDynamicScale = part?.DynamicScale == true;
+            FollowScaleIsAuto = part?.Zoom is null || part.Keyframes is not null && part.Zoom == FollowZoom.AutoZoom;
+            FollowScalePercent = part is { DynamicScale: true } ? Math.Round((decimal)(part.Zoom ?? FollowZoom.AutoZoom) * 100) : null;
         }
         finally
         {
             _syncing = wasSyncing;
         }
     }
+
+    // --- D080: «Динамический масштаб» and «Масштаб, %» of the part the offset fields show --------------------------------
+
+    /// <summary>D080 amendment 1: the playhead is inside a followed part — its «Динамический масштаб» is shown.</summary>
+    [ObservableProperty] private bool _hasFollowScale;
+
+    /// <summary>D080: the part's dynamic scale is on.</summary>
+    [ObservableProperty] private bool _followDynamicScale;
+
+    /// <summary>D080 amendment 1 (the owner): «Масштаб, %» — how much the part crops the starting frame (100 % — the starting
+    /// frame), whole percent; the user's, else the automatic one.</summary>
+    [ObservableProperty] private decimal? _followScalePercent;
+
+    /// <summary>The part under the playhead (the scale is never shown outside the blue parts), or -1.</summary>
+    private int FollowScalePart(VideoClip clip) =>
+        clip.Follow is { } follow && PlayheadSourceTime(clip) is { } at ? follow.IndexAt(at) : -1;
+
+    /// <summary>D080: the shown zoom is the automatic one («авто»).</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(FollowScaleAutoCommand))]
+    private bool _followScaleIsAuto = true;
+
+    public decimal MinFollowScalePercent => (decimal)FollowZoom.MinZoom * 100;
+    public decimal MaxFollowScalePercent => (decimal)FollowZoom.MaxZoom * 100;
+
+    partial void OnFollowDynamicScaleChanged(bool value) => EditFollowPart(p => p with { DynamicScale = value });
+
+    partial void OnFollowScalePercentChanged(decimal? value)
+    {
+        if (value is not { } v) return;
+        var zoom = Math.Clamp(Math.Round((double)v) / 100, FollowZoom.MinZoom, FollowZoom.MaxZoom);
+        EditFollowPart(p => p with { DynamicScale = true, Zoom = zoom }, ZoomGesture());
+    }
+
+    /// <summary>D080 amendment 1 (review): the changes of «Масштаб, %» of one part in a row — a slider dragged, a label scrubbed,
+    /// the arrows held — are one undo step (each within <see cref="ZoomStepWindow"/> of the last).</summary>
+    public static readonly TimeSpan ZoomStepWindow = TimeSpan.FromMilliseconds(1000);
+
+    private (Core.Interfaces.ClipPropertyGesture Gesture, Guid Clip, int Part, DateTime Last)? _zoomGesture;
+
+    /// <summary>The clock of <see cref="ZoomStepWindow"/> (tests replace it).</summary>
+    public Func<DateTime> ZoomClock { get; set; } = () => DateTime.UtcNow;
+
+    private Core.Interfaces.ClipPropertyGesture? ZoomGesture()
+    {
+        if (PeopleClip is not VideoClip clip) return null;
+        var part = FollowScalePart(clip);
+        if (part < 0) return null;
+        var now = ZoomClock();
+        if (_zoomGesture is not { } g || g.Clip != clip.Id || g.Part != part || now - g.Last > ZoomStepWindow)
+            g = (new Core.Interfaces.ClipPropertyGesture("Follow Scale"), clip.Id, part, now);
+        _zoomGesture = g with { Last = now };
+        return g.Gesture;
+    }
+
+    /// <summary>«Авто»: the automatic zoom again.</summary>
+    [RelayCommand(CanExecute = nameof(CanResetFollowScale))]
+    private void FollowScaleAuto() => EditFollowPart(p => p with { Zoom = null });
+
+    private bool CanResetFollowScale() => !FollowScaleIsAuto;
+
+    /// <summary>One change of the part under the playhead (one undo step). D080 amendment 3 (the owner: the dynamic scale kept in
+    /// the keyframes): on a part with keyframes the change goes into its keyframe on the playhead's frame (a new one there when
+    /// none) — the dynamic scale and its zoom, or the static scale the picture has there when it is turned off.</summary>
+    private void EditFollowPart(Func<FollowPart, FollowPart> change, Core.Interfaces.ClipPropertyGesture? gesture = null)
+    {
+        if (_syncing || PeopleClip is not VideoClip { Follow: { } follow } clip || RejectWhileLocked()) return;
+        var index = FollowScalePart(clip);
+        if (index < 0) return;
+        if (follow.Parts[index].Keyframes is not null && ScaleState(clip, index) is { } state)
+        {
+            var changed = change(state);
+            if (changed == state) return;
+            var owner = new UI.Services.KeyframeOwner(clip.Id, index);
+            var frame = KeyframeFrame(clip);
+            var shown = KeyframeEditor.ValueAt(clip, owner, frame);
+            var scale = shown.Scale;
+            if (!changed.DynamicScale && state.DynamicScale && PlayheadSourceTime(clip) is { } at && FollowFramingAt?.Invoke(clip, at) is { } drawn)
+                scale = Math.Clamp(drawn.Scale, ClipPropertyLimits.MinScale, ClipPropertyLimits.MaxScale);   // no jump where it turns off
+            var value = shown with { Scale = scale, Zoom = changed.DynamicScale ? changed.Zoom ?? FollowZoom.AutoZoom : null };
+            Apply(KeyframeEditor.SetValue(clip, owner, frame, value, gesture));
+            return;
+        }
+        var part = change(follow.Parts[index]);
+        if (part == follow.Parts[index]) return;
+        Apply(_edit.SetClipFollow(clip.Id, follow.WithPart(index, part), gesture: gesture));
+    }
+
+    /// <summary>D080 amendment 3: a keyframed part's scale state on the playhead's frame, as a part (its switch and its zoom).</summary>
+    private FollowPart? ScaleState(VideoClip clip, int index)
+    {
+        var part = clip.Follow!.Parts[index];
+        var shown = KeyframeEditor.ValueAt(clip, new UI.Services.KeyframeOwner(clip.Id, index), KeyframeFrame(clip));
+        return part with { DynamicScale = shown.Zoom is not null, Zoom = shown.Zoom };
+    }
+
+    /// <summary>D080 amendment 3: where Follow draws the clip at a source time (wired by the main window), or null.</summary>
+    public Func<VideoClip, MediaTime, VisualProperties?>? FollowFramingAt { get; set; }
+
+    /// <summary>D080 (the owner's answer to Q3): a new followed part has the dynamic scale on unless the clip was scaled by
+    /// hand — then Follow keeps that scale and only centres the climber.</summary>
+    private bool NewPartsDynamic(VideoClip clip) =>
+        !FollowZoom.IsHandScaled(clip, _canvas, _findAsset?.Invoke(clip.MediaAssetId) is { } asset ? PlaybackSnapshotBuilder.DisplaySize(asset.Metadata) : null);
+
 
     /// <summary>A followed part lies under the playhead («Удалить участок слежения»).</summary>
     [ObservableProperty]
@@ -161,7 +275,7 @@ public sealed partial class InspectorViewModel
     {
         if (_syncing || PeopleClip is not VideoClip clip || RejectWhileLocked()) return;
         if (value == clip.Follow is not null) return;
-        Apply(_edit.SetClipFollow(clip.Id, value ? FollowSettings.Whole(SmoothnessAt(FollowSmoothnessIndex)) : null,
+        Apply(_edit.SetClipFollow(clip.Id, value ? FollowSettings.Whole(SmoothnessAt(FollowSmoothnessIndex), dynamicScale: NewPartsDynamic(clip)) : null,
             hideOutlinesBehindPeople: value ? true : null));
     }
 
@@ -211,7 +325,7 @@ public sealed partial class InspectorViewModel
         FollowSettings follow;
         var existing = clip.Follow;
         if (existing is null || existing.IsWholeClip)
-            follow = FollowSettings.Of(new FollowPart(from), existing?.Smoothness ?? SmoothnessAt(FollowSmoothnessIndex));
+            follow = FollowSettings.Of(new FollowPart(from, DynamicScale: NewPartsDynamic(clip)), existing?.Smoothness ?? SmoothnessAt(FollowSmoothnessIndex));
         else if (existing.IndexAt(at) is var inside and >= 0)
         {
             // D078 amendment 6 (the owner): on a followed part the press continues it — the same climber, its end opened to the
@@ -237,7 +351,7 @@ public sealed partial class InspectorViewModel
             var next = existing.Parts.FirstOrDefault(p => p.From is { } f && f > at)?.From;
             // On the clip's first frame the part opens to the start — up to a part before it (beyond the clip's start).
             if (from is null) from = existing.Parts.LastOrDefault(p => p.To is { } t && t <= at)?.To;
-            follow = existing.WithAdded(new FollowPart(from, next));
+            follow = existing.WithAdded(new FollowPart(from, next, DynamicScale: NewPartsDynamic(clip)));
         }
         var result = _edit.SetClipFollow(clip.Id, follow, hideOutlinesBehindPeople: clip.Follow is null ? true : null);
         if (!result.Success)
@@ -276,16 +390,14 @@ public sealed partial class InspectorViewModel
         Apply(_edit.SetClipFollow(clip.Id, follow.WithPart(index, part with { To = end >= clip.SourceOut ? follow.OpenEnd(index) : end })));
     }
 
-    /// <summary>Follow back to one part on the whole clip (the first part's person).</summary>
+    /// <summary>Follow back to one part on the whole clip. D080 amendment 1 (the owner): a new blue area binds its climber
+    /// anew — the old parts' picks are dropped (a pick made in another part could start following another climber halfway);
+    /// the climber is the only / most prominent one, or picked again with «Выбрать скалолаза».</summary>
     [RelayCommand(CanExecute = nameof(HasFollowRange))]
     private void FollowWholeClip()
     {
         if (PeopleClip is not VideoClip { Follow: { } follow } clip || RejectWhileLocked()) return;
-        // The person of the part under the playhead, else of the first part shown in the clip.
-        var here = PlayheadSourceTime(clip) is { } at ? follow.IndexAt(at) : -1;
-        var first = here >= 0 ? follow.Parts[here]
-            : follow.Parts.FirstOrDefault(p => p.RangeIn(clip.SourceIn, clip.SourceOut) is not null) ?? follow.Parts[0];
-        Apply(_edit.SetClipFollow(clip.Id, FollowSettings.Of(first with { From = null, To = null }, follow.Smoothness)));
+        Apply(_edit.SetClipFollow(clip.Id, FollowSettings.Whole(follow.Smoothness, dynamicScale: NewPartsDynamic(clip))));
     }
 
     /// <summary>Removes the followed part under the playhead (the last one: Follow off).</summary>
@@ -332,7 +444,7 @@ public sealed partial class InspectorViewModel
         if (clip is null || clip.Id != clipId || RejectWhileLocked()) return;
         FollowSettings follow;
         if (clip.Follow is not { } existing)
-            follow = FollowSettings.Whole(SmoothnessAt(FollowSmoothnessIndex), sourceTime, point);
+            follow = FollowSettings.Whole(SmoothnessAt(FollowSmoothnessIndex), sourceTime, point, NewPartsDynamic(clip));
         else if (existing.IndexAt(sourceTime) is var index and >= 0)
             follow = existing.WithPart(index, existing.Parts[index] with { TargetTime = sourceTime, TargetPoint = point })!;
         else

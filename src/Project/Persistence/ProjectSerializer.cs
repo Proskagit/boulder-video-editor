@@ -44,7 +44,7 @@ public static class ProjectSerializer
     /// files without the text style and motion, version 7 files with dissolves only; all are saved as version 8. A newer
     /// version is refused, so an older build never drops what it doesn't know on a save.
     /// </summary>
-    public const int CurrentFormatVersion = 29;
+    public const int CurrentFormatVersion = 30;
     public const string RecoveryFormatId = "AiVideoEditor.Recovery";
 
     /// <summary>The first version with fades and anchored transitions (D025).</summary>
@@ -150,6 +150,10 @@ public static class ProjectSerializer
 
     /// <summary>D075 amendment 1: a text's italic, shadow, line spacing and block width.</summary>
     private const int TextStyle2Version = 28;
+
+    /// <summary>The first version with a followed part's dynamic scale (D080): «Динамический масштаб» and the climber's share. A
+    /// v29 file's parts have it off (the scale as before) and are saved as v30; an older build refuses a v30 file as newer.</summary>
+    private const int FollowScaleVersion = 30;
 
     // D076 (v29): the export's codec and container, the quality «Очень высокое» and the speed «Очень быстро»; the profile is no
     // longer written (every field explicit). A v28 file's profile is read as its exact old output (Q7 A); an older build
@@ -505,7 +509,9 @@ public static class ProjectSerializer
             FromTicks = p.From?.Ticks, ToTicks = p.To?.Ticks,
             TargetTicks = p.TargetTime?.Ticks, TargetX = p.TargetPoint?.X, TargetY = p.TargetPoint?.Y,
             OffsetX = p.OffsetX == 0 ? null : p.OffsetX, OffsetY = p.OffsetY == 0 ? null : p.OffsetY,
-            Keyframes = p.Keyframes is { } keyframes ? ToDto(keyframes) : null
+            Keyframes = p.Keyframes is { } keyframes ? ToDto(keyframes) : null,
+            DynamicScale = p.DynamicScale ? true : null,
+            Zoom = p.Zoom
         }).ToList(),
         Smoothness = follow.Smoothness switch { FollowSmoothness.Soft => "soft", FollowSmoothness.Fast => "fast", _ => "normal" }
     };
@@ -526,7 +532,9 @@ public static class ProjectSerializer
                     with
                     {
                         OffsetX = Offset(p.OffsetX, formatVersion), OffsetY = Offset(p.OffsetY, formatVersion),
-                        Keyframes = formatVersion < KeyframesVersion || p.Keyframes is null ? null : FromDto(p.Keyframes)
+                        Keyframes = formatVersion < KeyframesVersion || p.Keyframes is null ? null : FromDto(p.Keyframes),
+                        DynamicScale = formatVersion >= FollowScaleVersion && p.DynamicScale == true,
+                        Zoom = formatVersion >= FollowScaleVersion ? p.Zoom : null
                     })
                 .ToImmutableArray();
             if (parts.IsEmpty || !FollowSettings.AreValid(parts)) throw Damaged("Follow parts that overlap or are out of order");
@@ -539,7 +547,7 @@ public static class ProjectSerializer
     private static List<KeyframeDto> ToDto(TransformKeyframes keyframes) => keyframes.Keys.Select(k => new KeyframeDto
     {
         Id = k.Id, TimeTicks = k.Time.Ticks, X = k.X, Y = k.Y, Scale = k.Scale,
-        Easing = k.Easing == KeyframeEasing.Linear ? null : k.Easing
+        Easing = k.Easing == KeyframeEasing.Linear ? null : k.Easing, Zoom = k.Zoom
     }).ToList();
 
     private static List<VolumePointDto>? ToDto(VolumeEnvelope? points) =>
@@ -584,7 +592,7 @@ public static class ProjectSerializer
     private static TransformKeyframes FromDto(List<KeyframeDto> dto)
     {
         var keys = dto.Select(k => new TransformKeyframe(k.Id, new MediaTime(k.TimeTicks), k.X, k.Y, k.Scale,
-            k.Easing is not { } easing ? KeyframeEasing.Linear : Enum.IsDefined(easing) ? easing : throw Damaged("unknown keyframe easing"))).ToImmutableArray();
+            k.Easing is not { } easing ? KeyframeEasing.Linear : Enum.IsDefined(easing) ? easing : throw Damaged("unknown keyframe easing"), k.Zoom)).ToImmutableArray();
         if (!TransformKeyframes.AreValid(keys)) throw Damaged("transform keyframes out of order or out of range");
         return new TransformKeyframes(keys);
     }
@@ -629,6 +637,11 @@ public static class ProjectSerializer
                     Exposure = v.Color.Exposure, Brightness = v.Color.Brightness, Contrast = v.Color.Contrast, Highlights = v.Color.Highlights,
                     Shadows = v.Color.Shadows, Saturation = v.Color.Saturation, Temperature = v.Color.Temperature, Tint = v.Color.Tint
                 },
+                ColorAuto = v.ColorAuto is { } auto ? new ColorDto
+                {
+                    Exposure = auto.Exposure, Brightness = auto.Brightness, Contrast = auto.Contrast, Highlights = auto.Highlights,
+                    Shadows = auto.Shadows, Saturation = auto.Saturation, Temperature = auto.Temperature, Tint = auto.Tint
+                } : null,
                 Follow = v.Follow is { } follow ? ToDto(follow) : null,
                 Keyframes = v.Keyframes is { } keyframes ? ToDto(keyframes) : null,
                 VolumePoints = ToDto(v.Volumes),
@@ -1212,6 +1225,7 @@ public static class ProjectSerializer
                     : v.Background == "blur" ? ClipBackground.Blur : throw Damaged("unknown clip background"),
                 // v1–v25: neutral (D069 §7).
                 Color = formatVersion < Phase50Version || v.Color is null ? Core.Color.ColorCorrection.Neutral : ReadColor(v.Color),
+                ColorAuto = formatVersion < FollowScaleVersion || v.ColorAuto is null ? null : ReadColor(v.ColorAuto),
                 // v1–v19: neither (D061).
                 Follow = formatVersion < PeopleVersion || v.Follow is null ? null : FromDto(v.Follow, formatVersion),
                 // v1–v23: none (D063).

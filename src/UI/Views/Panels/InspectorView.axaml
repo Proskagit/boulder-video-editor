@@ -58,6 +58,13 @@
       <Setter Property="CornerRadius" Value="{DynamicResource SmallControlCornerRadius}"/>
     </Style>
     <!-- D068 amendment 1 (as CapCut): the slider between the label and its field, on the field's line. -->
+    <!-- D080 amendment 4: a colour slider's reset — a small icon button after its field. -->
+    <Style Selector="Button.colorReset">
+      <Setter Property="Padding" Value="4,2"/>
+      <Setter Property="MinHeight" Value="0"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
     <Style Selector="Slider.inline">
       <Setter Property="Width" Value="72"/>
       <Setter Property="Margin" Value="8,-12,8,-12"/>
@@ -260,7 +267,7 @@
                        IsVisible="{Binding HasNothing}"/>
             <!-- D069 amendment 2 (the owner): the group's Inspector as a single clip's — the rail's groups and the same
                  collapsible sections. -->
-            <Panel Classes="category" Tag="Clip">
+            <Panel Classes="category" Tag="Transform">
             <controls:InspectorSection SectionId="group.frame" Title="{x:Static l:Strings.Inspector_FrameHeading}" IsVisible="{Binding HasClipSection}">
               <StackPanel Spacing="6">
             <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasBackground}">
@@ -294,7 +301,37 @@
               </StackPanel>
             </controls:InspectorSection>
             </Panel>
-            <Panel Classes="category" Tag="Clip">
+            <Panel Classes="category" Tag="Holds">
+            <controls:InspectorSection SectionId="group.holds" Title="{x:Static l:Strings.Inspector_GroupOutline}" IsVisible="{Binding HasHoldStyle}">
+              <StackPanel Spacing="6">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Text="{x:Static l:Strings.Holds_Width}" Classes="label"/>
+                <controls:CommitNumericUpDown x:Name="GroupStrokeBox" Value="{Binding StrokeWidth, Mode=TwoWay}" Increment="1"
+                               Minimum="{Binding MinStrokeWidth}" Maximum="{Binding MaxStrokeWidth}" FormatString="0.####" Watermark="—"/>
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Text="{x:Static l:Strings.Holds_Colour}" Classes="label"/>
+                <ComboBox x:Name="GroupColorBox" ItemsSource="{Binding ColorOptions}" SelectedIndex="{Binding ColorIndex, Mode=TwoWay}"
+                          PlaceholderText="—" MinWidth="140">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Border Width="14" Height="14" CornerRadius="2" Background="{Binding Hex}" IsVisible="{Binding Hex, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                        <TextBlock Text="{Binding Label}" VerticalAlignment="Center"/>
+                      </StackPanel>
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Text="{x:Static l:Strings.Holds_Keyline}" Classes="label"/>
+                <ComboBox x:Name="GroupKeylineBox" ItemsSource="{Binding KeylineModes}" SelectedIndex="{Binding KeylineIndex, Mode=TwoWay}"
+                          PlaceholderText="—" MinWidth="140"/>
+              </StackPanel>
+              </StackPanel>
+            </controls:InspectorSection>
+            </Panel>
+            <Panel Classes="category" Tag="Color">
             <controls:InspectorSection SectionId="group.color" Title="{x:Static l:Strings.Inspector_ColorHeading}" IsVisible="{Binding HasColor}" ResetCommand="{Binding ResetColorCommand}">
               <StackPanel Spacing="6">
               <StackPanel Orientation="Horizontal" Spacing="8" Margin="128,0,0,0">
@@ -367,36 +404,6 @@
               </StackPanel>
             </controls:InspectorSection>
             </Panel>
-            <Panel Classes="category" Tag="Holds">
-            <controls:InspectorSection SectionId="group.holds" Title="{x:Static l:Strings.Inspector_GroupOutline}" IsVisible="{Binding HasHoldStyle}">
-              <StackPanel Spacing="6">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBlock Text="{x:Static l:Strings.Holds_Width}" Classes="label"/>
-                <controls:CommitNumericUpDown x:Name="GroupStrokeBox" Value="{Binding StrokeWidth, Mode=TwoWay}" Increment="1"
-                               Minimum="{Binding MinStrokeWidth}" Maximum="{Binding MaxStrokeWidth}" FormatString="0.####" Watermark="—"/>
-              </StackPanel>
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBlock Text="{x:Static l:Strings.Holds_Colour}" Classes="label"/>
-                <ComboBox x:Name="GroupColorBox" ItemsSource="{Binding ColorOptions}" SelectedIndex="{Binding ColorIndex, Mode=TwoWay}"
-                          PlaceholderText="—" MinWidth="140">
-                  <ComboBox.ItemTemplate>
-                    <DataTemplate>
-                      <StackPanel Orientation="Horizontal" Spacing="6">
-                        <Border Width="14" Height="14" CornerRadius="2" Background="{Binding Hex}" IsVisible="{Binding Hex, Converter={x:Static ObjectConverters.IsNotNull}}"/>
-                        <TextBlock Text="{Binding Label}" VerticalAlignment="Center"/>
-                      </StackPanel>
-                    </DataTemplate>
-                  </ComboBox.ItemTemplate>
-                </ComboBox>
-              </StackPanel>
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBlock Text="{x:Static l:Strings.Holds_Keyline}" Classes="label"/>
-                <ComboBox x:Name="GroupKeylineBox" ItemsSource="{Binding KeylineModes}" SelectedIndex="{Binding KeylineIndex, Mode=TwoWay}"
-                          PlaceholderText="—" MinWidth="140"/>
-              </StackPanel>
-              </StackPanel>
-            </controls:InspectorSection>
-            </Panel>
           </StackPanel>
 
           <!-- Timeline clip selection (Phase 4); with a group of clips the group's Inspector above instead (D058 §3) -->
@@ -408,7 +415,7 @@
                  consecutive changes of one field merge into one undo step. -->
 
             <!-- Crop (Phase 7): pictures only, fractions of the source per edge. -->
-            <Panel Classes="category" Tag="Clip">
+            <Panel Classes="category" Tag="Transform">
             <controls:InspectorSection SectionId="frame" ResetCommand="{Binding ResetFrameCommand}" Title="{x:Static l:Strings.Inspector_FrameHeading}">
               <controls:InspectorSection.IsVisible>
                 <Binding Path="HasVisualProperties"/>
@@ -471,13 +478,21 @@
                                    FormatString="0.##"/>
                     <TextBlock Text="{x:Static l:Strings.Unit_Px}" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
                   </StackPanel>
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <controls:ScrubLabel Text="{x:Static l:Strings.Inspector_Scale}" Classes="label" Target="{Binding #ScaleBox}" StepPerPixel="0.5"
+                  <!-- D080 amendment 1 (the owner): a slider beside the Scale — the field's own range (1–1000 %), so a shown value is never
+                       clamped by the slider and written back. -->
+                  <Grid ColumnDefinitions="Auto,Auto,Auto">
+                    <controls:ScrubLabel Grid.Column="0" Text="{x:Static l:Strings.Inspector_Scale}" Classes="label" Target="{Binding #ScaleBox}" StepPerPixel="0.5"
                                          ToolTip.Tip="{x:Static l:Strings.Inspector_ScrubTip}"/>
-                    <controls:CommitNumericUpDown Classes="wide" x:Name="ScaleBox" Value="{Binding ScalePercent, Mode=TwoWay}" Increment="1" Minimum="{Binding MinScalePercent}" Maximum="{Binding MaxScalePercent}"
+                    <Slider Grid.Column="1" x:Name="ScaleSlider" Classes="inline" Focusable="False" Minimum="{Binding MinScalePercent, Converter={x:Static common:DecimalDouble.Instance}}"
+                            Maximum="{Binding MaxScalePercent, Converter={x:Static common:DecimalDouble.Instance}}"
+                            Value="{Binding ScalePercent, Mode=TwoWay, Converter={x:Static common:DecimalDouble.Instance}}"
+                            ToolTip.Tip="{x:Static l:Strings.Inspector_Scale}"/>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
+                      <controls:CommitNumericUpDown Classes="wide" x:Name="ScaleBox" Value="{Binding ScalePercent, Mode=TwoWay}" Increment="1" Minimum="{Binding MinScalePercent}" Maximum="{Binding MaxScalePercent}"
                                    FormatString="0.##"/>
-                    <TextBlock Text="%" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
-                  </StackPanel>
+                      <TextBlock Text="%" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </Grid>
                   <!-- Fill / Fit (Phase 26, D041 §2): a one-off Scale for a video or image clip. -->
                   <WrapPanel x:Name="FramingButtons" Orientation="Horizontal" Margin="128,0,0,0" IsVisible="{Binding HasCrop}">
                     <Button Content="{x:Static l:Strings.Frame_Fill}" Command="{Binding FillFrameCommand}" IsEnabled="{Binding IsEditingAllowed}"
@@ -548,190 +563,6 @@
             </controls:InspectorSection>
             </Panel>
 
-            <!-- D069 §7: «Цвет» — a video clip's colour correction (Preview = export); «Автоулучшение» sets the sliders from the
-                 clip's frames; each change one Undo step. -->
-            <Panel Classes="category" Tag="Clip">
-            <controls:InspectorSection x:Name="ColorSection" SectionId="color" ResetCommand="{Binding ResetColorCommand}" Title="{x:Static l:Strings.Inspector_ColorHeading}"
-                                       IsVisible="{Binding HasColor}">
-              <StackPanel Spacing="6">
-                <Button x:Name="AutoEnhanceButton" Content="{x:Static l:Strings.Color_Auto}" Command="{Binding AutoEnhanceCommand}"
-                        IsEnabled="{Binding !IsEnhancing}" ToolTip.Tip="{x:Static l:Strings.Color_AutoTip}" Margin="128,0,0,4"/>
-                  <Grid ColumnDefinitions="Auto,Auto,Auto">
-                    <TextBlock Grid.Column="0" Text="{x:Static l:Strings.Color_Exposure}" Classes="label"/>
-                    <Slider Grid.Column="1" x:Name="ColorExposureSlider" Classes="inline" TickFrequency="1" Focusable="False" Minimum="-100" Maximum="100"
-                            Value="{Binding ColorExposure, Mode=TwoWay, Converter={x:Static common:DecimalDouble.Instance}}" ToolTip.Tip="{x:Static l:Strings.Color_Exposure}"/>
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
-                      <controls:CommitNumericUpDown Value="{Binding ColorExposure, Mode=TwoWay}" Increment="1" Minimum="{Binding MinColor}"
-                                     Maximum="{Binding MaxColor}" FormatString="0"/>
-                    </StackPanel>
-                  </Grid>
-                  <Grid ColumnDefinitions="Auto,Auto,Auto">
-                    <TextBlock Grid.Column="0" Text="{x:Static l:Strings.Color_Brightness}" Classes="label"/>
-                    <Slider Grid.Column="1" x:Name="ColorBrightnessSlider" Classes="inline" TickFrequency="1" Focusable="False" Minimum="-100" Maximum="100"
-                            Value="{Binding ColorBrightness, Mode=TwoWay, Converter={x:Static common:DecimalDouble.Instance}}" ToolTip.Tip="{x:Static l:Strings.Color_Brightness}"/>
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
-                      <controls:CommitNumericUpDown Value="{Binding ColorBrightness, Mode=TwoWay}" Increment="1" Minimum="{Binding MinColor}"
-                                     Maximum="{Binding MaxColor}" FormatString="0"/>
-                    </StackPanel>
-                  </Grid>
-                  <Grid ColumnDefinitions="Auto,Auto,Auto">
-                    <TextBlock Grid.Column="0" Text="{x:Static l:Strings.Color_Contrast}" Classes="label"/>
-                    <Slider Grid.Column="1" x:Name="ColorContrastSlider" Classes="inline" TickFrequency="1" Focusable="False" Minimum="-100" Maximum="100"
-                            Value="{Binding ColorContrast, Mode=TwoWay, Converter={x:Static common:DecimalDouble.Instance}}" ToolTip.Tip="{x:Static l:Strings.Color_Contrast}"/>
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
-                      <controls:CommitNumericUpDown Value="{Binding ColorContrast, Mode=TwoWay}" Increment="1" Minimum="{Binding MinColor}"
-                                     Maximum="{Binding MaxColor}" FormatString="0"/>
-                    </StackPanel>
-                  </Grid>
-                  <Grid ColumnDefinitions="Auto,Auto,Auto">
-                    <TextBlock Grid.Column="0" Text="{x:Static l:Strings.Color_Highlights}" Classes="label"/>
-                    <Slider Grid.Column="1" x:Name="ColorHighlightsSlider" Classes="inline" TickFrequency="1" Focusable="False" Minimum="-100" Maximum="100"
-                            Value="{Binding ColorHighlights, Mode=TwoWay, Converter={x:Static common:DecimalDouble.Instance}}" ToolTip.Tip="{x:Static l:Strings.Color_Highlights}"/>
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
-                      <controls:CommitNumericUpDown Value="{Binding ColorHighlights, Mode=TwoWay}" Increment="1" Minimum="{Binding MinColor}"
-                                     Maximum="{Binding MaxColor}" FormatString="0"/>
-                    </StackPanel>
-                  </Grid>
-                  <Grid ColumnDefinitions="Auto,Auto,Auto">
-                    <TextBlock Grid.Column="0" Text="{x:Static l:Strings.Color_Shadows}" Classes="label"/>
-                    <Slider Grid.Column="1" x:Name="ColorShadowsSlider" Classes="inline" TickFrequency="1" Focusable="False" Minimum="-100" Maximum="100"
-                            Value="{Binding ColorShadows, Mode=TwoWay, Converter={x:Static common:DecimalDouble.Instance}}" ToolTip.Tip="{x:Static l:Strings.Color_Shadows}"/>
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
-                      <controls:CommitNumericUpDown Value="{Binding ColorShadows, Mode=TwoWay}" Increment="1" Minimum="{Binding MinColor}"
-                                     Maximum="{Binding MaxColor}" FormatString="0"/>
-                    </StackPanel>
-                  </Grid>
-                  <Grid ColumnDefinitions="Auto,Auto,Auto">
-                    <TextBlock Grid.Column="0" Text="{x:Static l:Strings.Color_Saturation}" Classes="label"/>
-                    <Slider Grid.Column="1" x:Name="ColorSaturationSlider" Classes="inline" TickFrequency="1" Focusable="False" Minimum="-100" Maximum="100"
-                            Value="{Binding ColorSaturation, Mode=TwoWay, Converter={x:Static common:DecimalDouble.Instance}}" ToolTip.Tip="{x:Static l:Strings.Color_Saturation}"/>
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
-                      <controls:CommitNumericUpDown Value="{Binding ColorSaturation, Mode=TwoWay}" Increment="1" Minimum="{Binding MinColor}"
-                                     Maximum="{Binding MaxColor}" FormatString="0"/>
-                    </StackPanel>
-                  </Grid>
-                  <Grid ColumnDefinitions="Auto,Auto,Auto">
-                    <TextBlock Grid.Column="0" Text="{x:Static l:Strings.Color_Temperature}" Classes="label"/>
-                    <Slider Grid.Column="1" x:Name="ColorTemperatureSlider" Classes="inline" TickFrequency="1" Focusable="False" Minimum="-100" Maximum="100"
-                            Value="{Binding ColorTemperature, Mode=TwoWay, Converter={x:Static common:DecimalDouble.Instance}}" ToolTip.Tip="{x:Static l:Strings.Color_Temperature}"/>
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
-                      <controls:CommitNumericUpDown Value="{Binding ColorTemperature, Mode=TwoWay}" Increment="1" Minimum="{Binding MinColor}"
-                                     Maximum="{Binding MaxColor}" FormatString="0"/>
-                    </StackPanel>
-                  </Grid>
-                  <Grid ColumnDefinitions="Auto,Auto,Auto">
-                    <TextBlock Grid.Column="0" Text="{x:Static l:Strings.Color_Tint}" Classes="label"/>
-                    <Slider Grid.Column="1" x:Name="ColorTintSlider" Classes="inline" TickFrequency="1" Focusable="False" Minimum="-100" Maximum="100"
-                            Value="{Binding ColorTint, Mode=TwoWay, Converter={x:Static common:DecimalDouble.Instance}}" ToolTip.Tip="{x:Static l:Strings.Color_Tint}"/>
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
-                      <controls:CommitNumericUpDown Value="{Binding ColorTint, Mode=TwoWay}" Increment="1" Minimum="{Binding MinColor}"
-                                     Maximum="{Binding MaxColor}" FormatString="0"/>
-                    </StackPanel>
-                  </Grid>
-              </StackPanel>
-            </controls:InspectorSection>
-            </Panel>
-
-            <!-- Fades (Phase 10, D025): every clip kind, in whole frames of the project rate; the time is shown next to
-                 each. On an edge with a dissolve the fade is kept but not applied (PO-8). -->
-
-            <!-- Speed (Phase 7 Step 9, D022): video and audio clips; 0.25×–4× in steps of 0.05×. The start and
-                 the source range stay, the duration follows. Consecutive changes merge into one undo step. -->
-            <Panel Classes="category" Tag="Clip">
-            <controls:InspectorSection SectionId="timing" Title="{x:Static l:Strings.Inspector_TimingHeading}" Summary="{Binding SpeedValue, StringFormat={}{0:0.##}×}">
-              <controls:InspectorSection.IsVisible>
-                <MultiBinding Converter="{x:Static BoolConverters.Or}">
-                  <Binding Path="ShowsFades"/>
-                  <Binding Path="HasSpeed"/>
-                </MultiBinding>
-              </controls:InspectorSection.IsVisible>
-              <StackPanel Spacing="10">
-              <StackPanel Spacing="6" IsVisible="{Binding ShowsFades}">
-                <TextBlock Text="{x:Static l:Strings.Inspector_FadesHeading}" FontSize="{DynamicResource FontSizeCaption}" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}"/>
-              <StackPanel Spacing="6">
-                <Grid ColumnDefinitions="Auto,Auto,Auto">
-                  <TextBlock Grid.Column="0" Text="{x:Static l:Strings.Inspector_FadeIn}" Classes="label"/>
-                  <Slider Grid.Column="1" x:Name="FadeInSlider" Classes="inline" Focusable="False" Minimum="0"
-                        Maximum="{Binding MaxFadeInFrames, Converter={x:Static common:DecimalDouble.Instance}}"
-                        Value="{Binding FadeInFrames, Mode=TwoWay, Converter={x:Static common:DecimalDouble.Instance}}"
-                        ToolTip.Tip="{x:Static l:Strings.Inspector_FadeIn}"/>
-                  <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
-                    <controls:CommitNumericUpDown Value="{Binding FadeInFrames, Mode=TwoWay}" Increment="1" Minimum="0"
-                                 Maximum="{Binding MaxFadeInFrames}" FormatString="0"/>
-                    <TextBlock Text="{x:Static l:Strings.Unit_Frames}" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
-                  </StackPanel>
-                </Grid>
-                <TextBlock Text="{Binding FadeInTimeDisplay}" Foreground="{DynamicResource TextMutedBrush}" FontSize="{DynamicResource FontSizeCaption}" Margin="128,-4,0,0"/>
-                <TextBlock IsVisible="{Binding IsFadeInInactive}" Text="{x:Static l:Strings.Inspector_FadeInactive}"
-                           Foreground="{DynamicResource WarningTextBrush}" FontSize="{DynamicResource FontSizeCaption}" Margin="128,0,0,0" TextWrapping="Wrap"/>
-                <Grid ColumnDefinitions="Auto,Auto,Auto">
-                  <TextBlock Grid.Column="0" Text="{x:Static l:Strings.Inspector_FadeOut}" Classes="label"/>
-                  <Slider Grid.Column="1" x:Name="FadeOutSlider" Classes="inline" Focusable="False" Minimum="0"
-                        Maximum="{Binding MaxFadeOutFrames, Converter={x:Static common:DecimalDouble.Instance}}"
-                        Value="{Binding FadeOutFrames, Mode=TwoWay, Converter={x:Static common:DecimalDouble.Instance}}"
-                        ToolTip.Tip="{x:Static l:Strings.Inspector_FadeOut}"/>
-                  <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
-                    <controls:CommitNumericUpDown Value="{Binding FadeOutFrames, Mode=TwoWay}" Increment="1" Minimum="0"
-                                 Maximum="{Binding MaxFadeOutFrames}" FormatString="0"/>
-                    <TextBlock Text="{x:Static l:Strings.Unit_Frames}" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
-                  </StackPanel>
-                </Grid>
-                <TextBlock Text="{Binding FadeOutTimeDisplay}" Foreground="{DynamicResource TextMutedBrush}" FontSize="{DynamicResource FontSizeCaption}" Margin="128,-4,0,0"/>
-                <TextBlock IsVisible="{Binding IsFadeOutInactive}" Text="{x:Static l:Strings.Inspector_FadeInactive}"
-                           Foreground="{DynamicResource WarningTextBrush}" FontSize="{DynamicResource FontSizeCaption}" Margin="128,0,0,0" TextWrapping="Wrap"/>
-              </StackPanel>
-              </StackPanel>
-              <StackPanel Spacing="6" IsVisible="{Binding HasSpeed}">
-                <TextBlock Text="{x:Static l:Strings.Inspector_SpeedHeading}" FontSize="{DynamicResource FontSizeCaption}" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}"/>
-              <StackPanel Spacing="6">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                  <TextBlock Text="{x:Static l:Strings.Inspector_Speed}" Classes="label"/>
-                  <controls:CommitNumericUpDown Classes="wide" Value="{Binding SpeedValue, Mode=TwoWay}" Increment="{Binding SpeedIncrement}"
-                                 Minimum="{Binding MinSpeed}" Maximum="{Binding MaxSpeed}" FormatString="0.00"/>
-                  <TextBlock Text="×" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
-                </StackPanel>
-              </StackPanel>
-              </StackPanel>
-              </StackPanel>
-            </controls:InspectorSection>
-            </Panel>
-
-            <Panel Classes="category" Tag="Clip">
-            <controls:InspectorSection SectionId="clip" Title="{x:Static l:Strings.Inspector_ClipHeading}">
-              <StackPanel Spacing="6">
-
-                <StackPanel Spacing="6">
-                  <StackPanel Spacing="2">
-                    <TextBlock Text="{x:Static l:Strings.Inspector_Source}" Foreground="{DynamicResource TextMutedBrush}" FontSize="{DynamicResource FontSizeCaption}"/>
-                    <TextBlock Text="{Binding ClipName}" Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap"/>
-                  </StackPanel>
-
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <TextBlock Text="{x:Static l:Strings.Inspector_Type}" Classes="label"/>
-                    <TextBlock Text="{Binding ClipTypeLabel}" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"/>
-                  </StackPanel>
-
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <TextBlock Text="{x:Static l:Strings.Inspector_StartTime}" Classes="label"/>
-                    <TextBlock Text="{Binding StartTimeDisplay}" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"/>
-                  </StackPanel>
-
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <TextBlock Text="{x:Static l:Strings.Inspector_EndTime}" Classes="label"/>
-                    <TextBlock Text="{Binding EndTimeDisplay}" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"/>
-                  </StackPanel>
-
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <TextBlock Text="{x:Static l:Strings.Inspector_Duration}" Classes="label"/>
-                    <TextBlock Text="{Binding DurationDisplay}" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"/>
-                  </StackPanel>
-
-                  <TextBlock Text="{Binding ClipFrameRateDisplay, StringFormat={x:Static l:Strings.Inspector_Timecode}}"
-                             Foreground="{DynamicResource TextMutedBrush}" FontSize="{DynamicResource FontSizeCaption}" TextWrapping="Wrap"/>
-                </StackPanel>
-              </StackPanel>
-            </controls:InspectorSection>
-            </Panel>
             <!-- Template (Phase 29, D045 §6): only the template's own fields. A typed field applies live and merges with the
                  next change of the same field; a status or a colour is one click, one undo step. -->
             <Panel Classes="category" Tag="Text">
@@ -1188,6 +1019,26 @@
                     <ComboBox x:Name="FollowSmoothnessBox" ItemsSource="{Binding FollowSmoothnessNames}" SelectedIndex="{Binding FollowSmoothnessIndex, Mode=TwoWay}"
                               IsEnabled="{Binding IsEditingAllowed}"/>
                   </StackPanel>
+                  <!-- D080 / amendment 1: the dynamic scale of the blue part under the playhead — «Масштаб, %»: how much it crops the
+                       starting frame (whole percent, a slider 100–300 %), the automatic one by default. -->
+                  <StackPanel Spacing="4" IsVisible="{Binding HasFollowScale}">
+                    <CheckBox x:Name="FollowDynamicScaleBox" Content="{x:Static l:Strings.Inspector_FollowDynamicScale}" IsChecked="{Binding FollowDynamicScale, Mode=TwoWay}"
+                              IsEnabled="{Binding IsEditingAllowed}" ToolTip.Tip="{x:Static l:Strings.Inspector_FollowDynamicScaleTip}"/>
+                    <StackPanel Orientation="Horizontal" Spacing="0" IsVisible="{Binding FollowDynamicScale}" ToolTip.Tip="{x:Static l:Strings.Inspector_FollowScaleTip}">
+                      <controls:ScrubLabel Text="{x:Static l:Strings.Inspector_FollowScale}" Classes="label" Target="{Binding #FollowScaleBox}" StepPerPixel="0.5"
+                                           ToolTip.Tip="{x:Static l:Strings.Inspector_ScrubTip}"/>
+                      <Slider x:Name="FollowScaleSlider" Classes="inline" Focusable="False" Minimum="{Binding MinFollowScalePercent, Converter={x:Static common:DecimalDouble.Instance}}"
+                              Maximum="{Binding MaxFollowScalePercent, Converter={x:Static common:DecimalDouble.Instance}}" IsEnabled="{Binding IsEditingAllowed}"
+                              Value="{Binding FollowScalePercent, Mode=TwoWay, Converter={x:Static common:DecimalDouble.Instance}}"/>
+                      <controls:CommitNumericUpDown x:Name="FollowScaleBox" Value="{Binding FollowScalePercent, Mode=TwoWay}" Increment="1" Margin="0,0,8,0"
+                                                    Minimum="{Binding MinFollowScalePercent}" Maximum="{Binding MaxFollowScalePercent}" FormatString="0"
+                                                    IsEnabled="{Binding IsEditingAllowed}"/>
+                      <TextBlock x:Name="FollowScaleAutoMark" Text="{x:Static l:Strings.Inspector_FollowScaleAutoMark}" IsVisible="{Binding FollowScaleIsAuto}"
+                                 Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                      <Button x:Name="FollowScaleAutoButton" Content="{x:Static l:Strings.Inspector_FollowScaleAuto}" Command="{Binding FollowScaleAutoCommand}"
+                              IsVisible="{Binding !FollowScaleIsAuto}" FontSize="{DynamicResource FontSizeCaption}"/>
+                    </StackPanel>
+                  </StackPanel>
                   <!-- D061 amendment 1: where the climber stands in the frame (the part under the playhead); or drag the frame in the Preview. -->
                   <StackPanel Spacing="4" IsVisible="{Binding HasFollowOffset}" ToolTip.Tip="{x:Static l:Strings.Inspector_FollowOffsetTip}">
                     <TextBlock Text="{x:Static l:Strings.Inspector_FollowOffset}" Classes="label"/>
@@ -1509,6 +1360,186 @@
             </controls:InspectorSection>
             </Panel>
 
+            <!-- D069 §7: «Цвет» — a video clip's colour correction (Preview = export); «Автоулучшение» sets the sliders from the
+                 clip's frames; each change one Undo step. -->
+            <Panel Classes="category" Tag="Color">
+            <controls:InspectorSection x:Name="ColorSection" SectionId="color" ResetCommand="{Binding ResetColorCommand}" Title="{x:Static l:Strings.Inspector_ColorHeading}"
+                                       IsVisible="{Binding HasColor}">
+              <StackPanel Spacing="6">
+                <Button x:Name="AutoEnhanceButton" Content="{x:Static l:Strings.Color_Auto}" Command="{Binding AutoEnhanceCommand}"
+                        IsEnabled="{Binding !IsEnhancing}" ToolTip.Tip="{x:Static l:Strings.Color_AutoTip}" Margin="128,0,0,4"/>
+                  <Grid ColumnDefinitions="Auto,Auto,Auto">
+                    <TextBlock Grid.Column="0" Text="{x:Static l:Strings.Color_Exposure}" Classes="label"/>
+                    <Slider Grid.Column="1" x:Name="ColorExposureSlider" Classes="inline" TickFrequency="1" Focusable="False" Minimum="-100" Maximum="100"
+                            Value="{Binding ColorExposure, Mode=TwoWay, Converter={x:Static common:DecimalDouble.Instance}}" ToolTip.Tip="{x:Static l:Strings.Color_Exposure}"/>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
+                      <controls:CommitNumericUpDown Value="{Binding ColorExposure, Mode=TwoWay}" Increment="1" Minimum="{Binding MinColor}"
+                                     Maximum="{Binding MaxColor}" FormatString="0"/>
+                      <Button x:Name="ColorExposureReset" Classes="colorReset" Command="{Binding ResetColorChannelCommand}" CommandParameter="0"
+                              ToolTip.Tip="{x:Static l:Strings.Color_ResetChannelTip}">
+                        <controls:IconPath Glyph="{x:Static controls:Icons.Reset}" Width="12" Height="12"/>
+                      </Button>
+                    </StackPanel>
+                  </Grid>
+                  <Grid ColumnDefinitions="Auto,Auto,Auto">
+                    <TextBlock Grid.Column="0" Text="{x:Static l:Strings.Color_Brightness}" Classes="label"/>
+                    <Slider Grid.Column="1" x:Name="ColorBrightnessSlider" Classes="inline" TickFrequency="1" Focusable="False" Minimum="-100" Maximum="100"
+                            Value="{Binding ColorBrightness, Mode=TwoWay, Converter={x:Static common:DecimalDouble.Instance}}" ToolTip.Tip="{x:Static l:Strings.Color_Brightness}"/>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
+                      <controls:CommitNumericUpDown Value="{Binding ColorBrightness, Mode=TwoWay}" Increment="1" Minimum="{Binding MinColor}"
+                                     Maximum="{Binding MaxColor}" FormatString="0"/>
+                      <Button x:Name="ColorBrightnessReset" Classes="colorReset" Command="{Binding ResetColorChannelCommand}" CommandParameter="1"
+                              ToolTip.Tip="{x:Static l:Strings.Color_ResetChannelTip}">
+                        <controls:IconPath Glyph="{x:Static controls:Icons.Reset}" Width="12" Height="12"/>
+                      </Button>
+                    </StackPanel>
+                  </Grid>
+                  <Grid ColumnDefinitions="Auto,Auto,Auto">
+                    <TextBlock Grid.Column="0" Text="{x:Static l:Strings.Color_Contrast}" Classes="label"/>
+                    <Slider Grid.Column="1" x:Name="ColorContrastSlider" Classes="inline" TickFrequency="1" Focusable="False" Minimum="-100" Maximum="100"
+                            Value="{Binding ColorContrast, Mode=TwoWay, Converter={x:Static common:DecimalDouble.Instance}}" ToolTip.Tip="{x:Static l:Strings.Color_Contrast}"/>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
+                      <controls:CommitNumericUpDown Value="{Binding ColorContrast, Mode=TwoWay}" Increment="1" Minimum="{Binding MinColor}"
+                                     Maximum="{Binding MaxColor}" FormatString="0"/>
+                      <Button x:Name="ColorContrastReset" Classes="colorReset" Command="{Binding ResetColorChannelCommand}" CommandParameter="2"
+                              ToolTip.Tip="{x:Static l:Strings.Color_ResetChannelTip}">
+                        <controls:IconPath Glyph="{x:Static controls:Icons.Reset}" Width="12" Height="12"/>
+                      </Button>
+                    </StackPanel>
+                  </Grid>
+                  <Grid ColumnDefinitions="Auto,Auto,Auto">
+                    <TextBlock Grid.Column="0" Text="{x:Static l:Strings.Color_Highlights}" Classes="label"/>
+                    <Slider Grid.Column="1" x:Name="ColorHighlightsSlider" Classes="inline" TickFrequency="1" Focusable="False" Minimum="-100" Maximum="100"
+                            Value="{Binding ColorHighlights, Mode=TwoWay, Converter={x:Static common:DecimalDouble.Instance}}" ToolTip.Tip="{x:Static l:Strings.Color_Highlights}"/>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
+                      <controls:CommitNumericUpDown Value="{Binding ColorHighlights, Mode=TwoWay}" Increment="1" Minimum="{Binding MinColor}"
+                                     Maximum="{Binding MaxColor}" FormatString="0"/>
+                      <Button x:Name="ColorHighlightsReset" Classes="colorReset" Command="{Binding ResetColorChannelCommand}" CommandParameter="3"
+                              ToolTip.Tip="{x:Static l:Strings.Color_ResetChannelTip}">
+                        <controls:IconPath Glyph="{x:Static controls:Icons.Reset}" Width="12" Height="12"/>
+                      </Button>
+                    </StackPanel>
+                  </Grid>
+                  <Grid ColumnDefinitions="Auto,Auto,Auto">
+                    <TextBlock Grid.Column="0" Text="{x:Static l:Strings.Color_Shadows}" Classes="label"/>
+                    <Slider Grid.Column="1" x:Name="ColorShadowsSlider" Classes="inline" TickFrequency="1" Focusable="False" Minimum="-100" Maximum="100"
+                            Value="{Binding ColorShadows, Mode=TwoWay, Converter={x:Static common:DecimalDouble.Instance}}" ToolTip.Tip="{x:Static l:Strings.Color_Shadows}"/>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
+                      <controls:CommitNumericUpDown Value="{Binding ColorShadows, Mode=TwoWay}" Increment="1" Minimum="{Binding MinColor}"
+                                     Maximum="{Binding MaxColor}" FormatString="0"/>
+                      <Button x:Name="ColorShadowsReset" Classes="colorReset" Command="{Binding ResetColorChannelCommand}" CommandParameter="4"
+                              ToolTip.Tip="{x:Static l:Strings.Color_ResetChannelTip}">
+                        <controls:IconPath Glyph="{x:Static controls:Icons.Reset}" Width="12" Height="12"/>
+                      </Button>
+                    </StackPanel>
+                  </Grid>
+                  <Grid ColumnDefinitions="Auto,Auto,Auto">
+                    <TextBlock Grid.Column="0" Text="{x:Static l:Strings.Color_Saturation}" Classes="label"/>
+                    <Slider Grid.Column="1" x:Name="ColorSaturationSlider" Classes="inline" TickFrequency="1" Focusable="False" Minimum="-100" Maximum="100"
+                            Value="{Binding ColorSaturation, Mode=TwoWay, Converter={x:Static common:DecimalDouble.Instance}}" ToolTip.Tip="{x:Static l:Strings.Color_Saturation}"/>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
+                      <controls:CommitNumericUpDown Value="{Binding ColorSaturation, Mode=TwoWay}" Increment="1" Minimum="{Binding MinColor}"
+                                     Maximum="{Binding MaxColor}" FormatString="0"/>
+                      <Button x:Name="ColorSaturationReset" Classes="colorReset" Command="{Binding ResetColorChannelCommand}" CommandParameter="5"
+                              ToolTip.Tip="{x:Static l:Strings.Color_ResetChannelTip}">
+                        <controls:IconPath Glyph="{x:Static controls:Icons.Reset}" Width="12" Height="12"/>
+                      </Button>
+                    </StackPanel>
+                  </Grid>
+                  <Grid ColumnDefinitions="Auto,Auto,Auto">
+                    <TextBlock Grid.Column="0" Text="{x:Static l:Strings.Color_Temperature}" Classes="label"/>
+                    <Slider Grid.Column="1" x:Name="ColorTemperatureSlider" Classes="inline" TickFrequency="1" Focusable="False" Minimum="-100" Maximum="100"
+                            Value="{Binding ColorTemperature, Mode=TwoWay, Converter={x:Static common:DecimalDouble.Instance}}" ToolTip.Tip="{x:Static l:Strings.Color_Temperature}"/>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
+                      <controls:CommitNumericUpDown Value="{Binding ColorTemperature, Mode=TwoWay}" Increment="1" Minimum="{Binding MinColor}"
+                                     Maximum="{Binding MaxColor}" FormatString="0"/>
+                      <Button x:Name="ColorTemperatureReset" Classes="colorReset" Command="{Binding ResetColorChannelCommand}" CommandParameter="6"
+                              ToolTip.Tip="{x:Static l:Strings.Color_ResetChannelTip}">
+                        <controls:IconPath Glyph="{x:Static controls:Icons.Reset}" Width="12" Height="12"/>
+                      </Button>
+                    </StackPanel>
+                  </Grid>
+                  <Grid ColumnDefinitions="Auto,Auto,Auto">
+                    <TextBlock Grid.Column="0" Text="{x:Static l:Strings.Color_Tint}" Classes="label"/>
+                    <Slider Grid.Column="1" x:Name="ColorTintSlider" Classes="inline" TickFrequency="1" Focusable="False" Minimum="-100" Maximum="100"
+                            Value="{Binding ColorTint, Mode=TwoWay, Converter={x:Static common:DecimalDouble.Instance}}" ToolTip.Tip="{x:Static l:Strings.Color_Tint}"/>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
+                      <controls:CommitNumericUpDown Value="{Binding ColorTint, Mode=TwoWay}" Increment="1" Minimum="{Binding MinColor}"
+                                     Maximum="{Binding MaxColor}" FormatString="0"/>
+                      <Button x:Name="ColorTintReset" Classes="colorReset" Command="{Binding ResetColorChannelCommand}" CommandParameter="7"
+                              ToolTip.Tip="{x:Static l:Strings.Color_ResetChannelTip}">
+                        <controls:IconPath Glyph="{x:Static controls:Icons.Reset}" Width="12" Height="12"/>
+                      </Button>
+                    </StackPanel>
+                  </Grid>
+              </StackPanel>
+            </controls:InspectorSection>
+            </Panel>
+
+            <!-- Fades (Phase 10, D025): every clip kind, in whole frames of the project rate; the time is shown next to
+                 each. On an edge with a dissolve the fade is kept but not applied (PO-8). -->
+
+            <!-- Speed (Phase 7 Step 9, D022): video and audio clips; 0.25×–4× in steps of 0.05×. The start and
+                 the source range stay, the duration follows. Consecutive changes merge into one undo step. -->
+            <Panel Classes="category" Tag="Timing">
+            <controls:InspectorSection SectionId="timing" Title="{x:Static l:Strings.Inspector_TimingHeading}" Summary="{Binding SpeedValue, StringFormat={}{0:0.##}×}">
+              <controls:InspectorSection.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                  <Binding Path="ShowsFades"/>
+                  <Binding Path="HasSpeed"/>
+                </MultiBinding>
+              </controls:InspectorSection.IsVisible>
+              <StackPanel Spacing="10">
+              <StackPanel Spacing="6" IsVisible="{Binding ShowsFades}">
+                <TextBlock Text="{x:Static l:Strings.Inspector_FadesHeading}" FontSize="{DynamicResource FontSizeCaption}" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}"/>
+              <StackPanel Spacing="6">
+                <Grid ColumnDefinitions="Auto,Auto,Auto">
+                  <TextBlock Grid.Column="0" Text="{x:Static l:Strings.Inspector_FadeIn}" Classes="label"/>
+                  <Slider Grid.Column="1" x:Name="FadeInSlider" Classes="inline" Focusable="False" Minimum="0"
+                        Maximum="{Binding MaxFadeInFrames, Converter={x:Static common:DecimalDouble.Instance}}"
+                        Value="{Binding FadeInFrames, Mode=TwoWay, Converter={x:Static common:DecimalDouble.Instance}}"
+                        ToolTip.Tip="{x:Static l:Strings.Inspector_FadeIn}"/>
+                  <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
+                    <controls:CommitNumericUpDown Value="{Binding FadeInFrames, Mode=TwoWay}" Increment="1" Minimum="0"
+                                 Maximum="{Binding MaxFadeInFrames}" FormatString="0"/>
+                    <TextBlock Text="{x:Static l:Strings.Unit_Frames}" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </Grid>
+                <TextBlock Text="{Binding FadeInTimeDisplay}" Foreground="{DynamicResource TextMutedBrush}" FontSize="{DynamicResource FontSizeCaption}" Margin="128,-4,0,0"/>
+                <TextBlock IsVisible="{Binding IsFadeInInactive}" Text="{x:Static l:Strings.Inspector_FadeInactive}"
+                           Foreground="{DynamicResource WarningTextBrush}" FontSize="{DynamicResource FontSizeCaption}" Margin="128,0,0,0" TextWrapping="Wrap"/>
+                <Grid ColumnDefinitions="Auto,Auto,Auto">
+                  <TextBlock Grid.Column="0" Text="{x:Static l:Strings.Inspector_FadeOut}" Classes="label"/>
+                  <Slider Grid.Column="1" x:Name="FadeOutSlider" Classes="inline" Focusable="False" Minimum="0"
+                        Maximum="{Binding MaxFadeOutFrames, Converter={x:Static common:DecimalDouble.Instance}}"
+                        Value="{Binding FadeOutFrames, Mode=TwoWay, Converter={x:Static common:DecimalDouble.Instance}}"
+                        ToolTip.Tip="{x:Static l:Strings.Inspector_FadeOut}"/>
+                  <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
+                    <controls:CommitNumericUpDown Value="{Binding FadeOutFrames, Mode=TwoWay}" Increment="1" Minimum="0"
+                                 Maximum="{Binding MaxFadeOutFrames}" FormatString="0"/>
+                    <TextBlock Text="{x:Static l:Strings.Unit_Frames}" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </Grid>
+                <TextBlock Text="{Binding FadeOutTimeDisplay}" Foreground="{DynamicResource TextMutedBrush}" FontSize="{DynamicResource FontSizeCaption}" Margin="128,-4,0,0"/>
+                <TextBlock IsVisible="{Binding IsFadeOutInactive}" Text="{x:Static l:Strings.Inspector_FadeInactive}"
+                           Foreground="{DynamicResource WarningTextBrush}" FontSize="{DynamicResource FontSizeCaption}" Margin="128,0,0,0" TextWrapping="Wrap"/>
+              </StackPanel>
+              </StackPanel>
+              <StackPanel Spacing="6" IsVisible="{Binding HasSpeed}">
+                <TextBlock Text="{x:Static l:Strings.Inspector_SpeedHeading}" FontSize="{DynamicResource FontSizeCaption}" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}"/>
+              <StackPanel Spacing="6">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Text="{x:Static l:Strings.Inspector_Speed}" Classes="label"/>
+                  <controls:CommitNumericUpDown Classes="wide" Value="{Binding SpeedValue, Mode=TwoWay}" Increment="{Binding SpeedIncrement}"
+                                 Minimum="{Binding MinSpeed}" Maximum="{Binding MaxSpeed}" FormatString="0.00"/>
+                  <TextBlock Text="×" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                </StackPanel>
+              </StackPanel>
+              </StackPanel>
+              </StackPanel>
+            </controls:InspectorSection>
+            </Panel>
+
             <!-- Audio (Phase 7): volume and mute are independent; every change is one edit. -->
             <Panel Classes="category" Tag="Audio">
             <controls:InspectorSection SectionId="audio" ResetCommand="{Binding ResetAudioCommand}" Title="{x:Static l:Strings.Inspector_AudioHeading}" Summary="{Binding VolumePercent, StringFormat={}{0:0.##} %}" IsVisible="{Binding HasAudioProperties}">
@@ -1576,6 +1607,43 @@
                 </StackPanel>
                 <CheckBox Content="{x:Static l:Strings.Mixer_OriginalSound}" IsChecked="{Binding OriginalSound, Mode=TwoWay}" Focusable="False"
                           ToolTip.Tip="{x:Static l:Strings.Mixer_OriginalSoundTip}" Foreground="{DynamicResource TextPrimaryBrush}"/>
+              </StackPanel>
+            </controls:InspectorSection>
+            </Panel>
+
+            <Panel Classes="category" Tag="Clip">
+            <controls:InspectorSection SectionId="clip" Title="{x:Static l:Strings.Inspector_ClipHeading}">
+              <StackPanel Spacing="6">
+
+                <StackPanel Spacing="6">
+                  <StackPanel Spacing="2">
+                    <TextBlock Text="{x:Static l:Strings.Inspector_Source}" Foreground="{DynamicResource TextMutedBrush}" FontSize="{DynamicResource FontSizeCaption}"/>
+                    <TextBlock Text="{Binding ClipName}" Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap"/>
+                  </StackPanel>
+
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="{x:Static l:Strings.Inspector_Type}" Classes="label"/>
+                    <TextBlock Text="{Binding ClipTypeLabel}" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"/>
+                  </StackPanel>
+
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="{x:Static l:Strings.Inspector_StartTime}" Classes="label"/>
+                    <TextBlock Text="{Binding StartTimeDisplay}" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"/>
+                  </StackPanel>
+
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="{x:Static l:Strings.Inspector_EndTime}" Classes="label"/>
+                    <TextBlock Text="{Binding EndTimeDisplay}" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"/>
+                  </StackPanel>
+
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="{x:Static l:Strings.Inspector_Duration}" Classes="label"/>
+                    <TextBlock Text="{Binding DurationDisplay}" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"/>
+                  </StackPanel>
+
+                  <TextBlock Text="{Binding ClipFrameRateDisplay, StringFormat={x:Static l:Strings.Inspector_Timecode}}"
+                             Foreground="{DynamicResource TextMutedBrush}" FontSize="{DynamicResource FontSizeCaption}" TextWrapping="Wrap"/>
+                </StackPanel>
               </StackPanel>
             </controls:InspectorSection>
             </Panel>

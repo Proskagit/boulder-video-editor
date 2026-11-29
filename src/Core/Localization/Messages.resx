@@ -1519,4 +1519,7 @@
   <data name="Edit_CanvasSetFrom" xml:space="preserve">
     <value>The frame size {0} × {1} is taken from the first video.</value>
   </data>
+  <data name="People_RuntimeFailed" xml:space="preserve">
+    <value>the AI runtime (ONNX Runtime) could not be loaded in this session — restart the application and retry the analysis.</value>
+  </data>
 </root>

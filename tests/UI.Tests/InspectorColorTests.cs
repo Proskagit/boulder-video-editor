@@ -119,6 +119,29 @@ public sealed class InspectorColorTests
     }
 
     [Fact]
+    public async Task A_sliders_reset_returns_to_the_auto_value_after_auto_enhance_else_to_zero()
+    {
+        // D080 amendment 4 (the owner): a reset button beside each colour field.
+        var (inspector, clip) = Shown(new SolidFrames(40, 40, 70));
+        inspector.ColorContrast = 30;
+        inspector.ResetColorChannelCommand.Execute("2");
+        Assert.Equal(0, clip.Color.Contrast);                                 // never enhanced: to 0
+
+        await inspector.AutoEnhanceCommand.ExecuteAsync(null);
+        var auto = clip.Color;
+        Assert.Equal(auto, clip.ColorAuto);
+        inspector.ColorExposure = auto.Exposure + 25;
+        inspector.ResetColorChannelCommand.Execute("0");
+        Assert.Equal(auto.Exposure, clip.Color.Exposure);                    // back to the enhanced value
+        _undo.Undo();
+        Assert.Equal(auto.Exposure + 25, clip.Color.Exposure);                // one step
+
+        inspector.ResetColorCommand.Execute(null);                            // the section's reset forgets the auto values
+        Assert.True(clip.Color.IsNeutral);
+        Assert.Null(clip.ColorAuto);
+    }
+
+    [Fact]
     public async Task Without_a_frame_source_auto_enhance_only_says_so()
     {
         var (inspector, clip) = Shown();

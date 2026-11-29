@@ -195,13 +195,13 @@ public sealed partial class TimelineEditService
 
     /// <summary>
     /// D071 amendment 2 (the owner): the video tracks a move leaves without a clip — they had clips, the step takes them all
-    /// away — are removed in the same step (Undo puts them back). Never the main track (the lowest), a locked track, an
+    /// away — are removed in the same step (Undo puts them back). Never the main track (V1), a locked track, an
     /// empty track the user made, one the step adds, or one another track's ducking listens to (D064 §4: the ducking stays as the
     /// user set it — never a reference to a removed track).
     /// </summary>
     private void RemoveEmptiedVideoTracks(EditPlan plan)
     {
-        var main = Sequence.VideoTracks.OrderBy(t => t.Order).FirstOrDefault();
+        var main = Sequence.MainVideoTrack;
         foreach (var track in Sequence.VideoTracks)
         {
             if (track == main || track.IsLocked || track.Clips.Count == 0 || plan.NewTracks.Contains(track)) continue;

@@ -46,6 +46,10 @@ public sealed record TransformTarget(Clip Clip, Track Track, VisualProperties Vi
     /// the frame is then where Follow puts the picture, and a drag moves the person in the frame; null otherwise.</summary>
     public int? FollowPart { get; init; }
 
+    /// <summary>D080 amendment 1: the zoom over the starting frame of <see cref="FollowPart"/> when its dynamic scale is on (the
+    /// user's or the automatic one) — a scale changed by hand there changes it proportionally (Q4); null otherwise.</summary>
+    public double? FollowPartZoom { get; init; }
+
     /// <summary>D063: the timeline frame the target is shown on (the playhead's) — the frame its keyframes are edited on.</summary>
     public long TimelineFrame { get; init; }
 
@@ -93,7 +97,11 @@ public sealed partial class PreviewTransformViewModel : ViewModelBase
         _status = status;
         _lock = editingLock ?? new EditingLock();
         _measureText = measureText ?? MeasureWithPainter;
-        _keyframes = new TransformKeyframeEditor(edit, projects);
+        _keyframes = new TransformKeyframeEditor(edit, projects)
+        {
+            // D080 amendment 3: the scale Follow draws, for a keyframe added between a dynamic and a static one.
+            DrawnScaleAt = (clip, source) => FollowAt?.Invoke(clip, source)?.Visual.Scale
+        };
         if (userSettings is not null) SnapThresholdPixels = () => userSettings.Current.CanvasSnapPixels;
 
         _projects.TimelineChanged += (_, _) => Refresh();
@@ -125,6 +133,7 @@ public sealed partial class PreviewTransformViewModel : ViewModelBase
     /// picture there (D063: its position and scale); null — no Follow there (set by the main window).</summary>
     public Func<VideoClip, MediaTime, (int Part, VisualProperties Visual)?>? FollowAt { get; set; }
 
+
     /// <summary>D063 §B: the snap threshold in screen pixels (the user's setting).</summary>
     public Func<double> SnapThresholdPixels { get; set; } = () => CanvasSnap.DefaultThresholdPixels;
 
@@ -134,6 +143,11 @@ public sealed partial class PreviewTransformViewModel : ViewModelBase
 
     /// <summary>D063 §B: the canvas edges the running gesture snapped the picture to (the overlay highlights them).</summary>
     [ObservableProperty] private CropEdges _snappedEdges;
+
+    /// <summary>D080 amendment 2: the guide lines (canvas pixels) a Move snapped to — the canvas's centre, another picture's edge
+    /// or centre; null — none.</summary>
+    [ObservableProperty] private double? _snapGuideX;
+    [ObservableProperty] private double? _snapGuideY;
 
     private readonly TransformKeyframeEditor _keyframes;
 
@@ -240,7 +254,7 @@ public sealed partial class PreviewTransformViewModel : ViewModelBase
     public static readonly CropEdges[] WidthHandles = { CropEdges.Left, CropEdges.Right };
 
     /// <summary>Crop shows the eight crop handles — pictures only.</summary>
-    public bool HasCropHandles => Tool == PreviewTool.Crop && CanEdit && Target is { IsText: false, Geometry: not null, FollowPart: null };
+    public bool HasCropHandles => Tool == PreviewTool.Crop && CanEdit && Target is { IsText: false, Geometry: not null };
 
     public bool IsGestureActive => _gesture is not null;
 
@@ -302,8 +316,8 @@ public sealed partial class PreviewTransformViewModel : ViewModelBase
         if (!IsPaused) return PlayingText;
         if (Target is { IsLocked: true } locked) return string.Format(Messages.Edit_TrackLocked, locked.Track.Name);
         if (Tool == PreviewTool.Crop && Target is { IsText: true }) return TextHasNoCrop;
-        if (Tool == PreviewTool.Crop && Target is { FollowPart: not null }) return Strings.Transform_CropOnFollow;
-        if (Tool == PreviewTool.Move && Target is { FollowPart: not null }) return Strings.Transform_FollowText;
+        if (Tool == PreviewTool.Move && Target is { FollowPart: not null } followed)
+            return Core.People.FollowCropCamera.IsCropMode(followed.Visual) ? Strings.Transform_FollowCropText : Strings.Transform_FollowText;
         return Tool == PreviewTool.Crop ? CropText : MoveText;
     }
 
@@ -336,7 +350,7 @@ public sealed partial class PreviewTransformViewModel : ViewModelBase
         var scale = Math.Clamp(Math.Round(visual.Scale * factor, PreviewTransformMath.ScaleDecimals, MidpointRounding.AwayFromZero),
             ClipPropertyLimits.MinScale, ClipPropertyLimits.MaxScale);
         if (scale == visual.Scale) return false;
-        var result = WriteScale(target, scale, _wheelUndo);
+        var result = target.FollowPartZoom is not null ? WriteFollowZoom(target, scale / visual.Scale, _wheelUndo) : WriteScale(target, scale, _wheelUndo);
         if (!result.Success)
         {
             _status.ReportWarning(result.Message ?? Strings.Inspector_ClipNotChanged);
@@ -379,6 +393,7 @@ public sealed partial class PreviewTransformViewModel : ViewModelBase
         if (PlaybackSnapshotBuilder.DisplaySize(asset?.Metadata) is not { } size) { reason = UnknownSizeText; return null; }
         // D061 amendment 1: on a followed part the picture is where Follow puts it on the shown frame.
         int? followPart = null;
+        double? followShare = null;
         var placed = visual;
         if (clip is VideoClip { Follow: not null } video && FollowAt is { } followAt && !IsPlaying())
         {
@@ -387,13 +402,21 @@ public sealed partial class PreviewTransformViewModel : ViewModelBase
             if (followAt(video, source) is { } follow)
             {
                 followPart = follow.Part;
-                placed = follow.Visual;
+                // D080 amendment 3 (the owner: the crop handles were gone on a followed clip): the Crop tool edits the clip's own
+                // frame — its window, which a cropped clip's Follow keeps in place — so there the frame is the clip's own.
+                placed = Tool == PreviewTool.Crop ? visual : follow.Visual;
+                var shownPart = video.Follow!.Parts[follow.Part];
+                // D080 amendment 3: a keyframed part's state on this frame (its keyframes' zoom), else the part's own.
+                var zoomNow = shownPart.Keyframes is not null
+                    ? _keyframes.ValueAt(video, new KeyframeOwner(video.Id, follow.Part), frame).Zoom
+                    : shownPart.DynamicScale ? shownPart.Zoom ?? Core.People.FollowZoom.AutoZoom : null;
+                followShare = zoomNow;
             }
         }
         var geometry = CompositionMath.Layout(canvas, size, placed);
         return new TransformTarget(clip, track, visual, PreviewTransformMath.PictureFrame(geometry), geometry)
         {
-            FollowPart = followPart, TimelineFrame = frame, Placed = placed, Source = size
+            FollowPart = followPart, FollowPartZoom = followShare, TimelineFrame = frame, Placed = placed, Source = size
         };
     }
 
@@ -432,6 +455,9 @@ public sealed partial class PreviewTransformViewModel : ViewModelBase
         public required PointD Pointer { get; init; }
         public CropEdges Handle { get; init; }
 
+        /// <summary>D080 amendment 2: the other pictures' bounds a Move snaps to (computed once per gesture).</summary>
+        public IReadOnlyList<RectD>? Others { get; set; }
+
         /// <summary>FollowOffset: the clip's Follow at the start and the dragged part.</summary>
         public FollowSettings? StartFollow { get; init; }
         public int FollowPart { get; init; }
@@ -465,6 +491,7 @@ public sealed partial class PreviewTransformViewModel : ViewModelBase
             Start = target.Visual, Target = target, Pointer = pointer, Handle = side, StartText = TextProperties.Of(text)
         };
         SnappedEdges = CropEdges.None;
+        SnapGuideX = SnapGuideY = null;
         OnPropertyChanged(nameof(IsGestureActive));
         OnPropertyChanged(nameof(GestureKind));
         OnPropertyChanged(nameof(GestureHandle));
@@ -483,11 +510,14 @@ public sealed partial class PreviewTransformViewModel : ViewModelBase
         return Math.Round(Math.Clamp(width, ClipPropertyLimits.MinBoxWidth, ClipPropertyLimits.MaxBoxWidth));
     }
 
-    /// <summary>Starts dragging the target's position from <paramref name="pointer"/> (canvas).</summary>
-    public bool BeginMove(PointD pointer)
+    /// <summary>Starts dragging the target's position from <paramref name="pointer"/> (canvas). On a followed part the drag
+    /// moves the climber in the frame; D080 amendment 1 (the owner): on a cropped clip the drag moves the cropped window itself
+    /// and <paramref name="climber"/> (Alt held) moves the climber inside it.</summary>
+    public bool BeginMove(PointD pointer, bool climber = false)
     {
         if (Tool != PreviewTool.Move || !CanEdit || _gesture is not null || Target is not { } target) return false;
-        if (target is { FollowPart: { } part, Clip: VideoClip { Follow: { } follow } } && part < follow.Parts.Length)
+        var window = !climber && Core.People.FollowCropCamera.IsCropMode(target.Visual);
+        if (!window && target is { FollowPart: { } part, Clip: VideoClip { Follow: { } follow } } && part < follow.Parts.Length)
             return Start(new Gesture
             {
                 Kind = TransformGestureKind.FollowOffset, Undo = new ClipPropertyGesture("Move Climber in Frame"), Clip = target.Clip,
@@ -543,6 +573,7 @@ public sealed partial class PreviewTransformViewModel : ViewModelBase
         };
         _gesture = gesture;
         SnappedEdges = CropEdges.None;
+        SnapGuideX = SnapGuideY = null;
         ShowGestureValues(gesture.Start);
         OnPropertyChanged(nameof(IsGestureActive));
         OnPropertyChanged(nameof(GestureKind));
@@ -583,12 +614,14 @@ public sealed partial class PreviewTransformViewModel : ViewModelBase
                 g.Target.Frame.HandlePoint(Opposite(g.Handle)), g.Target.Frame.HandlePoint(g.Handle), new PointD(pointer.X + g.Offset.X, pointer.Y + g.Offset.Y)),
             TransformGestureKind.Scale => PreviewTransformMath.ScaleFromCorner(g.Start, g.Target.Frame.Center, g.Target.Frame.HandlePoint(g.Handle),
                 new PointD(pointer.X + g.Offset.X, pointer.Y + g.Offset.Y)),
-            _ => Crop(g, pointer)
+            _ => SnapCrop(g, pointer)
         };
         next = Snap(g, next);
         if (g.Kind == TransformGestureKind.Scale && g.Target.FollowPart is not null)
         {
-            var result = WriteScale(g.Target, next.Scale, g.Undo);
+            var result = g.Target.FollowPartZoom is not null && g.Start.Scale > 0
+                ? WriteFollowZoom(g.Target, next.Scale / g.Start.Scale, g.Undo)
+                : WriteScale(g.Target, next.Scale, g.Undo);
             if (!result.Success)
             {
                 _status.ReportWarning(result.Message ?? Strings.Inspector_ClipNotChanged);
@@ -599,6 +632,32 @@ public sealed partial class PreviewTransformViewModel : ViewModelBase
             return;
         }
         Apply(g, next);
+    }
+
+    /// <summary>D080 amendment 2: the bounds on the canvas of the other pictures shown on the target's frame (visible video and
+    /// image tracks, where Follow places them) — the guides a Move snaps to.</summary>
+    private IReadOnlyList<RectD> OtherPictures(TransformTarget target)
+    {
+        var project = _projects.Current;
+        var playhead = Playhead();
+        var frame = playhead.ToFrameFloor(project.Settings.FrameRate);
+        var result = new List<RectD>();
+        foreach (var track in project.Timeline.VideoTracks.Where(t => !t.IsHidden))
+            foreach (var clip in track.Clips.Where(c => c.Id != target.Clip.Id && c is VideoClip or ImageClip && playhead >= c.TimelineStart && playhead < c.TimelineEnd))
+            {
+                if (VisualProperties.Of(clip) is not { } visual) continue;
+                if (clip is VideoClip { Keyframes: not null } keyed) visual = VisualProperties.At(keyed, _keyframes.SourceAt(keyed, frame))!.Value;
+                if (clip is VideoClip { Follow: not null } video && FollowAt is { } followAt)
+                {
+                    var rate = project.Settings.FrameRate;
+                    var source = HoldAnimationRule.SourceTimeAt(video.TimelineStart, video.SourceIn, video.Speed, playhead.ToFrameFloor(rate), rate);
+                    if (followAt(video, source) is { } follow) visual = follow.Visual;
+                }
+                var asset = clip is MediaBackedClip m ? project.MediaAssets.FirstOrDefault(a => a.Id == m.MediaAssetId) : null;
+                if (PlaybackSnapshotBuilder.DisplaySize(asset?.Metadata) is not { } size) continue;
+                result.Add(CompositionMath.Layout(Canvas, size, visual).Bounds);
+            }
+        return result;
     }
 
     /// <summary>The corner opposite <paramref name="corner"/>.</summary>
@@ -614,15 +673,28 @@ public sealed partial class PreviewTransformViewModel : ViewModelBase
     private VisualProperties Snap(Gesture g, VisualProperties raw)
     {
         var edges = CropEdges.None;
-        if (g.Target is { Source: { } source, IsText: false, FollowPart: null } && g.Kind is TransformGestureKind.Move or TransformGestureKind.Scale)
+        double? guideX = null, guideY = null;
+        // D080 amendment 2: a cropped followed clip's window moves (and snaps) as a picture does.
+        var window = g.Kind == TransformGestureKind.Move && g.Target is { FollowPart: not null } && Core.People.FollowCropCamera.IsCropMode(g.Target.Visual);
+        if (g.Target is { Source: { } source, IsText: false } && (g.Target.FollowPart is null || window) && g.Kind is TransformGestureKind.Move or TransformGestureKind.Scale)
         {
             var snapped = g.Kind == TransformGestureKind.Move
                 ? CanvasSnap.Move(Canvas, source, raw, SnapThresholdCanvas())
                 : CanvasSnap.ScaleFromAnchor(Canvas, source, g.Start, raw, SnapThresholdCanvas());
             raw = snapped.Visual;
             edges = snapped.Edges;
+            if (g.Kind == TransformGestureKind.Move)
+            {
+                var snapX = !edges.HasFlag(CropEdges.Left) && !edges.HasFlag(CropEdges.Right);
+                var snapY = !edges.HasFlag(CropEdges.Top) && !edges.HasFlag(CropEdges.Bottom);
+                (raw, guideX, guideY) = CanvasSnap.MoveToGuides(Canvas, source, raw, SnapThresholdCanvas(), g.Others ??= OtherPictures(g.Target), snapX, snapY);
+            }
         }
-        if (_gesture == g) SnappedEdges = edges;
+        if (_gesture == g)
+        {
+            SnappedEdges = edges;
+            if (g.Kind != TransformGestureKind.Crop) (SnapGuideX, SnapGuideY) = (guideX, guideY);   // a crop sets its own (SnapCrop)
+        }
         return raw;
     }
 
@@ -641,6 +713,24 @@ public sealed partial class PreviewTransformViewModel : ViewModelBase
         }
         if (VisualProperties.Of(target.Clip) is not { } visual || visual.Scale == scale) return TimelineEditResult.Unchanged();
         return _edit.SetClipProperties(target.Clip.Id, new ClipPropertyChange { Visual = visual with { Scale = scale }, Gesture = gesture });
+    }
+
+    /// <summary>D080 (Q4): on a followed part with the dynamic scale a scale changed by hand changes the part's zoom by the same
+    /// <paramref name="ratio"/> (from the target's zoom at the gesture's start), whole percent, within its limits.</summary>
+    private TimelineEditResult WriteFollowZoom(TransformTarget target, double ratio, ClipPropertyGesture gesture)
+    {
+        if (target is not { Clip: VideoClip { Follow: { } follow } video, FollowPart: { } index, FollowPartZoom: { } start } || index >= follow.Parts.Length)
+            return TimelineEditResult.Unchanged();
+        var share = Math.Clamp(Math.Round(start * ratio * 100) / 100, Core.People.FollowZoom.MinZoom, Core.People.FollowZoom.MaxZoom);
+        var part = follow.Parts[index];
+        if (part.Keyframes is not null)
+        {
+            var owner = new KeyframeOwner(video.Id, index);
+            var value = _keyframes.ValueAt(video, owner, target.TimelineFrame);
+            return value.Zoom == share ? TimelineEditResult.Unchanged() : _keyframes.SetValue(video, owner, target.TimelineFrame, value with { Zoom = share }, gesture);
+        }
+        if (part.Zoom == share) return TimelineEditResult.Unchanged();
+        return _edit.SetClipFollow(video.Id, follow.WithPart(index, part with { Zoom = share })!, gesture: gesture);
     }
 
     /// <summary>The person moves in the frame with the picture: the part's offset grows by the drag (canvas pixels).</summary>
@@ -692,6 +782,42 @@ public sealed partial class PreviewTransformViewModel : ViewModelBase
             }
         }
         if (_gesture == g) ModeText = string.Format(Strings.Transform_FollowValue, Num(moved.OffsetX), Num(moved.OffsetY));
+    }
+
+    /// <summary>D080 amendment 4 (the owner: the crop snapped nowhere): the dragged crop edge snaps onto a canvas edge or centre
+    /// line, or another picture's edge or centre, the nearest within the threshold (an unturned picture); the guide line is shown.</summary>
+    private VisualProperties SnapCrop(Gesture g, PointD pointer)
+    {
+        var next = Crop(g, pointer);
+        double? guideX = null, guideY = null;
+        if (g.Target.Source is { } source && Affine2D.QuarterTurns(next.RotationDegrees) == 0 && SnapThresholdCanvas() is var threshold and > 0)
+        {
+            var b = CompositionMath.Layout(Canvas, source, next).Bounds;
+            var others = g.Others ??= OtherPictures(g.Target);
+            var xs = new List<double> { 0, Canvas.Width / 2.0, Canvas.Width };
+            var ys = new List<double> { 0, Canvas.Height / 2.0, Canvas.Height };
+            foreach (var o in others)
+            {
+                xs.AddRange(new[] { o.X, o.X + o.Width / 2, o.Right });
+                ys.AddRange(new[] { o.Y, o.Y + o.Height / 2, o.Bottom });
+            }
+            static double? Nearest(double edge, List<double> guides, double limit) =>
+                guides.Where(x => Math.Abs(x - edge) <= limit).OrderBy(x => Math.Abs(x - edge)).Select(x => (double?)x).FirstOrDefault();
+            double dx = 0, dy = 0;
+            if ((g.Handle.HasFlag(CropEdges.Left) || g.Handle.HasFlag(CropEdges.Right)) &&
+                Nearest(g.Handle.HasFlag(CropEdges.Left) ? b.X : b.Right, xs, threshold) is { } gx)
+                (dx, guideX) = (gx - (g.Handle.HasFlag(CropEdges.Left) ? b.X : b.Right), gx);
+            if ((g.Handle.HasFlag(CropEdges.Top) || g.Handle.HasFlag(CropEdges.Bottom)) &&
+                Nearest(g.Handle.HasFlag(CropEdges.Top) ? b.Y : b.Bottom, ys, threshold) is { } gy)
+                (dy, guideY) = (gy - (g.Handle.HasFlag(CropEdges.Top) ? b.Y : b.Bottom), gy);
+            if (dx != 0 || dy != 0) next = Crop(g, new PointD(pointer.X + dx, pointer.Y + dy));
+        }
+        if (_gesture == g)
+        {
+            SnapGuideX = guideX;
+            SnapGuideY = guideY;
+        }
+        return next;
     }
 
     private VisualProperties Crop(Gesture g, PointD pointer)
@@ -769,6 +895,7 @@ public sealed partial class PreviewTransformViewModel : ViewModelBase
         if (_gesture is null) return;
         _gesture = null;
         SnappedEdges = CropEdges.None;
+        SnapGuideX = SnapGuideY = null;
         OnPropertyChanged(nameof(IsGestureActive));
         OnPropertyChanged(nameof(GestureKind));
         OnPropertyChanged(nameof(GestureHandle));

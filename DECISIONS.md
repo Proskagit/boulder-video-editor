@@ -12472,3 +12472,313 @@ Dragging a number on its label («hot text» — `ScrubLabel` already does it fo
 every section stands in a `Panel.category` (the rail's anchor, D068 amendment 1); a hidden section left its panel visible — empty,
 but still taking the list's 16 px spacing, one per hidden section. A category panel is now shown only while a section in it is
 (`InspectorView.HideEmptyCategoryPanels`); tests `InspectorCategoryGapTests`. The owner found nothing else in 1.13.0.
+
+## D080 — Phase 61: Follow keeps the climber at a scale; the Inspector's sections in the owner's order *(set by the owner on 2026-11-24)*
+
+**Status: implemented 2026-11-24, amendments 1–4 2026-11-29 — waiting for the owner's manual check** (the answers to §6 below; `docs/PHASE61_MANUAL_TEST_PLAN.md`). The scope set by
+the product owner on 2026-11-24. Branch `feat/phase-61-follow-zoom` from `main` `79bf086`. `project.json` **v29 → v30** (one new
+field of a followed part, §3.4).
+
+### 0. Step 0 — Phase 60 accepted, docs PR #91 merged
+
+Phase 60 (D079 + amendment 1) is already recorded as accepted (PR #90, `48bf90a`, v1.13.1); PR #91 (README, screenshots of 1.13.1)
+merged `79bf086`.
+
+### 1. What exists (inspected 2026-11-24)
+
+- **D061 / amendment 1** — `FollowSettings` of independent `FollowPart`s (`From` / `To` in source time, the picked person, the
+  climber's place `OffsetX` / `OffsetY`); `FollowResolution.For` resolves every part against the video's `PersonTracks`;
+  `FollowCamera.Solve` turns the person's trajectory (`FollowPoint`: the torso anchor **and the person's box**, normalized) into the
+  position path: losses filled (`Filled`: glide ≤ 1.5 s, else hold + ease 1 s), the anchor put at the canvas centre + offset,
+  clamped so the picture covers the canvas (`FollowExtent`), then a non-causal Gaussian (σ 1 / 0.5 / 0.25 s by «Плавность»).
+  **Only the position moves**; the scale is the clip's own (or the part's keyframes, D063). With no room at that scale Follow is
+  `NoRoom` («увеличьте масштаб»).
+- **D063 §4–§5** — a part's own `Keyframes` (climber X / Y + the picture's Scale per source time) are independent of the clip's;
+  `FollowFraming` is the one evaluation of the clip's whole framing for the Preview, the export and the editor (the part placed and
+  clamped on the very frame at the part's scale; the part's free edges blend position **and** scale by the smoothstep over 0.75 s).
+- **Scale units** — `VisualProperties.Scale` 1 = «Вписать» (the whole picture visible), the Inspector shows it ×100 %;
+  «Заполнить» = `CompositionMath.FillScale` (4K / 1080p landscape → 100 %, landscape into a vertical 9:16 canvas → ≈ 316 %).
+- **The Inspector's sections** (`InspectorView.axaml`, each in a `Panel.category` tagged with its rail group) stand now:
+  Трансформация и кадрирование → Цвет → Появление, исчезание и скорость → Клип → (text: Шаблон, Текст, Анимация) → Слежение и люди
+  → Зацепки → FIT-тренировка → FIT (служебное) → Звук. The rail lights the group at the top by the enum order of the groups
+  (`InspectorView.NoteCategoryAtTop`), which assumes each group's sections stand together.
+
+### 2. The Inspector's sections in the owner's order
+
+**Decided (the owner):** for a video clip, top to bottom: **1** Трансформация и кадрирование, **2** Слежение и люди, **3** Зацепки,
+**4** FIT (FIT-тренировка, then FIT (служебное)), **5** Цвет, **6** Появление, исчезание и скорость, **7** Звук, **8** Клип (last:
+rarely needed). The text sections (Шаблон, Текст, Анимация — a text or a «Боулдер», never a video) follow Трансформация, so a text
+reads Трансформация → its text sections → Появление → Клип. A group's Inspector (several clips) keeps the same relative order:
+Кадр → Зацепки → Цвет → Звук. Media Browser's sections are unchanged.
+**The rail:** the «Клип» group now has sections above and below the others, so the lit group becomes «the group of the nearest
+section above the list's top» (by position, not by the enum order); a rail button still scrolls to its group's first shown
+section. No rail button is added or renamed.
+
+### 3. Follow at a scale (the proposal; the open choices are §6)
+
+**3.1 The value — «Масштаб, %» = the climber's height as a share of the frame's height** (proposed, Q1). 40 % — the climber is
+four tenths of the frame high wherever he is on the wall: the one number that stays the same while he climbs away («приближение
+относительно Заполнить» changes all the time by design, so it describes nothing constant). The climber's height is his detected
+box's height (with the arms up the box is taller — §3.3 cleans it).
+
+**3.2 The scale per frame.** For each analysed frame of a part: `scale = share × canvas height / climber's height on the canvas at
+scale 1` — then **never below «Заполнить»** (the picture keeps covering the canvas on both axes, no black borders: when the climber
+is close to the camera and the share asks for less, the scale stops at the fill — exactly as much as needed); upward only
+`ClipPropertyLimits.MaxScale`. The position is then solved at that scale per frame (the existing D063 path: the climber at the
+canvas centre + the part's offset, clamped at that very scale).
+
+**3.3 Smooth, never a jump.** The climber's height is first cleaned of pose noise (a running median over 2 s of the box height —
+arms up, a leg out), the losses filled like the anchor (glide / hold + ease); the fill clamp is applied **before** the smoothing and
+the same Gaussian as the position (σ by «Плавность») runs over the logarithm of the scale — a weighted mean of values above the fill
+stays above it, so the smoothed camera never shows a border and has no kink at the clamp. At a part's free edge the scale glides
+from the clip's own scale to the part's (D063's existing blend of position and scale, 0.75 s).
+
+**3.4 The automatic default** (`FollowPart.Zoom` — null: automatic; a number: the user's share; v30). Per part, from the climber's
+height there and the source's reserve: the share at which the scale reaches **one source pixel per canvas pixel** (the sharpest the
+picture can be without upscaling) when the climber is at his **small end** (the 10th percentile of his cleaned height over the part
+— the top of the wall), so the whole climb stays sharp and the climber keeps his size; where that share is below his share at
+«Заполнить», the default is the fill share (the camera then stays at the fill — nothing worse than today). Examples: 4K in a 1080p
+landscape canvas has a 2× reserve — a climber 20 % high at the top of the wall gives a default ≈ 40 %; a landscape 4K into a
+vertical 1080 × 1920 has only ≈ 1.13× over the fill — the default is close to the fill; 1080p landscape into 1080p has no reserve —
+the default equals the fill (no zoom unless the user asks for more; then the picture is upscaled). The Inspector shows the automatic
+value (rounded to 1 %) marked «авто»; typing a value makes it the user's; «Авто» returns to the automatic one.
+
+**3.5 Per part.** Each followed part has its own «Масштаб, %» (two climbers of different heights in one clip, two routes); the field
+shows the part under the playhead (like the climber's offset). The clip's own transform outside the parts is unchanged.
+
+**3.6 Keyframes (D063) not broken.** A part's keyframes keep animating the climber's place X / Y; their Scale per Q3. Existing
+projects per Q2. The clip's own keyframes are untouched.
+
+**3.7 Preview = export.** The scale curve is part of the part's `FollowPath` (immutable, computed once per resolution) and read by
+`FollowFraming.At` — the one evaluation the Preview, the export and the editor already share; the export's parity tests cover it.
+
+**3.8 Where the change lives.** Core: `FollowPart.Zoom` (+ serializer v30), a pure `FollowZoom` (heights → cleaned → scale per
+frame → clamped → smoothed; the automatic share), `FollowCamera.Solve` takes the scale per frame from it, `FollowPath` carries the
+scale, `FollowFraming.Placed` uses it, `FollowUnavailable.NoRoom` only when even the zoomed scale leaves no room. UI: «Масштаб, %» +
+«Авто» in the Follow block of «Слежение и люди» (`InspectorViewModel.People`), one undo step per change (`SetClipFollow`), the
+Preview's corner scale / Ctrl + wheel / the Transform section's Scale inside a zoomed part per Q4.
+
+### 4. Out of scope
+
+A general virtual camera / motion paths (D042 §3; Motion Tracking Camera stays in the backlog); a zoom on anything but the followed
+climber; keyframes of «Масштаб, %» itself; a sharpening / upscaling filter; changes to the people detection or tracking.
+
+### 5. Verification planned
+
+Unit tests of `FollowZoom` (a constant share while the box shrinks; the fill clamp — no border on any rendered frame, also between
+analysed frames; no step in the smoothed scale; losses; the automatic share for 4K / 1080p / vertical; per-part independence; part
+edges blend), the D063 keyframe tests unchanged and green, the serializer v29 → v30 round trip and an old project opening with
+identical framing, the export's E2E parity (Preview = export) with a zoomed part, Inspector VM tests (the field, «Авто», undo), the
+section order and the rail. Gates as usual; `phase-reviewer`; the owner's manual plan `docs/PHASE61_MANUAL_TEST_PLAN.md` on a copy
+of a real project.
+
+### 6. Product questions (the owner's answers will be recorded here)
+
+- **Q1 — what «Масштаб, %» means.** A — the climber's height as % of the frame's height (proposed); B — the zoom relative to
+  «Заполнить» at the part's start (100 % = fill), the climber's size then kept constant from that start.
+- **Q2 — the parts of existing projects.** A — kept exactly as they were (the scale constant, as before Phase 61); the scale is
+  offered but off until the user turns it on; new parts get the automatic scale (proposed); B — every part, old ones too, gets the
+  automatic scale on opening.
+- **Q3 — a part with its own keyframes that change the Scale (D063).** A — the keyframes' scale wins: such a part follows at its
+  keyframed scale, «Масштаб, %» is greyed with a hint until those keyframes are removed (proposed: nothing of D063 changes); B —
+  «Масштаб, %» wins, the keyframes animate only the climber's place.
+- **Q4 — changing the scale by hand inside a zoomed part** (the Preview's corner drag, Ctrl + wheel, the Transform section's Scale).
+  A — it changes the part's «Масштаб, %» proportionally (a 10 % bigger picture → a 10 % bigger share; one undo step) (proposed);
+  B — those controls are locked inside a zoomed part, only «Масштаб, %» changes it.
+- **Q5 — turning the scale off.** A — a «Постоянный масштаб» check box beside the field (on — the scale follows the climber, off —
+  the clip's own scale as before) (proposed); B — no switch: the scale always follows, «Авто» is the only reset.
+
+**The owner's answers (2026-11-24):**
+- **Q1 — A.** «Масштаб, %» = the climber's height as % of the frame's height.
+- **Q2 — A**, with a modest default: existing projects' parts stay as they were (the dynamic scale off); new parts get it on, and
+  the **automatic default zooms in by about 20 % over the part's starting frame** at most (`FollowZoom.AutoMaxZoom = 1.2`, to be
+  calibrated on the owner's footage in the manual check) — replacing §3.4's «one source pixel» rule as the cap of the default;
+  the user's own value is not capped by it.
+- **Q3 — the owner's rule (his clarification of the same day): two independent scales, never linked.** The clip's own scale
+  (Трансформация и кадрирование, its keyframes) and the part's dynamic scale. When Follow is started on a clip **already scaled by
+  hand** (its scale neither «Вписать» nor «Заполнить», or its keyframes change the scale — `FollowZoom.IsHandScaled`), the new part
+  has «Динамический масштаб» **off**: Follow keeps that scale and only centres the climber, exactly as before D080. On a clip not
+  scaled the new part has it **on** and the part zooms by its own scale. The check box changes it on any part; with it on, the part's
+  scale is the curve's (the clip's scale and the part's keyframes' Scale are not used for the picture inside the part; the part's
+  keyframes keep the climber's place X / Y).
+- **Q4 — A.** A scale changed by hand inside a part with the dynamic scale changes the part's «Масштаб, %» proportionally (one undo
+  step).
+- **Q5 — A**, the check box named **«Динамический масштаб»** (off — the scale as before Phase 61).
+
+**Step 2 done (2026-11-24): Follow at a scale (§3).** Core: `FollowPart.DynamicScale` / `ScaleShare` (v30, `FollowSettings.AreValid`
+checks the share 5–100 %), `FollowZoom` (heights through the clip's D018 geometry, losses filled, a running median over 2 s, the scale
+clamped to [fill, cap] before a log-Gaussian with σ of «Плавность»; cap = `MaxScale` for the user's share, `min(1.2 × max(own scale,
+fill), max(that, one source pixel per canvas pixel))` for the automatic one at the climber's 10th percentile of height in the part),
+`FollowResolution.For` feeds the curve to `FollowCamera.Solve` (positions clamped at that scale per frame) and to
+`FollowFramingPart.Zoom` (read by `FollowFraming.At` — the Preview, the export and the editor); `HasPartScale` covers it.
+`project.json` v30 (`dynamicScale` only when on, `scaleShare` only when set). UI: «Динамический масштаб» + «Масштаб, %» (the
+automatic value marked «авто», «Авто» returns to it) in the Follow block for the part under the playhead, one undo step each;
+`InspectorViewModel.NewPartsDynamic` on every new part (Follow on, «Следить отсюда», the pick). Q4: the Preview's corner scale and
+Ctrl + wheel on a part with the dynamic scale change its share by the same ratio (`PreviewTransformViewModel.WriteFollowShare`,
+`FollowShareAt` wired by the main window); the Transform section's Scale stays the clip's own (the owner: two independent scales).
+Tests: `FollowZoomTests` (13), `FollowScalePersistenceTests` (5), `FollowScaleUiTests` (3), a Preview wheel test, a snapshot /
+export parity test (`PeopleCompositionTests`); the tests pinning v29 now pin v30; `FollowRangeUiTests` use a hand-scaled clip (their
+parts without the dynamic scale).
+**Refined in Step 2 (after the review FAIL):** the climber's height is filled through a loss **with the anchor's own rule**
+(`FollowCamera.Filled`: a glide up to 1.5 s, a longer loss holds and eases over the last 1 s) — so the scale never zooms on a
+stale point while the position holds (test `A_long_loss_holds_the_height_like_the_position_then_eases_to_the_new_one`); the user's
+share is **kept while the scale is off** (written in v30 whenever set), so turning it on again brings it back after a reopen too; a
+clip's scale 1 counts as not scaled by hand at any rotation (the untouched default), as Fit and Fill do; the Inspector computes the
+automatic share once per state of the clip (the playhead's refresh no longer re-resolves Follow on every frame). The Preview's corner
+drag goes through the same `WriteFollowShare` as the wheel (tested by the wheel).
+
+### Amendment 1 — the owner's check of 1.14.0 (2026-11-24 … 2026-11-29)
+
+**«Масштаб, %» is the zoom over the starting frame** (the owner: «насколько мы будем кропать исходное изображение» — replaces Q1's
+share of the frame's height). 100 % — the starting frame (the clip's own scale at the part's start, at least «Заполнить»), 120 % — a
+fifth closer; whole percent, step 1, 100–300 %, a slider beside the field (and beside the Transform section's Scale, over the field's 1–1000 %). It is
+the zoom **on average over the part**: around it the scale follows the climber's height (closer while he is small / far, back while
+he is big) by `FollowZoom.Compensation` = 0.6 of the change only, smoothed with `SmoothingFactor` = 4 × the camera's σ (Normal: 2 s)
+after a 3 s running median — the owner found the first version pumping «like a wheel turned back and forth». **The default is 120 %**
+(`AutoZoom`, always a visible zoom; the source's reserve no longer limits it — a 1080p source is upscaled a little). `project.json`
+v30 member `zoom` (1.0–3.0; it replaces the unreleased `scaleShare`). The Preview's wheel / corner change the zoom by the same ratio,
+whole percent, never below 100 %.
+
+**The scale belongs to the blue part:** «Динамический масштаб» and «Масштаб, %» are shown only with the playhead inside a followed
+part (`HasFollowScale`). **A whole-clip Follow binds its climber anew** («Следить на весь клип» no longer keeps an old part's pick —
+it followed another climber halfway); «Следить отсюда» inside a part still continues that part's climber (D078 amendment 6).
+**A softer entry:** the glide from the clip's own framing into a part 0.75 → 1.5 s (`FollowCamera.RangeEaseTime`, every part).
+**The rail in the sections' order:** one group per section — Кадр, Текст, Люди, Зацепки, FIT, Цвет, Время, Звук, Клип (last).
+
+**Follow on a cropped clip** (the owner: two clips side by side, each cropped to a square — each should keep its climber in the middle
+of its own square; Follow ignored the crop): on a clip with a crop Follow moves **the crop over the source** (`FollowCropCamera`) —
+the window (where the cropped picture stands: its position, scale, rotation) stays; the climber stands at its centre moved by the
+part's offset; the crop never leaves the source; with the dynamic scale the crop shrinks about its centre by the zoom (D018's fit
+draws it at the window's size). `FollowFraming.At` blends the crop's edges at a part's free edge. In the Preview a drag on such a
+part **moves the window** (the clip's Position) and **Alt + drag moves the climber inside it** (the part's offset); the Inspector's
+X / Y stay the climber's place. A cropped clip of an older project now follows by its crop (was: the picture moved, or no room).
+
+**Files from Explorer** (the owner): files and folders dragged onto the Media Browser are imported (a folder gives its media files,
+subfolders included; `MediaImportWorkflow.ImportPathsAsync` — the same import as «Импорт»); dropped on a timeline track they are
+imported, waited for until analysed (≤ 2 min), then added there as files dropped from the Media Browser are (one Undo step).
+
+**The magnet on other tracks** (the owner: a clip on the second video track moved a little sticks to the left): the magnet already
+acts on the main track (V1) only; a clip on V2 moved a little stays where dropped — with or without sound, with or without snapping
+(`Phase61AmendmentTests`). Not reproduced; the owner's exact steps are asked for (a nearby edge's ordinary snapping at a low zoom is
+the likely cause).
+
+**After the review (FAIL → fixed):** the changes of «Масштаб, %» of one part in a row (a slider dragged, a label scrubbed, arrows
+held — each within 1 s of the last) are **one undo step** (`InspectorViewModel.ZoomGesture`, test
+`A_slider_dragged_over_many_values_is_one_undo_step`); the Transform section's Scale slider spans the field's own 1–1000 % (a shown
+value is never clamped by the slider and written back); a dropped folder that Windows does not let read is skipped, an I/O error of a
+drop is reported in the status (never a crash); the timeline drop keeps its place in time while the files are analysed; a dropped file
+the project already has is added to the timeline too. Recorded consequences: «Следить на весь клип» makes a fresh part (its climber,
+place, keyframes and zoom anew — the owner's «отбрасывая старые значения»); on a cropped clip a part's keyframes keep only the
+climber's place (the window's scale is the clip's own); a «Масштаб, %» set in the unreleased 1.14.0 (`scaleShare`) opens as the
+automatic 120 %.
+
+Tests: `FollowZoomTests` (rewritten for the zoom; the crop camera: the window stays and the climber is in its middle, the offset and
+the zoom in the crop, two cropped halves), `FollowScaleUiTests` (whole percent, 120 %, only inside the part, a whole clip binds anew),
+`PreviewTransformUiTests` (the wheel's zoom; drag / Alt + drag on a cropped part), `InspectorSectionOrderTests` (the rail = the
+sections), `ExplorerDropTests`, `Phase61AmendmentTests`.
+
+### Amendment 2 — the owner's check of 1.14.1 (2026-11-29)
+
+**Why Follow did nothing on the two cropped clips** (his project «25.11.26», inspected read-only on a copy with the cached people
+analyses): both parts were «several people — pick one» (`NeedsTarget`): at the part's start nobody, or two people about as near, were
+counted over the whole frame, so the camera kept the clip's framing and Alt + drag had no part to move (not old settings: the parts
+had no pick). **Decided:** on a **cropped** clip only the people inside its window count (`FollowTarget.AutoTrack` / `Prominent` with
+the crop as the region); when two there are about as near, or nobody is there at the part's start, the most prominent where somebody
+is first seen is followed, **marked chosen automatically** (the status says so; «Выбрать скалолаза» picks another). Measured on the
+copy: both clips follow (the climber seen 64 % and 73 % of the part), the crop moves with him. An uncropped clip keeps D061's rule
+(several as near — the user picks).
+
+**The magnet pulled V3 and the texts to the left:** in that project V3 had been moved under V1 with ▲▼ (its Order 0) — and «the main
+track» was «the lowest video track», so the magnet closed V3's gaps and carried the texts of V4 / V5 that start inside its clips.
+**Decided:** the main track is the sequence's **first video track — the V1 it was made with** (`Sequence.MainVideoTrack`), wherever ▲▼
+put it in the layer order (▲▼ change a track's Order, never its place in the list); every user of «the main track» (the magnet, the
+trims that ripple there, a drag onto it, the cut at the playhead, the emptied tracks never removed) reads it. Other tracks have no
+magnet (test `A_track_moved_below_V1_is_not_the_main_track_and_the_magnet_leaves_it_and_the_texts_over_it`). Should V1 itself be
+deleted, the next track of the list becomes the main one (recorded; never the case in the owner's projects so far).
+
+**Snapping on the canvas** (the owner: cropped clips side by side): Move snaps, on each axis the canvas edges did not take, the
+picture's left edge, centre or right edge (top, centre, bottom) onto the canvas's centre line or onto an edge or the centre line of
+another picture shown on the frame (where Follow places it), the nearest within the threshold (`CanvasSnap.MoveToGuides`); the Preview
+draws the guide line. A cropped followed clip's window snaps the same way.
+
+**The time ruler pinned** (the owner: with many tracks it scrolled away): the ruler, its In / Out bar and the markers' corner are moved
+down by the vertical scroll (`TimelineView.PinRuler`) — always at the top, over the tracks, under the playhead, still taking the clicks.
+
+Tests: `FollowZoomTests` (inside the window, a climber walking in later; an uncropped clip still waits for a pick),
+`Phase61AmendmentTests` (V3 under V1), `CanvasGuideSnapTests`, `TimelineRulerPinTests`.
+
+### Amendment 3 — the owner's check of 1.14.2 (2026-11-29)
+
+**The climber chosen automatically on every clip** (the owner: «на некадрированных клипах тоже можно сделать автовыбор»): D061's
+«several people about as near and nobody picked — the user picks» is **replaced**: the most prominent at the part's start (or where
+somebody is first seen) is followed and marked chosen automatically; «Выбрать скалолаза» picks another. A part with nobody seen at
+all still reports it.
+
+**The crop handles on a followed clip** (they were gone — «crop: not on a followed part's frame»): the Crop tool now shows the clip's
+own frame on a followed part — its window, which a cropped clip's Follow keeps in place — with its handles; a drag crops the clip
+(the hint `Transform_CropOnFollow` removed).
+
+**The dynamic scale in the part's keyframes** (the owner: «динамический масштаб должен запоминаться до ключевого кадра, а если после он
+выключен — дальше статичный масштаб»): a followed part's keyframe keeps «Динамический масштаб» — `TransformKeyframe.Zoom` (format v30,
+`keyframes[].zoom`; null — the keyframe's static Scale). Between two keyframes the picture's scale passes from the earlier one's to the
+later one's by the segment's easing (`FollowZoom.ScaleAt`): a dynamic keyframe's scale is the climber curve at its zoom, a static
+one's its Scale — so a dynamic stretch ends smoothly in a static scale and back. The curve is kept independent of the zoom
+(`FollowZoomCurve.UnitLogs`, clamped to [«Заполнить», max] when drawn). On a part with keyframes the Inspector's check box, «Масштаб,
+%» and «Авто», and the Preview's wheel / corner, write the keyframe on the playhead's frame (a new one there when none); turning the
+dynamic scale off there stores the scale the picture has on that frame (no jump). A keyframe added on a dynamic part takes its zoom.
+On a cropped clip a static keyframe means the crop's own size (zoom 1). The part's own switch and zoom stay for a part without
+keyframes (and for the first keyframe added).
+
+**After the review (FAIL → fixed):** between a dynamic and a static keyframe the frame's value is the static scale Follow
+actually draws there (`TransformKeyframeEditor.DrawnScaleAt`, wired from the analyses in the Inspector and the Preview), so a keyframe
+added or edited there (the ◆ button, the climber's drag, an offset typed) keeps the picture; removing the last keyframe leaves its
+dynamic scale and zoom as the part's own. Recorded consequences: a part with keyframes follows its keyframes' zoom only — a part saved
+by 1.14.0–1.14.2 with «Динамический масштаб» on and only static keyframes now draws their static scale (turn it on at a keyframe);
+the scale is clamped to «Заполнить» after the smoothing (no border; where the curve meets the fill the scale stops with a corner instead
+of rounding into it); on a cropped clip turning the dynamic scale off at a keyframe returns the crop to its own size (zoom 1); the Crop
+tool on an uncropped followed part shows the clip's own frame, and its first crop turns that clip's Follow into the crop camera. On a
+cropped clip a keyframe added between a dynamic and a static one is static (the crop's own size, zoom 1) — there the frame still
+changes (a keyframe has no crop zoom of its own; recorded, the owner may ask for it).
+
+**Playback stutters with the two cropped, followed 4K clips** (the owner: «воспроизведение на ЦП, ГП ~20 %»). Inspected: the Preview
+already decodes on the graphics card (FFmpeg `-hwaccel auto`: NVDEC), but at Preview quality «Оригинал» every 4K 60 fps frame of
+both clips is copied to the processor and cropped, scaled and composed there (the Preview's painter is a CPU one, as the export's —
+D059 / D077) — two such streams are ~4 GB of pixels a second. Not changed in this amendment: composing on the graphics card is a new
+renderer (an architectural change, the owner's decision; D077 recorded the owner's NO to a GPU path for the export). Meanwhile Preview
+quality «1080p» decodes both at ≤ 1920 × 1080 (a quarter of the pixels). **Proposed to the owner:** a separate research phase — the
+Preview's decode at the drawn size even at «Оригинал» (as the export does since D077) and / or a GPU compositor for the Preview.
+
+Tests: `FollowZoomTests` (a dynamic keyframe passes into a static one; the keyframe's zoom; uncropped auto-pick),
+`PeopleCompositionTests` / `FollowCameraTests` (D061's «the user picks» replaced), `FollowScaleUiTests` (the switch and the zoom into
+the keyframe), `FollowScalePersistenceTests` (a keyframe's zoom), `PreviewTransformUiTests` (the crop tool on a followed part).
+
+### Amendment 4 — the owner's remarks of 2026-11-29 (after 1.14.2)
+
+**The analysis failed with «The type initializer for 'Microsoft.ML.OnnxRuntime.NativeMethods' threw an exception»** (C0249.MP4, a
+new project): the log has Windows 0x8007045A — `onnxruntime.dll` was found but its initialization failed, the first time ONNX was
+used in that session (the earlier sessions that day had the analyses from the cache; the runtime itself loads normally on this PC —
+checked in a separate process, also after Windows' own `System32\onnxruntime.dll` 1.17; the files of the portable build are
+complete; the system MSVC runtime is 14.51). Not reproducible; such a failure sticks to the process, so «Повторить анализ» could not
+help. **Decided:** the runtime is loaded once in the background right at start (`OnnxRuntimeWarmUp`), before anything else of the
+session (dragging files in from Explorer loads shell extensions into the process); should it still fail, the status says plainly
+«не удалось загрузить среду ИИ (ONNX Runtime) в этом запуске — перезапустите приложение» (`People_RuntimeFailed`).
+
+**The crop snaps** (the owner: Move snapped, the crop did not): the dragged crop edge snaps onto a canvas edge or centre line, or
+onto another picture's edge or centre, the nearest within the threshold (an unturned picture), with the guide line shown
+(`PreviewTransformViewModel.SnapCrop`).
+
+**A reset beside each colour slider** (the owner): ↺ after the field returns that slider to the value «Автоулучшение» last set, else
+to 0 — one Undo step. The values «Автоулучшение» sets are kept with the clip (`VideoClip.ColorAuto`, format v30 `colorAuto`, copied
+with the clip); the section's reset clears them with the colour.
+
+**The GPU renderer** (the owner: «воспроизведение на ГП, если есть видеокарта; настройка или по умолчанию»): a separate research phase
+with a preliminary estimate first — the prompt for its own chat was given to the owner (not started here).
+
+Tests: `PreviewTransformUiTests` (a crop edge snaps to the canvas centre), `InspectorColorTests` (the reset to 0 / to the auto value,
+one step, the section's reset forgets them), `FollowScalePersistenceTests` (`colorAuto`).
+
+**Step 1 done (2026-11-24): the Inspector's order (§2).** `InspectorView.axaml` reordered (a clip: frame, the text sections,
+people, holds, training, fit, color, timing, audio, clip; a group: frame, holds, color, audio); the rail's lit group is now the one
+of the nearest shown section at or above the list's top, by position (`InspectorView.NoteCategoryAtTop`), and at the list's end
+the pressed group stays lit while a section of it is shown below the top. Tests: `InspectorSectionOrderTests` (new),
+`InspectorSectionsTests` (the ids' order updated). UI.Tests 1 378 / 1 378 green (Debug).

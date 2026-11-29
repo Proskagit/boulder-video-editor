@@ -110,11 +110,12 @@ public class PeopleCompositionTests
     }
 
     [Fact]
-    public void Several_people_as_near_without_a_pick_keep_the_clip_framing()
+    public void Several_people_as_near_without_a_pick_follow_one_chosen_automatically()
     {
+        // D080 amendment 3 (the owner): D061's «the user picks» replaced — the most prominent is followed (marked automatic).
         Clip(FollowSettings.Whole(), routes: true);
         var two = Tracks(Enumerable.Range(0, 101).Select(i => new[] { Person(0.3, 0.5, colour: 0), Person(0.7, 0.5, colour: 12) }).ToArray());
-        Assert.Equal(PlanOn(5, null).Operations, PlanOn(5, With(two)).Operations, new OperationComparer());
+        Assert.False(PlanOn(5, null).Operations.SequenceEqual(PlanOn(5, With(two)).Operations, new OperationComparer()));
     }
 
     [Fact]
@@ -190,6 +191,27 @@ public class PeopleCompositionTests
         var result = Preflight(new ExportPeople(With(Walk(), MaskOverOutline()), new HashSet<Guid>()));
         Assert.DoesNotContain(result.Issues, i => i.Kind is ExportIssueKind.PeopleAnalysisPending or ExportIssueKind.FollowUnavailable or ExportIssueKind.OcclusionUnavailable);
         Assert.NotNull(result.Job!.Snapshot.VideoLayers[0].Spans[0].Follow);
+    }
+
+    [Fact]
+    public void A_part_with_the_dynamic_scale_is_drawn_zoomed_and_the_export_takes_the_same_framing()
+    {
+        // D080: a climber walking away (his box 40 % → 20 % of the frame's height); the snapshot the Preview and the export draw
+        // from carries the zoomed framing — the picture is larger late than early, the canvas always covered.
+        Clip(new FollowSettings(ImmutableArray.Create(new FollowPart(DynamicScale: true, Zoom: 1.3))), scale: 1, routes: true);
+        var away = Tracks(Enumerable.Range(0, 101).Select(i => new[] { Person(0.5, 0.5, w: 0.2 - i * 0.001, h: 0.4 - i * 0.002) }).ToArray());
+        var people = With(away);
+        double Width(CompositionDrawPlan plan) => plan.Operations.OfType<FrameDraw>().Single().Transform is var m ? Math.Sqrt(m.A * m.A + m.B * m.B) : 0;
+        var early = PlanOn(1, people);
+        var late = PlanOn(9, people);
+        Assert.True(Width(late) > Width(early) * 1.15, $"{Width(early)} → {Width(late)}");
+        Assert.Equal(late.Operations.OfType<FrameDraw>().Single().Transform, late.Operations.OfType<OutlineDraw>().Single().Transform);
+
+        var job = Preflight(new ExportPeople(people, new HashSet<Guid>())).Job!;
+        var framing = job.Snapshot.VideoLayers[0].Spans[0].Follow!;
+        var preview = PlaybackSnapshotBuilder.Build(_project, 1, people: people).VideoLayers[0].Spans[0].Follow!;
+        foreach (var t in new[] { 1.0, 4.5, 9.0 })
+            Assert.Equal(preview.At(S(t)), framing.At(S(t)));
     }
 
     [Fact]

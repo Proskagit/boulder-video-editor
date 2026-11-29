@@ -85,7 +85,7 @@ public sealed partial class TimelineViewModel
     }
 
     private bool IsOnMagneticMainTrack(TimelineClipViewModel clip) =>
-        Sequence.MagneticMainTrack && Sequence.VideoTracks.OrderBy(t => t.Order).FirstOrDefault() is { } main && main.Clips.Contains(clip.Clip);
+        Sequence.MagneticMainTrack && Sequence.MainVideoTrack is { } main && main.Clips.Contains(clip.Clip);
 
     /// <summary>Pointer pressed on a clip's body with Alt (D030 §7): a slip of that clip, which becomes the selection.
     /// False — no gesture, the status says why — for an image or a text, which have no source to slip.</summary>
@@ -128,7 +128,7 @@ public sealed partial class TimelineViewModel
     /// any other drag (the grabbed point keeps its offset).</summary>
     private MediaTime? MagnetDelta(Gesture g, double contentX, TimelineTrackViewModel? trackUnderPointer)
     {
-        if (!Sequence.MagneticMainTrack || Sequence.VideoTracks.OrderBy(t => t.Order).FirstOrDefault() is not { } main) return null;
+        if (!Sequence.MagneticMainTrack || Sequence.MainVideoTrack is not { } main) return null;
         var target = g.SourceTrack is not null && trackUnderPointer is not null && trackUnderPointer != g.SourceTrack ? trackUnderPointer : g.SourceTrack;
         if (target?.Track != main) return null;
         var pointer = TimelineCoordinateMapper.XToTime(Math.Max(0, contentX), PixelsPerSecond);

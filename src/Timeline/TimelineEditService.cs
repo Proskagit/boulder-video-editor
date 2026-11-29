@@ -296,7 +296,7 @@ public sealed partial class TimelineEditService : ITimelineEditService
                 Keyframes = v.Keyframes,
                 // D034 §6 / D053: the routes go with the copy; they are immutable, so the two clips stay independent.
                 Routes = v.Routes,
-                Color = v.Color   // D069 §7 (immutable)
+                Color = v.Color, ColorAuto = v.ColorAuto   // D069 §7 (immutable); D080 amendment 4
             },
             AudioClip a => new AudioClip
             {

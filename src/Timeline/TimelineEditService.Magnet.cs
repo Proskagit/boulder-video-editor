@@ -7,7 +7,7 @@ using AiVideoEditor.Timeline.Commands;
 namespace AiVideoEditor.Timeline;
 
 // --- The magnetic main track (D069 §6, CapCut's main track magnet) ------------------------------------------------------
-// While Sequence.MagneticMainTrack is on, the main track (V1, the lowest video track) has no gaps: every edit that touches it
+// While Sequence.MagneticMainTrack is on, the main track (V1, Sequence.MainVideoTrack) has no gaps: every edit that touches it
 // is followed — in Validate, inside the same plan and Undo step — by closing its gaps from 0 on. A drop or a move onto it
 // goes to the cut nearest the drop point (the clips after it make room, D037 §3). What is bound to a moved clip goes with it:
 // its link partner (by the move rule), its anchored templates (ReconcileOverlays), everything in source time (holds, Follow,
@@ -15,8 +15,8 @@ namespace AiVideoEditor.Timeline;
 // own clips stay. Titles and templates never land on the main track: with only V1 a track is added for them.
 public sealed partial class TimelineEditService
 {
-    /// <summary>The main track: the lowest video track (V1), or null without video tracks.</summary>
-    private Track? MainTrack => Sequence.VideoTracks.OrderBy(t => t.Order).FirstOrDefault();
+    /// <summary>The main track: the sequence's V1 (<see cref="Sequence.MainVideoTrack"/>, D080 amendment 2), or null.</summary>
+    private Track? MainTrack => Sequence.MainVideoTrack;
 
     /// <summary>True when <paramref name="track"/> is the main track and the magnet is on.</summary>
     private bool IsMagneticMain(Track? track) => Sequence.MagneticMainTrack && track is not null && track == MainTrack;

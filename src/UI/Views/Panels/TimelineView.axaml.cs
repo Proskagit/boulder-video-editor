@@ -6,6 +6,7 @@ using AiVideoEditor.UI.ViewModels.Panels;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -128,6 +129,17 @@ public partial class TimelineView : UserControl
     {
         HeaderScroll.Offset = new Vector(0, ContentScroll.Offset.Y);
         _viewModel?.SetViewport(ContentScroll.Offset.X, ContentScroll.Viewport.Width);
+        PinRuler(ContentScroll.Offset.Y);
+    }
+
+    /// <summary>D080 amendment 2 (the owner: with ten tracks the time ruler scrolled away): the ruler, its range bar and the
+    /// markers' corner are moved down by the vertical scroll — always at the top, over the tracks, still taking the clicks.</summary>
+    internal void PinRuler(double offsetY)
+    {
+        var shift = offsetY > 0 ? new TranslateTransform(0, offsetY) : null;
+        Ruler.RenderTransform = shift;
+        RangeBar.RenderTransform = shift;
+        HeaderCorner.RenderTransform = shift;
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
@@ -800,6 +812,13 @@ public partial class TimelineView : UserControl
 
     private void OnDragOver(object? sender, DragEventArgs e)
     {
+        // D080 amendment 1: files from Explorer — the track under the pointer is lit; imported on the drop.
+        if (_viewModel is not null && !e.Data.Contains(DragFormats.MediaAssetId) && ExplorerFiles.Of(e.Data) is { Count: > 0 })
+        {
+            e.DragEffects = DragDropEffects.Copy;
+            _viewModel.ShowDropTarget(TrackAt(e.GetPosition(TrackRows).Y));
+            return;
+        }
         if (_viewModel is null || !e.Data.Contains(DragFormats.MediaAssetId))
         {
             e.DragEffects = DragDropEffects.None;
@@ -814,9 +833,14 @@ public partial class TimelineView : UserControl
             _viewModel.ShowDropTarget(track);
     }
 
-    private void OnDrop(object? sender, DragEventArgs e)
+    private async void OnDrop(object? sender, DragEventArgs e)
     {
         if (_viewModel is null) return;
+        if (!e.Data.Contains(DragFormats.MediaAssetId) && ExplorerFiles.Of(e.Data) is { Count: > 0 } paths)
+        {
+            await _viewModel.DropFilesAsync(paths, TrackAt(e.GetPosition(TrackRows).Y), e.GetPosition(ContentRoot).X);
+            return;
+        }
         var ids = DraggedIds(e);
         if (ids.Count > 1)
             _viewModel.DropMediaMany(ids, TrackAt(e.GetPosition(TrackRows).Y), e.GetPosition(ContentRoot).X);

@@ -97,14 +97,15 @@ public static class FollowTarget
     /// <summary>The only person of <c>[from, to]</c> worth following — the one track lasting at least a third of the range
     /// (and 1 s) while every other person of a comparable size (a median box at least half as high — a spectator far behind
     /// does not count) is seen at most a fifth as long; null when there is none or several (the user picks).</summary>
-    public static int? AutoTrack(PersonTracks tracks, MediaTime from, MediaTime to)
+    public static int? AutoTrack(PersonTracks tracks, MediaTime from, MediaTime to, NormalizedBox? region = null)
     {
         var range = Math.Max(1, (to - from).Ticks);
         var heights = tracks.Samples.Where(s => s.Time >= from && s.Time <= to)
-            .SelectMany(s => s.People.Select((p, i) => (Id: s.TrackIdOf(i), p.Box.Height)))
-            .Where(x => x.Id >= 0).GroupBy(x => x.Id)
+            .SelectMany(s => s.People.Select((p, i) => (Id: s.TrackIdOf(i), p.Box.Height, In: Inside(p.Box, region))))
+            .Where(x => x.Id >= 0 && x.In).GroupBy(x => x.Id)
             .ToDictionary(g => g.Key, g => g.Select(x => x.Height).OrderBy(h => h).ElementAt(g.Count() / 2));
         var spans = tracks.TracksIn(from, to, MinCandidate)
+            .Where(t => region is null || heights.ContainsKey(t.Id))
             .Select(t => (t.Id, Ticks: Math.Min(t.End.Ticks, to.Ticks) - Math.Max(t.Start.Ticks, from.Ticks), Height: heights.GetValueOrDefault(t.Id)))
             .OrderByDescending(t => t.Ticks).ToList();
         if (spans.Count == 0) return null;
@@ -117,17 +118,29 @@ public static class FollowTarget
     /// the tracks seen at least three times in its first <see cref="ProminentWindow"/>, the one with the highest median box (the
     /// person nearest the camera — the filmed climber), clearly higher than the next (<see cref="ProminentMargin"/>); null
     /// when nobody is seen there or two are about as near (the user picks).</summary>
-    public static int? Prominent(PersonTracks tracks, MediaTime from, MediaTime to)
+    public static int? Prominent(PersonTracks tracks, MediaTime from, MediaTime to, NormalizedBox? region = null, bool anyway = false)
     {
         var end = from + ProminentWindow < to ? from + ProminentWindow : to;
         var ranked = tracks.Samples.Where(s => s.Time >= from && s.Time <= end)
-            .SelectMany(s => s.People.Select((p, i) => (Id: s.TrackIdOf(i), p.Box.Height)))
-            .Where(x => x.Id >= 0).GroupBy(x => x.Id).Where(g => g.Count() >= 3)
+            .SelectMany(s => s.People.Select((p, i) => (Id: s.TrackIdOf(i), p.Box.Height, In: Inside(p.Box, region))))
+            .Where(x => x.Id >= 0 && x.In).GroupBy(x => x.Id).Where(g => g.Count() >= 3)
             .Select(g => (g.Key, Height: g.Select(x => x.Height).OrderBy(h => h).ElementAt(g.Count() / 2)))
             .OrderByDescending(x => x.Height).ToList();
         if (ranked.Count == 0) return null;
-        return ranked.Count == 1 || ranked[1].Height < ranked[0].Height * ProminentMargin ? ranked[0].Key : null;
+        return anyway || ranked.Count == 1 || ranked[1].Height < ranked[0].Height * ProminentMargin ? ranked[0].Key : null;
     }
+
+    /// <summary>D080 amendment 2: the first time in <c>[from, to]</c> a person is seen (inside <paramref name="region"/>) — when
+    /// nobody is there at a part's start (the climber walks in later), the choice is made where somebody first is; null when
+    /// nobody is seen at all.</summary>
+    public static MediaTime? FirstSeen(PersonTracks tracks, MediaTime from, MediaTime to, NormalizedBox? region = null) =>
+        tracks.Samples.Where(s => s.Time >= from && s.Time <= to)
+            .Where(s => s.People.Select((p, i) => (p, i)).Any(x => s.TrackIdOf(x.i) >= 0 && Inside(x.p.Box, region)))
+            .Select(s => (MediaTime?)s.Time).FirstOrDefault();
+
+    /// <summary>D080 amendment 2: whether a person stands inside <paramref name="region"/> (a cropped clip's window in normalized
+    /// source coordinates; null — the whole frame): the centre of the box.</summary>
+    private static bool Inside(NormalizedBox box, NormalizedBox? region) => region is not { } r || r.Contains(box.Center);
 
     /// <summary>The next person's median box must be lower than this share of the most prominent one's.</summary>
     public const double ProminentMargin = 0.8;

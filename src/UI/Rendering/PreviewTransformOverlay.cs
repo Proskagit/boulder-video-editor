@@ -252,7 +252,7 @@ public sealed class PreviewTransformOverlay : Control, ICustomHitTest
                 var at = ToCanvas(press.Viewport, press.At);
                 press.Started = press.Kind switch
                 {
-                    PressKind.Move => t.BeginMove(at),
+                    PressKind.Move => t.BeginMove(at, climber: e.KeyModifiers.HasFlag(KeyModifiers.Alt)),
                     PressKind.Scale => t.BeginScale(press.Handle, at),
                     PressKind.TextWidth => t.BeginTextWidth(press.Handle, at),
                     PressKind.Crop => t.BeginCrop(press.Handle, at),
@@ -396,6 +396,11 @@ public sealed class PreviewTransformOverlay : Control, ICustomHitTest
                 _press is { Kind: PressKind.TextWidth } widthPress ? widthPress.Handle : _pointer is { } w ? WidthHandleAt(viewport, target.Frame, w) : CropEdges.None);
         else if (t.HasCropHandles) DrawHandles(context, viewport, target.Frame, TransformFrame.Handles, active);
         DrawSnappedEdges(context, viewport, t.Canvas, t.SnappedEdges);
+        // D080 amendment 2: the guide lines a Move snapped to (the canvas's centre, another picture's edge or centre).
+        if (t.SnapGuideX is { } gx)
+            context.DrawLine(SnapPen, ToView(viewport, new PointD(gx, 0)), ToView(viewport, new PointD(gx, t.Canvas.Height)));
+        if (t.SnapGuideY is { } gy)
+            context.DrawLine(SnapPen, ToView(viewport, new PointD(0, gy)), ToView(viewport, new PointD(t.Canvas.Width, gy)));
     }
 
     /// <summary>D063 §B: the canvas edges the running gesture snapped the picture to, highlighted along their length.</summary>
