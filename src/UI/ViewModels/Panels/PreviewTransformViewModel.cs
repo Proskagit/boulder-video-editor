@@ -46,9 +46,9 @@ public sealed record TransformTarget(Clip Clip, Track Track, VisualProperties Vi
     /// the frame is then where Follow puts the picture, and a drag moves the person in the frame; null otherwise.</summary>
     public int? FollowPart { get; init; }
 
-    /// <summary>D080: the share of the frame's height the climber keeps on <see cref="FollowPart"/> when its dynamic scale is
-    /// on (the user's or the automatic one) — a scale changed by hand there changes it proportionally (Q4); null otherwise.</summary>
-    public double? FollowShare { get; init; }
+    /// <summary>D080 amendment 1: the zoom over the starting frame of <see cref="FollowPart"/> when its dynamic scale is on (the
+    /// user's or the automatic one) — a scale changed by hand there changes it proportionally (Q4); null otherwise.</summary>
+    public double? FollowPartZoom { get; init; }
 
     /// <summary>D063: the timeline frame the target is shown on (the playhead's) — the frame its keyframes are edited on.</summary>
     public long TimelineFrame { get; init; }
@@ -129,8 +129,6 @@ public sealed partial class PreviewTransformViewModel : ViewModelBase
     /// picture there (D063: its position and scale); null — no Follow there (set by the main window).</summary>
     public Func<VideoClip, MediaTime, (int Part, VisualProperties Visual)?>? FollowAt { get; set; }
 
-    /// <summary>D080: the share the climber keeps on the followed part with the dynamic scale shown at a source time, or null.</summary>
-    public Func<VideoClip, MediaTime, double?>? FollowShareAt { get; set; }
 
     /// <summary>D063 §B: the snap threshold in screen pixels (the user's setting).</summary>
     public Func<double> SnapThresholdPixels { get; set; } = () => CanvasSnap.DefaultThresholdPixels;
@@ -343,7 +341,7 @@ public sealed partial class PreviewTransformViewModel : ViewModelBase
         var scale = Math.Clamp(Math.Round(visual.Scale * factor, PreviewTransformMath.ScaleDecimals, MidpointRounding.AwayFromZero),
             ClipPropertyLimits.MinScale, ClipPropertyLimits.MaxScale);
         if (scale == visual.Scale) return false;
-        var result = target.FollowShare is not null ? WriteFollowShare(target, scale / visual.Scale, _wheelUndo) : WriteScale(target, scale, _wheelUndo);
+        var result = target.FollowPartZoom is not null ? WriteFollowZoom(target, scale / visual.Scale, _wheelUndo) : WriteScale(target, scale, _wheelUndo);
         if (!result.Success)
         {
             _status.ReportWarning(result.Message ?? Strings.Inspector_ClipNotChanged);
@@ -396,13 +394,13 @@ public sealed partial class PreviewTransformViewModel : ViewModelBase
             {
                 followPart = follow.Part;
                 placed = follow.Visual;
-                if (video.Follow!.Parts[follow.Part].DynamicScale) followShare = FollowShareAt?.Invoke(video, source);
+                if (video.Follow!.Parts[follow.Part] is { DynamicScale: true } zoomed) followShare = zoomed.Zoom ?? Core.People.FollowZoom.AutoZoom;
             }
         }
         var geometry = CompositionMath.Layout(canvas, size, placed);
         return new TransformTarget(clip, track, visual, PreviewTransformMath.PictureFrame(geometry), geometry)
         {
-            FollowPart = followPart, FollowShare = followShare, TimelineFrame = frame, Placed = placed, Source = size
+            FollowPart = followPart, FollowPartZoom = followShare, TimelineFrame = frame, Placed = placed, Source = size
         };
     }
 
@@ -597,8 +595,8 @@ public sealed partial class PreviewTransformViewModel : ViewModelBase
         next = Snap(g, next);
         if (g.Kind == TransformGestureKind.Scale && g.Target.FollowPart is not null)
         {
-            var result = g.Target.FollowShare is not null && g.Start.Scale > 0
-                ? WriteFollowShare(g.Target, next.Scale / g.Start.Scale, g.Undo)
+            var result = g.Target.FollowPartZoom is not null && g.Start.Scale > 0
+                ? WriteFollowZoom(g.Target, next.Scale / g.Start.Scale, g.Undo)
                 : WriteScale(g.Target, next.Scale, g.Undo);
             if (!result.Success)
             {
@@ -654,16 +652,16 @@ public sealed partial class PreviewTransformViewModel : ViewModelBase
         return _edit.SetClipProperties(target.Clip.Id, new ClipPropertyChange { Visual = visual with { Scale = scale }, Gesture = gesture });
     }
 
-    /// <summary>D080 (Q4): on a followed part with the dynamic scale a scale changed by hand changes the part's share of the
-    /// frame by the same <paramref name="ratio"/> (from the target's share at the gesture's start), within its limits.</summary>
-    private TimelineEditResult WriteFollowShare(TransformTarget target, double ratio, ClipPropertyGesture gesture)
+    /// <summary>D080 (Q4): on a followed part with the dynamic scale a scale changed by hand changes the part's zoom by the same
+    /// <paramref name="ratio"/> (from the target's zoom at the gesture's start), whole percent, within its limits.</summary>
+    private TimelineEditResult WriteFollowZoom(TransformTarget target, double ratio, ClipPropertyGesture gesture)
     {
-        if (target is not { Clip: VideoClip { Follow: { } follow } video, FollowPart: { } index, FollowShare: { } start } || index >= follow.Parts.Length)
+        if (target is not { Clip: VideoClip { Follow: { } follow } video, FollowPart: { } index, FollowPartZoom: { } start } || index >= follow.Parts.Length)
             return TimelineEditResult.Unchanged();
-        var share = Math.Round(Math.Clamp(start * ratio, Core.People.FollowZoom.MinShare, Core.People.FollowZoom.MaxShare), 4);
+        var share = Math.Clamp(Math.Round(start * ratio * 100) / 100, Core.People.FollowZoom.MinZoom, Core.People.FollowZoom.MaxZoom);
         var part = follow.Parts[index];
-        if (part.ScaleShare == share) return TimelineEditResult.Unchanged();
-        return _edit.SetClipFollow(video.Id, follow.WithPart(index, part with { ScaleShare = share })!, gesture: gesture);
+        if (part.Zoom == share) return TimelineEditResult.Unchanged();
+        return _edit.SetClipFollow(video.Id, follow.WithPart(index, part with { Zoom = share })!, gesture: gesture);
     }
 
     /// <summary>The person moves in the frame with the picture: the part's offset grows by the drag (canvas pixels).</summary>

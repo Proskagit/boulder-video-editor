@@ -4317,18 +4317,27 @@ Everything else works without the models. They can also be installed later: «Se
     <value>Dynamic scale</value>
   </data>
   <data name="Inspector_FollowDynamicScaleTip" xml:space="preserve">
-    <value>The picture zooms with the climber so he keeps the same share of the frame while he climbs away; never below «Fill» (no black borders). Off — the clip's own scale.</value>
+    <value>On the blue followed part the picture zooms with the climber so he stays about the same size while he climbs away; never below «Fill» (no black borders). Off — the clip's own scale.</value>
   </data>
   <data name="Inspector_FollowScale" xml:space="preserve">
     <value>Scale, %</value>
   </data>
   <data name="Inspector_FollowScaleTip" xml:space="preserve">
-    <value>The climber's height as a share of the frame's height, on the followed part under the playhead.</value>
+    <value>How much the followed part crops the starting frame: 100 % — the starting frame, 120 % — a fifth closer. The picture follows the climber around it, gently: closer while he is far, back while he is near.</value>
   </data>
   <data name="Inspector_FollowScaleAuto" xml:space="preserve">
     <value>Auto</value>
   </data>
   <data name="Inspector_FollowScaleAutoMark" xml:space="preserve">
     <value>auto</value>
+  </data>
+  <data name="InspectorRail_Transform" xml:space="preserve">
+    <value>Frame</value>
+  </data>
+  <data name="InspectorRail_Color" xml:space="preserve">
+    <value>Colour</value>
+  </data>
+  <data name="InspectorRail_Timing" xml:space="preserve">
+    <value>Timing</value>
   </data>
 </root>

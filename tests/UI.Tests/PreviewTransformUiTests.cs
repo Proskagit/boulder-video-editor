@@ -907,21 +907,20 @@ public sealed class PreviewTransformUiTests : IAsyncLifetime
         var clip = AddVideo();
         Assert.True(_edit.SetClipFollow(clip.Id, FollowSettings.Whole(dynamicScale: true)).Success);
         Tool.FollowAt = (c, t) => (0, VisualProperties.Of(c)!.Value with { Scale = 1.5 });
-        Tool.FollowShareAt = (c, t) => c.Follow!.Parts[0].ScaleShare ?? 0.3;        // automatic: 30 % (the analysis stubbed)
         var steps = Steps();
         Assert.True(Tool.ActivateFor(clip.Id));
-        Assert.Equal(0.3, Tool.Target!.FollowShare);
+        Assert.Equal(1.2, Tool.Target!.FollowPartZoom);               // the automatic 120 %
         Assert.True(Tool.WheelScale(1.1));
-        Assert.Equal(0.33, clip.Follow!.Parts[0].ScaleShare!.Value, 4);
+        Assert.Equal(1.32, clip.Follow!.Parts[0].Zoom!.Value, 4);
         Assert.Equal(1, Visual(clip).Scale);
         Assert.Equal(steps + 1, Steps());
         _undo.Undo();
-        Assert.Null(clip.Follow!.Parts[0].ScaleShare);
+        Assert.Null(clip.Follow!.Parts[0].Zoom);
 
         // Without the dynamic scale the wheel scales the clip as before.
         Assert.True(_edit.SetClipFollow(clip.Id, FollowSettings.Whole()).Success);
         Tool.Refresh();
-        Assert.Null(Tool.Target!.FollowShare);
+        Assert.Null(Tool.Target!.FollowPartZoom);
         Assert.True(Tool.WheelScale(1.1));
         Assert.Equal(1.65, Visual(clip).Scale, 9);             // the picture shown at 1.5 × 1.1, written to the clip (D063)
     }

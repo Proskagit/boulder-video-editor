@@ -61,10 +61,37 @@ public sealed class FollowScaleUiTests
         inspector.FollowEnabled = true;
         Reshow();
         Assert.True(clip.Follow!.Parts[0].DynamicScale);
-        Assert.Null(clip.Follow.Parts[0].ScaleShare);
+        Assert.Null(clip.Follow.Parts[0].Zoom);
         Assert.True(inspector.FollowDynamicScale);
         Assert.True(inspector.FollowScaleIsAuto);
+        Assert.Equal(120m, inspector.FollowScalePercent);                   // amendment 1: the automatic 120 %, whole percent
         Assert.False(inspector.FollowScaleAutoCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void The_scale_is_shown_only_with_the_playhead_inside_a_blue_part()
+    {
+        // D080 amendment 1 (the owner): outside the followed part there is no climber to scale on.
+        var (inspector, clip) = Shown(scale: 1);
+        Assert.True(_edit.SetClipFollow(clip.Id, FollowSettings.Of(new FollowPart(MediaTime.FromSeconds(6), MediaTime.FromSeconds(10), DynamicScale: true))).Success);
+        Reshow();                                                              // the playhead at 4 s: before the part
+        Assert.False(inspector.HasFollowScale);
+        inspector.FollowDynamicScale = false;                                  // no part under the playhead: nothing changes
+        Assert.True(clip.Follow!.Parts[0].DynamicScale);
+    }
+
+    [Fact]
+    public void Follow_on_the_whole_clip_binds_the_climber_anew()
+    {
+        // D080 amendment 1 (the owner): an old pick of another part could start following another climber halfway.
+        var (inspector, clip) = Shown(scale: 1);
+        var old = new FollowPart(MediaTime.FromSeconds(2), MediaTime.FromSeconds(8), MediaTime.FromSeconds(3), new NormalizedPoint(0.7, 0.5));
+        Assert.True(_edit.SetClipFollow(clip.Id, FollowSettings.Of(old)).Success);
+        Reshow();
+        inspector.FollowWholeClipCommand.Execute(null);
+        Assert.True(clip.Follow!.IsWholeClip);
+        Assert.False(clip.Follow.Parts[0].HasTarget);
+        Assert.True(clip.Follow.Parts[0].DynamicScale);
     }
 
     [Fact]
@@ -86,16 +113,16 @@ public sealed class FollowScaleUiTests
         var (inspector, clip) = Shown(scale: 1);
         inspector.FollowEnabled = true;
         Reshow();
-        inspector.FollowScalePercent = 40;
+        inspector.FollowScalePercent = 150.4m;            // whole percent
         Reshow();
-        Assert.Equal(0.4, clip.Follow!.Parts[0].ScaleShare);
+        Assert.Equal(1.5, clip.Follow!.Parts[0].Zoom);
         Assert.False(inspector.FollowScaleIsAuto);
-        Assert.Equal(40m, inspector.FollowScalePercent);
+        Assert.Equal(150m, inspector.FollowScalePercent);
         Assert.True(inspector.FollowScaleAutoCommand.CanExecute(null));
 
         inspector.FollowScaleAutoCommand.Execute(null);
         Reshow();
-        Assert.Null(clip.Follow!.Parts[0].ScaleShare);
+        Assert.Null(clip.Follow!.Parts[0].Zoom);
         Assert.True(inspector.FollowScaleIsAuto);
 
         inspector.FollowDynamicScale = false;
@@ -105,8 +132,8 @@ public sealed class FollowScaleUiTests
         _undo.Undo();
         Assert.True(clip.Follow!.Parts[0].DynamicScale);
         _undo.Undo();
-        Assert.Equal(0.4, clip.Follow!.Parts[0].ScaleShare);
+        Assert.Equal(1.5, clip.Follow!.Parts[0].Zoom);
         _undo.Undo();
-        Assert.Null(clip.Follow!.Parts[0].ScaleShare);
+        Assert.Null(clip.Follow!.Parts[0].Zoom);
     }
 }

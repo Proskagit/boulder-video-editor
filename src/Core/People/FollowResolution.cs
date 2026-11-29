@@ -109,7 +109,7 @@ public sealed record FollowResolution(FollowState State, FollowTrajectory? Traje
             // D080: the dynamic scale — the part's own scale per frame, so the climber keeps his share of the frame.
             var zoom = part.DynamicScale
                 ? FollowZoom.Solve(trajectory, from, to, canvas, source, visual, TransformKeyframes.Apply(visual, clip.Keyframes, from).Scale,
-                    part.ScaleShare, follow.Smoothness)
+                    part.Zoom, follow.Smoothness)
                 : null;
             Func<MediaTime, (TransformValue, double, double)>? framingAt = clip.Keyframes is null && part.Keyframes is null && zoom is null ? null : t =>
             {

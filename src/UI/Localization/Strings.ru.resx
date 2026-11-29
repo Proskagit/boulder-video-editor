@@ -4321,18 +4321,27 @@
     <value>Динамический масштаб</value>
   </data>
   <data name="Inspector_FollowDynamicScaleTip" xml:space="preserve">
-    <value>Картинка приближается вслед за скалолазом, чтобы он занимал одну и ту же долю кадра, пока лезет вверх; не меньше «Заполнить» (без чёрных полей). Выключено — собственный масштаб клипа.</value>
+    <value>На синем участке слежения картинка приближается вслед за скалолазом, чтобы он оставался примерно одного размера, пока лезет вверх; не меньше «Заполнить» (без чёрных полей). Выключено — собственный масштаб клипа.</value>
   </data>
   <data name="Inspector_FollowScale" xml:space="preserve">
     <value>Масштаб, %</value>
   </data>
   <data name="Inspector_FollowScaleTip" xml:space="preserve">
-    <value>Рост скалолаза в процентах высоты кадра — на участке слежения под курсором.</value>
+    <value>Насколько участок слежения приближает исходный кадр: 100 % — исходный кадр, 120 % — на пятую часть ближе. Вокруг этого значения картинка мягко следует за скалолазом: ближе, пока он далеко, назад, когда он близко.</value>
   </data>
   <data name="Inspector_FollowScaleAuto" xml:space="preserve">
     <value>Авто</value>
   </data>
   <data name="Inspector_FollowScaleAutoMark" xml:space="preserve">
     <value>авто</value>
+  </data>
+  <data name="InspectorRail_Transform" xml:space="preserve">
+    <value>Кадр</value>
+  </data>
+  <data name="InspectorRail_Color" xml:space="preserve">
+    <value>Цвет</value>
+  </data>
+  <data name="InspectorRail_Timing" xml:space="preserve">
+    <value>Время</value>
   </data>
 </root>

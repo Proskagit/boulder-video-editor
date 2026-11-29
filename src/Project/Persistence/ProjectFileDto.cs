@@ -833,7 +833,7 @@ internal sealed class FollowPartDto
     public bool? DynamicScale { get; set; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public double? ScaleShare { get; set; }
+    public double? Zoom { get; set; }
 }
 
 /// <summary>Format v24 (D063): one transform keyframe — its id, its source time (100 ns ticks), its values and the easing of

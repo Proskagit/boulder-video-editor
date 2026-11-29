@@ -79,8 +79,9 @@ public static class FollowCamera
     public static readonly MediaTime EaseTime = MediaTime.FromSeconds(1.0);
 
     /// <summary>D061 amendment 1: how long the camera glides from the clip's own framing to the person at the start of the
-    /// followed part (and back at its end) — inside the part, at most half of it.</summary>
-    public static readonly MediaTime RangeEaseTime = MediaTime.FromSeconds(0.75);
+    /// followed part (and back at its end) — inside the part, at most half of it. D080 amendment 1 (the owner: the first
+    /// approach to the climber was a jerk): 0.75 → 1.5 s.</summary>
+    public static readonly MediaTime RangeEaseTime = MediaTime.FromSeconds(1.5);
 
     /// <summary>D061 amendment 1: one followed part's camera path limited to <c>[from, to]</c> of a clip showing
     /// <c>[clipFrom, clipTo]</c> (<see cref="Combine"/> with one part).</summary>

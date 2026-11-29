@@ -36,7 +36,7 @@ public class FollowScalePersistenceTests
             MediaAssetId = asset.Id, Duration = MediaTime.FromSeconds(4), SourceOut = MediaTime.FromSeconds(4),
             Follow = new FollowSettings(ImmutableArray.Create(
                 new FollowPart(null, MediaTime.FromSeconds(1), DynamicScale: dynamic),
-                new FollowPart(MediaTime.FromSeconds(2), null, OffsetX: 5, DynamicScale: dynamic, ScaleShare: dynamic ? 0.375 : null)))
+                new FollowPart(MediaTime.FromSeconds(2), null, OffsetX: 5, DynamicScale: dynamic, Zoom: dynamic ? 1.375 : null)))
         });
         project.Timeline.VideoTracks.Add(track);
         project.Timeline.AudioTracks.Add(new Track { Type = TrackType.Audio, Name = "A1" });
@@ -49,14 +49,14 @@ public class FollowScalePersistenceTests
         var first = Save(Build(dynamic: true));
         var parts = Parts(JsonNode.Parse(first)!);
         Assert.True(parts[0]!["dynamicScale"]!.GetValue<bool>());
-        Assert.Null(parts[0]!["scaleShare"]);                                  // automatic: not written
-        Assert.Equal(0.375, parts[1]!["scaleShare"]!.GetValue<double>());
+        Assert.Null(parts[0]!["zoom"]);                                  // automatic: not written
+        Assert.Equal(1.375, parts[1]!["zoom"]!.GetValue<double>());
 
         var loaded = Load(first);
         var follow = loaded.Timeline.VideoTracks[0].Clips.OfType<VideoClip>().Single().Follow!;
         Assert.True(follow.Parts[0].DynamicScale);
-        Assert.Null(follow.Parts[0].ScaleShare);
-        Assert.Equal(0.375, follow.Parts[1].ScaleShare);
+        Assert.Null(follow.Parts[0].Zoom);
+        Assert.Equal(1.375, follow.Parts[1].Zoom);
         Assert.Equal(first, Save(loaded));
     }
 
@@ -64,7 +64,7 @@ public class FollowScalePersistenceTests
     public void Off_nothing_is_written()
     {
         var parts = Parts(JsonNode.Parse(Save(Build(dynamic: false)))!);
-        Assert.All(parts, p => { Assert.Null(p!["dynamicScale"]); Assert.Null(p!["scaleShare"]); });
+        Assert.All(parts, p => { Assert.Null(p!["dynamicScale"]); Assert.Null(p!["zoom"]); });
     }
 
     [Fact]
@@ -75,7 +75,7 @@ public class FollowScalePersistenceTests
         clip.Follow = clip.Follow!.WithPart(1, clip.Follow.Parts[1] with { DynamicScale = false });
         var part = Load(Save(project)).Timeline.VideoTracks[0].Clips.OfType<VideoClip>().Single().Follow!.Parts[1];
         Assert.False(part.DynamicScale);
-        Assert.Equal(0.375, part.ScaleShare);
+        Assert.Equal(1.375, part.Zoom);
     }
 
     [Fact]
@@ -90,16 +90,16 @@ public class FollowScalePersistenceTests
         var root = JsonNode.Parse(Save(Build(dynamic: true)))!;
         root["formatVersion"] = 29;
         var old = Load(root.ToJsonString()).Timeline.VideoTracks[0].Clips.OfType<VideoClip>().Single().Follow!;
-        Assert.All(old.Parts, p => { Assert.False(p.DynamicScale); Assert.Null(p.ScaleShare); });
+        Assert.All(old.Parts, p => { Assert.False(p.DynamicScale); Assert.Null(p.Zoom); });
     }
 
     [Theory]
-    [InlineData(0.01)]
-    [InlineData(1.5)]
+    [InlineData(0.5)]
+    [InlineData(3.5)]
     public void A_share_out_of_its_limits_refuses_the_file(double share)
     {
         var root = JsonNode.Parse(Save(Build(dynamic: true)))!;
-        Parts(root)[1]!["scaleShare"] = share;
+        Parts(root)[1]!["zoom"] = share;
         Assert.ThrowsAny<Exception>(() => Load(root.ToJsonString()));
     }
 }

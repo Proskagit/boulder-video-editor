@@ -318,7 +318,7 @@ public sealed class ClipGroupEditingTests : IAsyncLifetime
 
         Assert.True(Inspector.ShowsRail);
         var available = Inspector.Categories.Where(c => c.IsAvailable).Select(c => c.Category).ToList();
-        Assert.Equal(new[] { InspectorCategory.Clip, InspectorCategory.Audio }, available);
+        Assert.Equal(new[] { InspectorCategory.Transform, InspectorCategory.Color, InspectorCategory.Audio }, available);   // D080 amendment 1
         Assert.True(Group.HasClipSection && Group.HasColor);
     }
 }

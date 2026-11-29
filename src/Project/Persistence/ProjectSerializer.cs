@@ -511,7 +511,7 @@ public static class ProjectSerializer
             OffsetX = p.OffsetX == 0 ? null : p.OffsetX, OffsetY = p.OffsetY == 0 ? null : p.OffsetY,
             Keyframes = p.Keyframes is { } keyframes ? ToDto(keyframes) : null,
             DynamicScale = p.DynamicScale ? true : null,
-            ScaleShare = p.ScaleShare
+            Zoom = p.Zoom
         }).ToList(),
         Smoothness = follow.Smoothness switch { FollowSmoothness.Soft => "soft", FollowSmoothness.Fast => "fast", _ => "normal" }
     };
@@ -534,7 +534,7 @@ public static class ProjectSerializer
                         OffsetX = Offset(p.OffsetX, formatVersion), OffsetY = Offset(p.OffsetY, formatVersion),
                         Keyframes = formatVersion < KeyframesVersion || p.Keyframes is null ? null : FromDto(p.Keyframes),
                         DynamicScale = formatVersion >= FollowScaleVersion && p.DynamicScale == true,
-                        ScaleShare = formatVersion >= FollowScaleVersion ? p.ScaleShare : null
+                        Zoom = formatVersion >= FollowScaleVersion ? p.Zoom : null
                     })
                 .ToImmutableArray();
             if (parts.IsEmpty || !FollowSettings.AreValid(parts)) throw Damaged("Follow parts that overlap or are out of order");

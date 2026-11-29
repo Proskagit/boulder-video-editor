@@ -123,10 +123,13 @@ public sealed partial class InspectorViewModel
             var shown = index >= 0 ? KeyframeEditor.ValueAt(clip!, new UI.Services.KeyframeOwner(clip!.Id, index), KeyframeFrame(clip!)) : default;
             FollowOffsetX = index >= 0 ? (decimal)shown.X : null;
             FollowOffsetY = index >= 0 ? (decimal)shown.Y : null;
-            var part = index >= 0 ? clip!.Follow!.Parts[index] : null;
+            // D080 amendment 1 (the owner): the scale belongs to the blue part — shown only with the playhead inside one.
+            var scaled = clip is null ? -1 : FollowScalePart(clip);
+            var part = scaled >= 0 ? clip!.Follow!.Parts[scaled] : null;
+            HasFollowScale = part is not null;
             FollowDynamicScale = part?.DynamicScale == true;
-            FollowScaleIsAuto = part?.ScaleShare is null;
-            FollowScalePercent = part is { DynamicScale: true } && ShownShare(clip!, index) is { } share ? Math.Round((decimal)share * 100, 1) : null;
+            FollowScaleIsAuto = part?.Zoom is null;
+            FollowScalePercent = part is { DynamicScale: true } ? Math.Round((decimal)(part.Zoom ?? FollowZoom.AutoZoom) * 100) : null;
         }
         finally
         {
@@ -136,33 +139,40 @@ public sealed partial class InspectorViewModel
 
     // --- D080: «Динамический масштаб» and «Масштаб, %» of the part the offset fields show --------------------------------
 
+    /// <summary>D080 amendment 1: the playhead is inside a followed part — its «Динамический масштаб» is shown.</summary>
+    [ObservableProperty] private bool _hasFollowScale;
+
     /// <summary>D080: the part's dynamic scale is on.</summary>
     [ObservableProperty] private bool _followDynamicScale;
 
-    /// <summary>D080 (Q1): the climber's height as % of the frame's height — the user's, else the automatic one (null while
-    /// the climber is not analysed yet).</summary>
+    /// <summary>D080 amendment 1 (the owner): «Масштаб, %» — how much the part crops the starting frame (100 % — the starting
+    /// frame), whole percent; the user's, else the automatic one.</summary>
     [ObservableProperty] private decimal? _followScalePercent;
 
-    /// <summary>D080: the shown share is the automatic one («авто»).</summary>
+    /// <summary>The part under the playhead (the scale is never shown outside the blue parts), or -1.</summary>
+    private int FollowScalePart(VideoClip clip) =>
+        clip.Follow is { } follow && PlayheadSourceTime(clip) is { } at ? follow.IndexAt(at) : -1;
+
+    /// <summary>D080: the shown zoom is the automatic one («авто»).</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(FollowScaleAutoCommand))]
     private bool _followScaleIsAuto = true;
 
-    public decimal MinFollowScalePercent => (decimal)FollowZoom.MinShare * 100;
-    public decimal MaxFollowScalePercent => (decimal)FollowZoom.MaxShare * 100;
+    public decimal MinFollowScalePercent => (decimal)FollowZoom.MinZoom * 100;
+    public decimal MaxFollowScalePercent => (decimal)FollowZoom.MaxZoom * 100;
 
     partial void OnFollowDynamicScaleChanged(bool value) => EditFollowPart(p => p with { DynamicScale = value });
 
     partial void OnFollowScalePercentChanged(decimal? value)
     {
         if (value is not { } v) return;
-        var share = Math.Clamp((double)v / 100, FollowZoom.MinShare, FollowZoom.MaxShare);
-        EditFollowPart(p => p with { DynamicScale = true, ScaleShare = Math.Round(share, 4) });
+        var zoom = Math.Clamp(Math.Round((double)v) / 100, FollowZoom.MinZoom, FollowZoom.MaxZoom);
+        EditFollowPart(p => p with { DynamicScale = true, Zoom = zoom });
     }
 
-    /// <summary>«Авто»: the automatic share again.</summary>
+    /// <summary>«Авто»: the automatic zoom again.</summary>
     [RelayCommand(CanExecute = nameof(CanResetFollowScale))]
-    private void FollowScaleAuto() => EditFollowPart(p => p with { ScaleShare = null });
+    private void FollowScaleAuto() => EditFollowPart(p => p with { Zoom = null });
 
     private bool CanResetFollowScale() => !FollowScaleIsAuto;
 
@@ -170,7 +180,7 @@ public sealed partial class InspectorViewModel
     private void EditFollowPart(Func<FollowPart, FollowPart> change)
     {
         if (_syncing || PeopleClip is not VideoClip { Follow: { } follow } clip || RejectWhileLocked()) return;
-        var index = FollowOffsetPart(clip);
+        var index = FollowScalePart(clip);
         if (index < 0) return;
         var part = change(follow.Parts[index]);
         if (part == follow.Parts[index]) return;
@@ -182,22 +192,6 @@ public sealed partial class InspectorViewModel
     private bool NewPartsDynamic(VideoClip clip) =>
         !FollowZoom.IsHandScaled(clip, _canvas, _findAsset?.Invoke(clip.MediaAssetId) is { } asset ? PlaybackSnapshotBuilder.DisplaySize(asset.Metadata) : null);
 
-    /// <summary>The share shown for part <paramref name="index"/>: the user's, else the automatic one of the resolved part.</summary>
-    private double? ShownShare(VideoClip clip, int index)
-    {
-        var part = clip.Follow!.Parts[index];
-        if (part.ScaleShare is { } own) return own;
-        if (!part.DynamicScale || _people is null || !_people.Analyses.Tracks.TryGetValue(clip.MediaAssetId, out var tracks) ||
-            _findAsset?.Invoke(clip.MediaAssetId) is not { } asset || PlaybackSnapshotBuilder.DisplaySize(asset.Metadata) is not { } source)
-            return null;
-        // The playhead moves refresh the fields on every frame: the resolution is computed once per state of the clip.
-        var key = (clip.Follow, tracks, VisualProperties.Of(clip), clip.Keyframes, clip.SourceIn, clip.SourceOut, _canvas, source);
-        if (_shownShareCache is not { } cached || !Equals(cached.Key, key))
-            _shownShareCache = cached = (key, FollowResolution.For(clip, clip.Follow, tracks, _canvas, source));
-        return cached.Resolution.Parts.FirstOrDefault(p => p.Index == index)?.Zoom?.Share;
-    }
-
-    private ((FollowSettings, PersonTracks, VisualProperties?, TransformKeyframes?, MediaTime, MediaTime, FrameSize, FrameSize) Key, FollowResolution Resolution)? _shownShareCache;
 
     /// <summary>A followed part lies under the playhead («Удалить участок слежения»).</summary>
     [ObservableProperty]
@@ -346,16 +340,14 @@ public sealed partial class InspectorViewModel
         Apply(_edit.SetClipFollow(clip.Id, follow.WithPart(index, part with { To = end >= clip.SourceOut ? follow.OpenEnd(index) : end })));
     }
 
-    /// <summary>Follow back to one part on the whole clip (the first part's person).</summary>
+    /// <summary>Follow back to one part on the whole clip. D080 amendment 1 (the owner): a new blue area binds its climber
+    /// anew — the old parts' picks are dropped (a pick made in another part could start following another climber halfway);
+    /// the climber is the only / most prominent one, or picked again with «Выбрать скалолаза».</summary>
     [RelayCommand(CanExecute = nameof(HasFollowRange))]
     private void FollowWholeClip()
     {
         if (PeopleClip is not VideoClip { Follow: { } follow } clip || RejectWhileLocked()) return;
-        // The person of the part under the playhead, else of the first part shown in the clip.
-        var here = PlayheadSourceTime(clip) is { } at ? follow.IndexAt(at) : -1;
-        var first = here >= 0 ? follow.Parts[here]
-            : follow.Parts.FirstOrDefault(p => p.RangeIn(clip.SourceIn, clip.SourceOut) is not null) ?? follow.Parts[0];
-        Apply(_edit.SetClipFollow(clip.Id, FollowSettings.Of(first with { From = null, To = null }, follow.Smoothness)));
+        Apply(_edit.SetClipFollow(clip.Id, FollowSettings.Whole(follow.Smoothness, dynamicScale: NewPartsDynamic(clip))));
     }
 
     /// <summary>Removes the followed part under the playhead (the last one: Follow off).</summary>

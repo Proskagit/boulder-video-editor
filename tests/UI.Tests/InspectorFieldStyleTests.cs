@@ -72,7 +72,7 @@ public sealed class InspectorFieldStyleTests
             if (format is "0.##" or "0.#" or "0.###" or "0.00") Assert.True(Wide(f), (string?)f.Attribute("Value"));
             if (format == "0") Assert.False(Wide(f), (string?)f.Attribute("Value"));
         }
-        Assert.Equal(27, fields.Count(Wide));
+        Assert.Equal(26, fields.Count(Wide));   // D080 amendment 1: «Масштаб, %» of Follow whole percent
     }
 
     [Fact]

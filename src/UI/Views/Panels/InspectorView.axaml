@@ -260,7 +260,7 @@
                        IsVisible="{Binding HasNothing}"/>
             <!-- D069 amendment 2 (the owner): the group's Inspector as a single clip's — the rail's groups and the same
                  collapsible sections. -->
-            <Panel Classes="category" Tag="Clip">
+            <Panel Classes="category" Tag="Transform">
             <controls:InspectorSection SectionId="group.frame" Title="{x:Static l:Strings.Inspector_FrameHeading}" IsVisible="{Binding HasClipSection}">
               <StackPanel Spacing="6">
             <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasBackground}">
@@ -324,7 +324,7 @@
               </StackPanel>
             </controls:InspectorSection>
             </Panel>
-            <Panel Classes="category" Tag="Clip">
+            <Panel Classes="category" Tag="Color">
             <controls:InspectorSection SectionId="group.color" Title="{x:Static l:Strings.Inspector_ColorHeading}" IsVisible="{Binding HasColor}" ResetCommand="{Binding ResetColorCommand}">
               <StackPanel Spacing="6">
               <StackPanel Orientation="Horizontal" Spacing="8" Margin="128,0,0,0">
@@ -408,7 +408,7 @@
                  consecutive changes of one field merge into one undo step. -->
 
             <!-- Crop (Phase 7): pictures only, fractions of the source per edge. -->
-            <Panel Classes="category" Tag="Clip">
+            <Panel Classes="category" Tag="Transform">
             <controls:InspectorSection SectionId="frame" ResetCommand="{Binding ResetFrameCommand}" Title="{x:Static l:Strings.Inspector_FrameHeading}">
               <controls:InspectorSection.IsVisible>
                 <Binding Path="HasVisualProperties"/>
@@ -471,13 +471,19 @@
                                    FormatString="0.##"/>
                     <TextBlock Text="{x:Static l:Strings.Unit_Px}" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
                   </StackPanel>
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <controls:ScrubLabel Text="{x:Static l:Strings.Inspector_Scale}" Classes="label" Target="{Binding #ScaleBox}" StepPerPixel="0.5"
+                  <!-- D080 amendment 1 (the owner): a slider beside the Scale (10–400 %, whole percent; the field reaches 1–1000 %). -->
+                  <Grid ColumnDefinitions="Auto,Auto,Auto">
+                    <controls:ScrubLabel Grid.Column="0" Text="{x:Static l:Strings.Inspector_Scale}" Classes="label" Target="{Binding #ScaleBox}" StepPerPixel="0.5"
                                          ToolTip.Tip="{x:Static l:Strings.Inspector_ScrubTip}"/>
-                    <controls:CommitNumericUpDown Classes="wide" x:Name="ScaleBox" Value="{Binding ScalePercent, Mode=TwoWay}" Increment="1" Minimum="{Binding MinScalePercent}" Maximum="{Binding MaxScalePercent}"
+                    <Slider Grid.Column="1" x:Name="ScaleSlider" Classes="inline" Focusable="False" Minimum="10" Maximum="400"
+                            Value="{Binding ScalePercent, Mode=TwoWay, Converter={x:Static common:DecimalDouble.Instance}}"
+                            ToolTip.Tip="{x:Static l:Strings.Inspector_Scale}"/>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
+                      <controls:CommitNumericUpDown Classes="wide" x:Name="ScaleBox" Value="{Binding ScalePercent, Mode=TwoWay}" Increment="1" Minimum="{Binding MinScalePercent}" Maximum="{Binding MaxScalePercent}"
                                    FormatString="0.##"/>
-                    <TextBlock Text="%" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
-                  </StackPanel>
+                      <TextBlock Text="%" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </Grid>
                   <!-- Fill / Fit (Phase 26, D041 §2): a one-off Scale for a video or image clip. -->
                   <WrapPanel x:Name="FramingButtons" Orientation="Horizontal" Margin="128,0,0,0" IsVisible="{Binding HasCrop}">
                     <Button Content="{x:Static l:Strings.Frame_Fill}" Command="{Binding FillFrameCommand}" IsEnabled="{Binding IsEditingAllowed}"
@@ -1004,15 +1010,19 @@
                     <ComboBox x:Name="FollowSmoothnessBox" ItemsSource="{Binding FollowSmoothnessNames}" SelectedIndex="{Binding FollowSmoothnessIndex, Mode=TwoWay}"
                               IsEnabled="{Binding IsEditingAllowed}"/>
                   </StackPanel>
-                  <!-- D080: the part's dynamic scale — the climber keeps his share of the frame («Масштаб, %», the automatic one by default). -->
-                  <StackPanel Spacing="4" IsVisible="{Binding HasFollowOffset}">
+                  <!-- D080 / amendment 1: the dynamic scale of the blue part under the playhead — «Масштаб, %»: how much it crops the
+                       starting frame (whole percent, a slider 100–300 %), the automatic one by default. -->
+                  <StackPanel Spacing="4" IsVisible="{Binding HasFollowScale}">
                     <CheckBox x:Name="FollowDynamicScaleBox" Content="{x:Static l:Strings.Inspector_FollowDynamicScale}" IsChecked="{Binding FollowDynamicScale, Mode=TwoWay}"
                               IsEnabled="{Binding IsEditingAllowed}" ToolTip.Tip="{x:Static l:Strings.Inspector_FollowDynamicScaleTip}"/>
-                    <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding FollowDynamicScale}" ToolTip.Tip="{x:Static l:Strings.Inspector_FollowScaleTip}">
+                    <StackPanel Orientation="Horizontal" Spacing="0" IsVisible="{Binding FollowDynamicScale}" ToolTip.Tip="{x:Static l:Strings.Inspector_FollowScaleTip}">
                       <controls:ScrubLabel Text="{x:Static l:Strings.Inspector_FollowScale}" Classes="label" Target="{Binding #FollowScaleBox}" StepPerPixel="0.5"
                                            ToolTip.Tip="{x:Static l:Strings.Inspector_ScrubTip}"/>
-                      <controls:CommitNumericUpDown Classes="wide" x:Name="FollowScaleBox" Value="{Binding FollowScalePercent, Mode=TwoWay}" Increment="1"
-                                                    Minimum="{Binding MinFollowScalePercent}" Maximum="{Binding MaxFollowScalePercent}" FormatString="0.#"
+                      <Slider x:Name="FollowScaleSlider" Classes="inline" Focusable="False" Minimum="{Binding MinFollowScalePercent, Converter={x:Static common:DecimalDouble.Instance}}"
+                              Maximum="{Binding MaxFollowScalePercent, Converter={x:Static common:DecimalDouble.Instance}}" IsEnabled="{Binding IsEditingAllowed}"
+                              Value="{Binding FollowScalePercent, Mode=TwoWay, Converter={x:Static common:DecimalDouble.Instance}}"/>
+                      <controls:CommitNumericUpDown x:Name="FollowScaleBox" Value="{Binding FollowScalePercent, Mode=TwoWay}" Increment="1" Margin="0,0,8,0"
+                                                    Minimum="{Binding MinFollowScalePercent}" Maximum="{Binding MaxFollowScalePercent}" FormatString="0"
                                                     IsEnabled="{Binding IsEditingAllowed}"/>
                       <TextBlock x:Name="FollowScaleAutoMark" Text="{x:Static l:Strings.Inspector_FollowScaleAutoMark}" IsVisible="{Binding FollowScaleIsAuto}"
                                  Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
@@ -1343,7 +1353,7 @@
 
             <!-- D069 §7: «Цвет» — a video clip's colour correction (Preview = export); «Автоулучшение» sets the sliders from the
                  clip's frames; each change one Undo step. -->
-            <Panel Classes="category" Tag="Clip">
+            <Panel Classes="category" Tag="Color">
             <controls:InspectorSection x:Name="ColorSection" SectionId="color" ResetCommand="{Binding ResetColorCommand}" Title="{x:Static l:Strings.Inspector_ColorHeading}"
                                        IsVisible="{Binding HasColor}">
               <StackPanel Spacing="6">
@@ -1430,7 +1440,7 @@
 
             <!-- Speed (Phase 7 Step 9, D022): video and audio clips; 0.25×–4× in steps of 0.05×. The start and
                  the source range stay, the duration follows. Consecutive changes merge into one undo step. -->
-            <Panel Classes="category" Tag="Clip">
+            <Panel Classes="category" Tag="Timing">
             <controls:InspectorSection SectionId="timing" Title="{x:Static l:Strings.Inspector_TimingHeading}" Summary="{Binding SpeedValue, StringFormat={}{0:0.##}×}">
               <controls:InspectorSection.IsVisible>
                 <MultiBinding Converter="{x:Static BoolConverters.Or}">
