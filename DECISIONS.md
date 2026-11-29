@@ -12785,7 +12785,7 @@ the pressed group stays lit while a section of it is shown below the top. Tests:
 
 ## D081 — Phase 62: the Preview decodes at the size it is shown; a faster colour correction *(set by the owner on 2026-11-29)*
 
-**Status: the scope set by the product owner on 2026-11-29 (§2, §5 answered the same day); implemented 2026-11-29 — waiting for the owner's manual check** after the research «сборка кадра Превью на видеокарте» (the
+**Status: the scope set by the product owner on 2026-11-29 (§2, §5 answered the same day); implemented 2026-11-29; accepted by the owner on 2026-11-29** (his check without remarks; PR #93 merged, `a660e98`; released as v1.15.0; recorded in Step 0 of Phase 63) after the research «сборка кадра Превью на видеокарте» (the
 estimate and its measurements below, §1) and his answers 1 A, 2 A, 3 A, 4 A (§2). Branch `feat/phase-62-preview-size` from `main`
 `54ca45f`. **No format change** (`project.json` v30; the user's settings unchanged). Refines D071 §2 (the Preview's quality) and
 keeps D023 / D059 / D077 (one painter, the export's sizes). Manual plan: `docs/PHASE62_MANUAL_TEST_PLAN.md`.

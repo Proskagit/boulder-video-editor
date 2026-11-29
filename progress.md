@@ -2,6 +2,10 @@
 
 ## Current phase
 
+**Phase 63 — universal highlight detection: concept and research (2026-11-29)** on `feat/phase-63-highlights` (from `origin/main` `a660e98`). **Step 0:** Phase 62 (D081) accepted by the owner without remarks, PR #93 merged (`a660e98`), released as **v1.15.0**; the owner's priorities after v1.15.0 recorded in ROADMAP (1 universal highlights, 2 FU-PV.1, 3 Shorts concept, 4 attempt comparison; WASTED dropped for good). **Research** (no product code): what exists (D042 rough cut, D061, D078, D080, the lab's stages 0–2, the analyses' caches and queues), other products and open models with licences, the concept, the staged research plan and the owner's product questions — `docs/HIGHLIGHTS_CONCEPT.md`. Waiting for the owner's answers; D082 only after them. No build or test run (documentation only).
+
+**Phase 62 accepted (2026-11-29):** the owner's check of 1.15.0 without remarks, PR #93 merged.
+
 **Phase 62 — the Preview at the size it is shown; sharp on pause; a faster colour correction (D081, 2026-11-29) — implemented,
 the owner's manual check open** on `feat/phase-62-preview-size` (from `origin/main` `54ca45f`; `project.json` v30 unchanged).
 **Step 0:** Phase 61 accepted (PR #92 merged). **Research** (no code): the owner's stutter at «Оригинал» is the HDR graph of D033
