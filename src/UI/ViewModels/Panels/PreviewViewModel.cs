@@ -186,6 +186,7 @@ public sealed partial class PreviewViewModel : ViewModelBase
     public void Tick()
     {
         if (_released) return; // the window is closing: keep the last picture
+        FollowTransportInDecoding();   // D081 §5: playing → the window's size without Follow's zoom; paused → sharp
         if (!_needsTick && !IsPlaying && !IsBuffering && AreLayersCurrent)
             return;
 

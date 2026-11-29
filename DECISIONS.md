@@ -12475,7 +12475,7 @@ but still taking the list's 16 px spacing, one per hidden section. A category pa
 
 ## D080 — Phase 61: Follow keeps the climber at a scale; the Inspector's sections in the owner's order *(set by the owner on 2026-11-24)*
 
-**Status: implemented 2026-11-24, amendments 1–4 2026-11-29 — waiting for the owner's manual check** (the answers to §6 below; `docs/PHASE61_MANUAL_TEST_PLAN.md`). The scope set by
+**Status: implemented 2026-11-24, amendments 1–4 2026-11-29; accepted by the owner on 2026-11-29** (his check of 1.14.3; PR #92 merged, `54ca45f`; recorded in Step 0 of Phase 62, D081 §0) (the answers to §6 below; `docs/PHASE61_MANUAL_TEST_PLAN.md`). The scope set by
 the product owner on 2026-11-24. Branch `feat/phase-61-follow-zoom` from `main` `79bf086`. `project.json` **v29 → v30** (one new
 field of a followed part, §3.4).
 
@@ -12782,3 +12782,103 @@ people, holds, training, fit, color, timing, audio, clip; a group: frame, holds,
 of the nearest shown section at or above the list's top, by position (`InspectorView.NoteCategoryAtTop`), and at the list's end
 the pressed group stays lit while a section of it is shown below the top. Tests: `InspectorSectionOrderTests` (new),
 `InspectorSectionsTests` (the ids' order updated). UI.Tests 1 378 / 1 378 green (Debug).
+
+## D081 — Phase 62: the Preview decodes at the size it is shown; a faster colour correction *(set by the owner on 2026-11-29)*
+
+**Status: the scope set by the product owner on 2026-11-29 (§2, §5 answered the same day); implemented 2026-11-29 — waiting for the owner's manual check** after the research «сборка кадра Превью на видеокарте» (the
+estimate and its measurements below, §1) and his answers 1 A, 2 A, 3 A, 4 A (§2). Branch `feat/phase-62-preview-size` from `main`
+`54ca45f`. **No format change** (`project.json` v30; the user's settings unchanged). Refines D071 §2 (the Preview's quality) and
+keeps D023 / D059 / D077 (one painter, the export's sizes). Manual plan: `docs/PHASE62_MANUAL_TEST_PLAN.md`.
+
+### 0. Step 0 — Phase 61 accepted
+
+PR #92 merged (`54ca45f`) after the owner's check of 1.14.3 — D080, DEVELOPMENT_PLAN, ROADMAP, progress.
+
+### 1. What the research measured (2026-11-29, the owner's PC: Ryzen 7 7800X3D, RTX 4070 SUPER; a copy of «25.11.26»)
+
+The owner's case: V1 a Vivo HEVC 4K60 **HLG** clip, V3 a Sony H.264 4K50 clip, both cropped to half the width, followed, with colour
+corrections and two texts, a 4K canvas, the Preview at «Оригинал».
+- **The stutter is not the composition.** Avalonia already draws the Preview on the graphics card (Skia over ANGLE / Direct3D 11);
+  the processor is spent before it: the HDR graph of D033 (`zscale` to float, `lut3d`) costs **≈ 200 ms of CPU per 4K frame** —
+  ffmpeg alone reaches 52 fps on 10.6 of 16 threads (60 needed); `swscale` instead of `zscale` 160–180 ms — no cheap graph exists;
+  the colour correction (D069 §7) **≈ 39 ms of CPU per real 4K frame** (62–69 ms on random pixels, a pessimistic measure); a 4K
+  H.264 frame to BGRA ≈ 36 ms. The two clips need ≈ 22
+  cores of 16. In the app: the HDR clip's ffmpeg 7.4 cores (≈ 36 of 60 fps), the system 13.6–14.4 of 16, the graphics card 30–60 %.
+- **At the shown size** it is cheap: the HDR graph at 2560 / 1920 / 1280 px costs 85 / 54 / 35 ms; at «1080p» the system ran at
+  10 of 16 cores. The Preview of the owner's window is ≈ 1 300 device pixels wide — a 4K source drawn at a third.
+- **Other editors** do the same: DaVinci Resolve («Timeline Proxy Resolution» ½ / ¼), Premiere Pro (the playback resolution
+  ½ / ¼ / ⅛), CapCut (the preview quality, proxies) and Shotcut (preview scaling; its 26.1 limits hardware decoding to preview
+  scaling or ≤ 1080p60 sources because of the CPU ↔ GPU copies) all decode / process the preview below the source's size; the
+  editors whose image processing runs on the GPU (Resolve, Premiere) were built around it from the start.
+- **The variants:** (a) decode at the shown size — this phase; (b) cropping / scaling on the GPU in FFmpeg — not useful (the
+  minimal FFmpeg has no CUDA filters, `npp` is nonfree, the HDR conversion has no CUDA path; at the shown size it would save a few
+  ms); (c) a frame assembled on the GPU (decoded frames kept as Direct3D textures, the LUT and the colour in shaders) — 15–25 days,
+  libav in-process, a second renderer, the Preview ≠ the CPU export; the reasons of D077 §1 still hold. **Backlog (FU-PV.1).**
+
+### 2. The owner's answers (2026-11-29)
+
+1. **A** — «Оригинал» means the full sharpness for the Preview's current size: the Preview decodes each video at the size it is shown
+   at (never larger than the source); the other qualities stay upper limits.
+2. **A** — no «Авто / ГП / ЦП» switch.
+3. **A** — the faster colour correction serves the export too, with the same bytes.
+4. **A** — the frame on the GPU goes to the backlog (after this phase, if 4K monitors show a lack).
+
+### 3. The Preview's decoding size (`PreviewDecodeSizes`, Core)
+
+- **The view's scale:** the Preview's composition area in device pixels (its bounds × the window's render scaling) fitted to the
+  canvas, letterboxed as `CompositionView` draws it: `view = min(W / canvasW, H / canvasH)` device pixels per canvas pixel. Unknown
+  (no view yet, tests): no bound of this kind (as before).
+- **A clip's scale:** canvas pixels per source pixel at most over the clip, the largest singular value of its picture's transform
+  (`CompositionMath.Layout`, D018: the crop, the fit, the scale, the rotation) — at the clip's own transform keyframes and on samples
+  over its shown span (every 0.5 s, at most 240 per clip — sparser beyond two minutes; the eighths' rounding covers a short peak), with a Follow camera on its framing at those source times (the
+  crop camera and the dynamic scale of D080 included). A transition's motion is not counted: near the cut a «Зум» (×1.25) looks slightly
+  softer in the Preview and a «Вращение» (up to ×1.8) noticeably softer, on pause too; the export is unchanged.
+- **An asset's bound:** the largest `view × clip scale` over the asset's clips in the snapshot, rounded **up** to an eighth of the
+  source (so a window resized a little or a scale edited a little reopens nothing), at least an eighth; ≥ 0.95 → the source's own
+  size. At «Высокое / Среднее / Минимум» the smaller of this and the quality's box.
+- **When it changes:** with every snapshot (an edit, a quality change) and — debounced 300 ms — when the Preview's area changes size
+  (the window, a panel's splitter) or the window moves to a monitor of another scaling. A different bound reopens that asset's decoders (D071 §4's rule).
+- **Preview = export:** unchanged in kind — one painter, one plan; the Preview's frames are a scaled decoding of the same source frames
+  (as at «1080p» since D071, and as D077's export at its drawn size). The export, the thumbnails, the filmstrips, the hold markup and
+  every analysis never use the Preview's bound.
+
+### 4. The colour correction (`ColorAdjust`, `FrameBitmap`)
+
+The same tables and the same integer arithmetic over a frame's rows by references (no bounds check per pixel), in blocks of 32 rows on
+the thread pool (instead of one task per row): **the same bytes** (a test compares with the reference loop on random pixels and five
+corrections; the real frame of the owner's Sony clip too), for the Preview and the export alike. Measured on a real 4K frame, one
+thread: 38.7 → 22.2 ms (×1.7).
+
+### 5. Found in the implementation (2026-11-29) — the open question
+
+Measured in the app on the copy of «25.11.26» with §3 in place: the owner's split screen is **not** lighter. The two followed clips use
+the crop camera of D080 amendment 1 with the dynamic scale: their crop window shrinks to 10–40 % of the source's width (the climber far
+up the wall), so the picture is drawn at up to **2.8 / 4.7 canvas pixels per source pixel** (Sony / Vivo, logged per clip) — shown
+sharply in a 2 032 × 658 area at 125 % (0.38 device pixels per canvas pixel) that needs 0.76–1.8 of the source: the bound stays the
+source's 3840 × 2160 and the HDR graph runs at 4K as before (its ffmpeg 8.0 cores, the system 14.3 of 16). The other ten videos of the
+project are decoded at 1920 × 1080 in that window (they were 4K). So §3 helps every picture that is not enlarged, and not the case that
+stutters. Asked of the owner: keep §3 as it is; or decode **while playing** at the window's size without the zoom (the zoomed
+moments softer while playing, sharp on pause — Premiere Pro's separate playback and paused resolutions); or the frame on the GPU (§1 (c))
+now.
+
+**The owner's answer (2026-11-29): the playing variant now; the frame on the GPU stays out (FU-PV.1) — back to it if the sharpness or
+the smoothness of this variant does not satisfy him.** The rule (`PreviewDecodeSizes.For(…, playing)`): **while the Preview plays**, a
+Follow camera's framing (its crop camera, its dynamic and part-keyframed scale) is not counted — the clip's own transform (its crop,
+scale and keyframes) is; **when it is paused** (and while scrubbing) everything of §3 is, so the frame looked at is sharp. The Preview
+rebuilds its snapshot when the transport changes between playing and not (at its next tick; a snapshot whose bounds are unchanged
+reopens nothing); a changed bound reopens that video's decoders — the start of playing and the pause's sharpening take about a seek
+(0.2–0.4 s). Measured in the app on the copy (the same 10 s, «Оригинал», the 2 032 × 658 area at 125 %): **the system 14.3 → 7.9 of
+16 cores, the HDR clip's ffmpeg 8.0 → 3.9, the app 2.3 → 1.9**, the graphics card 15–20 %; paused, both followed videos are decoded at
+3840 × 2160 again.
+
+**The size of a later GPU variant (the owner's question):** the portable build is 181 MB today (ffmpeg.exe 29.6 MB, ffprobe.exe 29.4
+MB). A GPU frame (c) would need FFmpeg's libraries inside the app (the same minimal build as DLLs, ≈ 30 MB — the exe files stay for the
+export and the analyses, unless they are rebuilt on the same DLLs, which would save ≈ 55 MB) and a Direct3D 11 binding (≈ 2–3 MB, MIT);
+no CUDA runtime (D3D11VA is in Windows and the driver). Estimate: **+30–35 MB (≈ 215 MB, +18 %)**, or about the same size as today
+with the exe files rebuilt on the DLLs.
+
+
+### Out of scope
+
+The frame on the GPU (FU-PV.1); hardware decoding in the export; decoding only the visible crop of a source; the transition's motion in
+the Preview's bound; a Preview zoom beyond the window; any change of the export's bytes.
