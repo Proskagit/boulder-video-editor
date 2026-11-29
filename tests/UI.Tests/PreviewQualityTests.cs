@@ -122,13 +122,36 @@ public sealed class PreviewQualityTests : IAsyncLifetime
     }
 
     [Fact]
+    public void Play_and_pause_decode_the_timeline_again_for_their_state_only_once_the_view_is_known_D081()
+    {
+        var preview = Preview();
+        var version = _playback.Last!.SnapshotVersion;
+        _playback.Play();
+        preview.Tick();
+        Assert.Equal(version, _playback.Last!.SnapshotVersion);              // no view yet: nothing to change
+
+        preview.SetViewArea(1300, 731.25, 1);                                  // built at once for the state it is in (playing)
+        Assert.True(_playback.Last!.SnapshotVersion > version);
+        version = _playback.Last!.SnapshotVersion;
+        preview.Tick();
+        Assert.Equal(version, _playback.Last!.SnapshotVersion);              // once per change of the transport
+        _playback.Pause();
+        preview.Tick();                                                       // paused: sharp again
+        Assert.True(_playback.Last!.SnapshotVersion > version);
+        version = _playback.Last!.SnapshotVersion;
+        _playback.Play();
+        preview.Tick();                                                       // playing: the bounds without Follow's zoom
+        Assert.True(_playback.Last!.SnapshotVersion > version);
+    }
+
+    [Fact]
     public void The_export_snapshot_never_takes_the_preview_bound() =>
         Assert.All(PlaybackSnapshotBuilder.Build(_projects.Current, 1).Assets.Values, a => Assert.Null(a.DecodeBound));
 
     private sealed class RecordingPlayback : IPlaybackService
     {
         public PlaybackSnapshot? Last { get; private set; }
-        public PlaybackState State => PlaybackState.Paused;
+        public PlaybackState State { get; private set; } = PlaybackState.Paused;
         public bool IsBuffering => false;
         public bool IsAvailable => true;
         public bool IsAudioAvailable => true;
@@ -137,8 +160,8 @@ public sealed class PreviewQualityTests : IAsyncLifetime
         public MediaTime PlaybackEnd => Duration;
         public event EventHandler? StateChanged { add { } remove { } }
         public void UpdateSnapshot(PlaybackSnapshot snapshot) => Last = snapshot;
-        public void Play() { }
-        public void Pause() { }
+        public void Play() => State = PlaybackState.Playing;
+        public void Pause() => State = PlaybackState.Paused;
         public void Stop() { }
         public void SetPlaybackRange(PlaybackRange? range) { }
         public Task<bool> SeekAsync(MediaTime position, CancellationToken ct = default) => Task.FromResult(true);

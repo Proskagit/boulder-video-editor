@@ -12785,7 +12785,7 @@ the pressed group stays lit while a section of it is shown below the top. Tests:
 
 ## D081 — Phase 62: the Preview decodes at the size it is shown; a faster colour correction *(set by the owner on 2026-11-29)*
 
-**Status: the scope set by the product owner on 2026-11-29; step 1 implemented, a product question open (§5)** after the research «сборка кадра Превью на видеокарте» (the
+**Status: the scope set by the product owner on 2026-11-29 (§2, §5 answered the same day); implemented 2026-11-29 — waiting for the owner's manual check** after the research «сборка кадра Превью на видеокарте» (the
 estimate and its measurements below, §1) and his answers 1 A, 2 A, 3 A, 4 A (§2). Branch `feat/phase-62-preview-size` from `main`
 `54ca45f`. **No format change** (`project.json` v30; the user's settings unchanged). Refines D071 §2 (the Preview's quality) and
 keeps D023 / D059 / D077 (one painter, the export's sizes). Manual plan: `docs/PHASE62_MANUAL_TEST_PLAN.md`.
@@ -12830,14 +12830,14 @@ corrections and two texts, a 4K canvas, the Preview at «Оригинал».
   (no view yet, tests): no bound of this kind (as before).
 - **A clip's scale:** canvas pixels per source pixel at most over the clip, the largest singular value of its picture's transform
   (`CompositionMath.Layout`, D018: the crop, the fit, the scale, the rotation) — at the clip's own transform keyframes and on samples
-  over its shown span (at most 240 per clip, at least every 0.5 s), with a Follow camera on its framing at those source times (the
-  crop camera and the dynamic scale of D080 included). A transition's motion is not counted (a zoom inside a transition may look
-  slightly softer in the Preview; the export is unchanged).
+  over its shown span (every 0.5 s, at most 240 per clip — sparser beyond two minutes; the eighths' rounding covers a short peak), with a Follow camera on its framing at those source times (the
+  crop camera and the dynamic scale of D080 included). A transition's motion is not counted: near the cut a «Зум» (×1.25) looks slightly
+  softer in the Preview and a «Вращение» (up to ×1.8) noticeably softer, on pause too; the export is unchanged.
 - **An asset's bound:** the largest `view × clip scale` over the asset's clips in the snapshot, rounded **up** to an eighth of the
   source (so a window resized a little or a scale edited a little reopens nothing), at least an eighth; ≥ 0.95 → the source's own
   size. At «Высокое / Среднее / Минимум» the smaller of this and the quality's box.
 - **When it changes:** with every snapshot (an edit, a quality change) and — debounced 300 ms — when the Preview's area changes size
-  (the window, a panel's splitter). A different bound reopens that asset's decoders (D071 §4's rule).
+  (the window, a panel's splitter) or the window moves to a monitor of another scaling. A different bound reopens that asset's decoders (D071 §4's rule).
 - **Preview = export:** unchanged in kind — one painter, one plan; the Preview's frames are a scaled decoding of the same source frames
   (as at «1080p» since D071, and as D077's export at its drawn size). The export, the thumbnails, the filmstrips, the hold markup and
   every analysis never use the Preview's bound.
@@ -12857,9 +12857,25 @@ up the wall), so the picture is drawn at up to **2.8 / 4.7 canvas pixels per sou
 sharply in a 2 032 × 658 area at 125 % (0.38 device pixels per canvas pixel) that needs 0.76–1.8 of the source: the bound stays the
 source's 3840 × 2160 and the HDR graph runs at 4K as before (its ffmpeg 8.0 cores, the system 14.3 of 16). The other ten videos of the
 project are decoded at 1920 × 1080 in that window (they were 4K). So §3 helps every picture that is not enlarged, and not the case that
-stutters. Asked of the owner (§2 is otherwise unchanged): keep §3 as it is; or decode **while playing** at the window's size without
-the zoom (the zoomed moments softer while playing, sharp on pause — Premiere Pro's separate playback and paused resolutions); or the
-frame on the GPU (§1 (c)) now.
+stutters. Asked of the owner: keep §3 as it is; or decode **while playing** at the window's size without the zoom (the zoomed
+moments softer while playing, sharp on pause — Premiere Pro's separate playback and paused resolutions); or the frame on the GPU (§1 (c))
+now.
+
+**The owner's answer (2026-11-29): the playing variant now; the frame on the GPU stays out (FU-PV.1) — back to it if the sharpness or
+the smoothness of this variant does not satisfy him.** The rule (`PreviewDecodeSizes.For(…, playing)`): **while the Preview plays**, a
+Follow camera's framing (its crop camera, its dynamic and part-keyframed scale) is not counted — the clip's own transform (its crop,
+scale and keyframes) is; **when it is paused** (and while scrubbing) everything of §3 is, so the frame looked at is sharp. The Preview
+rebuilds its snapshot when the transport changes between playing and not (at its next tick; a snapshot whose bounds are unchanged
+reopens nothing); a changed bound reopens that video's decoders — the start of playing and the pause's sharpening take about a seek
+(0.2–0.4 s). Measured in the app on the copy (the same 10 s, «Оригинал», the 2 032 × 658 area at 125 %): **the system 14.3 → 7.9 of
+16 cores, the HDR clip's ffmpeg 8.0 → 3.9, the app 2.3 → 1.9**, the graphics card 15–20 %; paused, both followed videos are decoded at
+3840 × 2160 again.
+
+**The size of a later GPU variant (the owner's question):** the portable build is 181 MB today (ffmpeg.exe 29.6 MB, ffprobe.exe 29.4
+MB). A GPU frame (c) would need FFmpeg's libraries inside the app (the same minimal build as DLLs, ≈ 30 MB — the exe files stay for the
+export and the analyses, unless they are rebuilt on the same DLLs, which would save ≈ 55 MB) and a Direct3D 11 binding (≈ 2–3 MB, MIT);
+no CUDA runtime (D3D11VA is in Windows and the driver). Estimate: **+30–35 MB (≈ 215 MB, +18 %)**, or about the same size as today
+with the exe files rebuilt on the DLLs.
 
 
 ### Out of scope

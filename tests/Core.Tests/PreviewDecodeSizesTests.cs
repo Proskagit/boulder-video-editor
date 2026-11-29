@@ -114,6 +114,11 @@ public sealed class PreviewDecodeSizesTests
         var span = Span(asset, s => s with { Visual = VisualProperties.Default with { Scale = 2 }, Follow = framing }, source: source);
         // fit 0.5 (1080 / 2160): the clip's own 200 % is 1.0, the part's 300 % is 1.5 canvas pixels per source pixel.
         Assert.Equal(1.5, PreviewDecodeSizes.LargestClipScale(span, Portrait, Rate), 6);
+        // D081 §5: while playing the part's zoom is not counted — the clip's own 200 % is.
+        Assert.Equal(1.0, PreviewDecodeSizes.LargestClipScale(span, Portrait, Rate, withoutFollow: true), 6);
+        var snapshot = Snapshot(Portrait, span);
+        Assert.NotEqual(PreviewDecodeSizes.For(snapshot, 0.3)[asset], PreviewDecodeSizes.For(snapshot, 0.3, playing: true)[asset]);
+        Assert.Equal(new FrameSize(810, 1440), PreviewDecodeSizes.For(snapshot, 0.3, playing: true)[asset]);   // ⌈0.3 × 8⌉ / 8 = 3 / 8
     }
 
     [Fact]

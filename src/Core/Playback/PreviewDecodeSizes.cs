@@ -23,10 +23,11 @@ public static class PreviewDecodeSizes
     /// <summary>At least this share of the source is decoded saved to be worth its own resampling (as D077's export).</summary>
     public const double MinimumReduction = 0.95;
 
-    /// <summary>A span is sampled at most this many times (besides its keyframes) …</summary>
+    /// <summary>A span is sampled at most this many times (besides its keyframes) — every <see cref="MaxSampleGap"/> up to two
+    /// minutes, sparser beyond (the eighths' rounding covers a short peak of a Follow zoom between two samples) …</summary>
     public const int MaxSamples = 240;
 
-    /// <summary>… and at least every this long.</summary>
+    /// <summary>… and every this long where the span is short enough.</summary>
     public static readonly MediaTime MaxSampleGap = new(TimeSpan.TicksPerSecond / 2);
 
     /// <summary>
@@ -44,7 +45,9 @@ public static class PreviewDecodeSizes
     /// display size reduced to what its clips need (an asset none of whose clips has a known source size is left out — the
     /// caller keeps its own bound).
     /// </summary>
-    public static IReadOnlyDictionary<Guid, FrameSize> For(PlaybackSnapshot snapshot, double viewScale)
+    /// <param name="playing">D081 §5: while playing, a Follow camera's framing (its crop camera, its dynamic and keyframed
+    /// scale) is not counted — the clip's own transform is; on pause it is (the shown frame sharp).</param>
+    public static IReadOnlyDictionary<Guid, FrameSize> For(PlaybackSnapshot snapshot, double viewScale, bool playing = false)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         var needed = new Dictionary<Guid, (FrameSize Source, double Scale)>();
@@ -53,7 +56,7 @@ public static class PreviewDecodeSizes
             foreach (var span in layer.Spans)
             {
                 if (span.Status != SpanStatus.Video || span.SourceSize is not { IsValid: true } source) continue;
-                var scale = viewScale * LargestClipScale(span, snapshot.Canvas, snapshot.FrameRate);
+                var scale = viewScale * LargestClipScale(span, snapshot.Canvas, snapshot.FrameRate, playing);
                 needed[span.AssetId] = (source, Math.Max(needed.TryGetValue(span.AssetId, out var seen) ? seen.Scale : 0, scale));
             }
 
@@ -74,7 +77,8 @@ public static class PreviewDecodeSizes
     }
 
     /// <summary>The largest canvas pixels per source pixel <paramref name="span"/>'s picture is drawn at over its shown span.</summary>
-    public static double LargestClipScale(PictureSpan span, FrameSize canvas, FrameRate rate)
+    /// <param name="withoutFollow">The clip's own transform even under a Follow camera (D081 §5, while playing).</param>
+    public static double LargestClipScale(PictureSpan span, FrameSize canvas, FrameRate rate, bool withoutFollow = false)
     {
         if (span.SourceSize is not { IsValid: true } source || !canvas.IsValid) return 1;
         var first = span.ShownStart.ToFrameCeiling(rate);
@@ -89,7 +93,7 @@ public static class PreviewDecodeSizes
         for (var i = 0; i < count; i++)
         {
             var frame = first + (long)Math.Round((last - first) * (double)i / (count - 1));
-            largest = Math.Max(largest, ScaleOf(span, canvas, source, SourceTime(span, frame, rate)));
+            largest = Math.Max(largest, ScaleOf(span, canvas, source, SourceTime(span, frame, rate), withoutFollow));
         }
 
         // The keyframes inside the span (a linear or eased transform is largest at a key).
@@ -97,21 +101,21 @@ public static class PreviewDecodeSizes
         foreach (var keys in new[] { span.Keyframes, span.Follow?.ClipKeyframes })
             if (keys is not null)
                 foreach (var key in keys.Keys)
-                    if (key.Time >= low && key.Time <= high) largest = Math.Max(largest, ScaleOf(span, canvas, source, key.Time));
-        if (span.Follow is { } follow)
+                    if (key.Time >= low && key.Time <= high) largest = Math.Max(largest, ScaleOf(span, canvas, source, key.Time, withoutFollow));
+        if (span.Follow is { } follow && !withoutFollow)
             foreach (var part in follow.Parts)
                 if (part.Keyframes is { } partKeys)
                     foreach (var key in partKeys.Keys)
-                        if (key.Time >= low && key.Time <= high) largest = Math.Max(largest, ScaleOf(span, canvas, source, key.Time));
-        return largest > 0 ? largest : 1;
+                        if (key.Time >= low && key.Time <= high) largest = Math.Max(largest, ScaleOf(span, canvas, source, key.Time, false));
+        return largest > 0 ? largest : double.PositiveInfinity;
     }
 
     private static MediaTime SourceTime(PictureSpan span, long frame, FrameRate rate) =>
         HoldAnimationRule.SourceTimeAt(span.TimelineStart, span.SourceIn, span.Speed, span.SourceFrameOf(frame, rate), rate);
 
-    private static double ScaleOf(PictureSpan span, FrameSize canvas, FrameSize source, MediaTime sourceTime)
+    private static double ScaleOf(PictureSpan span, FrameSize canvas, FrameSize source, MediaTime sourceTime, bool withoutFollow)
     {
-        var visual = span.Follow is { } follow ? follow.At(sourceTime)
+        var visual = span.Follow is { } follow ? withoutFollow ? follow.OwnAt(sourceTime) : follow.At(sourceTime)
             : span.Keyframes is null ? span.Visual : TransformKeyframes.Apply(span.Visual, span.Keyframes, sourceTime);
         try
         {
@@ -119,7 +123,7 @@ public static class PreviewDecodeSizes
         }
         catch (ArgumentException)
         {
-            return 1;   // never smaller than the source for a picture the layout refuses
+            return double.PositiveInfinity;   // a picture the layout refuses: decoded at the source's own size (Bound)
         }
     }
 

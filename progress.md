@@ -2,6 +2,21 @@
 
 ## Current phase
 
+**Phase 62 — the Preview at the size it is shown; sharp on pause; a faster colour correction (D081, 2026-11-29) — implemented,
+the owner's manual check open** on `feat/phase-62-preview-size` (from `origin/main` `54ca45f`; `project.json` v30 unchanged).
+**Step 0:** Phase 61 accepted (PR #92 merged). **Research** (no code): the owner's stutter at «Оригинал» is the HDR graph of D033
+(≈ 200 ms CPU per 4K frame) and the colour correction on the CPU, not the composition (Avalonia already draws on the GPU); other
+editors (Resolve, Premiere, CapCut, Shotcut) also lower the preview's resolution; owner's answers 1A–4A, the GPU frame → FU-PV.1.
+**Step 1:** `PreviewDecodeSizes` (Core) — every video decoded no larger than it is shown in the Preview's area (the view's scale ×
+the clip's largest drawn scale, eighths); `PreviewViewModel.SetViewArea` (the view reports its area, debounced 300 ms, and a scaling
+change). Found on the copy of «25.11.26»: the followed clips' crop camera zooms ×2.8 / ×4.7 → no gain there; the owner chose
+**while playing without Follow's zoom, sharp on pause** (D081 §5): the system 14.3 → 7.9 of 16 cores, the HDR ffmpeg 8.0 → 3.9.
+`ColorAdjust` ×1.7 (38.7 → 22.2 ms per real 4K frame, one thread), the same bytes. Review: PASS WITH NOTES (a pause + rebuild
+built for playing, the monitor's scaling, a refused layout's scale, Spin's ×1.8, the sampling text) → all fixed / documented.
+Gates (2026-11-29): Debug / Release `--no-incremental -warnaserror` 0 / 0, `git diff --check` clean; Debug and Release +
+`AIVE_HEAVY_TESTS=1`: Vision 38, Project 791, Core 2 059, Export 153, Rendering 290, UI 1 404, Timeline 1 277, Video 439 (+2 skips),
+ExportEndToEnd 191 = 6 642. Manual plan `docs/PHASE62_MANUAL_TEST_PLAN.md`; portable 1.15.0.
+
 **D080 amendments 3–4 (the owner's remarks on 1.14.2, 2026-11-29)** on PR #92: the climber chosen automatically on every clip; the
 crop handles on a followed part (the clip's own frame); the dynamic scale kept in the part's keyframes (`TransformKeyframe.Zoom`, a
 dynamic keyframe passes smoothly into a static one; a keyframe added between them keeps the drawn scale); ONNX Runtime loaded at start

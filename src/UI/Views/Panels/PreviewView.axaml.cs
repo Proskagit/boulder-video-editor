@@ -65,16 +65,25 @@ public partial class PreviewView : UserControl
         _viewModel?.SetViewArea(size.Width, size.Height, TopLevel.GetTopLevel(this)?.RenderScaling ?? 1);
     }
 
+    private TopLevel? _topLevel;
+
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
         _timer.Start();
+        // D081 §3: the window moved to a monitor of another scaling — the same area holds more (or fewer) device pixels.
+        _topLevel = TopLevel.GetTopLevel(this);
+        if (_topLevel is not null) _topLevel.ScalingChanged += OnScalingChanged;
     }
+
+    private void OnScalingChanged(object? sender, EventArgs e) => ReportArea();
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _timer.Stop();
         _areaTimer.Stop();
+        if (_topLevel is not null) _topLevel.ScalingChanged -= OnScalingChanged;
+        _topLevel = null;
         base.OnDetachedFromVisualTree(e);
     }
 }

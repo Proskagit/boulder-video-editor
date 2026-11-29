@@ -72,13 +72,29 @@ public sealed partial class PreviewViewModel
         if (!IsSourceMode && !_released) RebuildSnapshot();
     }
 
+    /// <summary>D081 §5: the last snapshot was built for playing — a Follow camera's zoom not counted in the bounds; on pause (and
+    /// while scrubbing) it is, so the frame looked at is sharp.</summary>
+    private bool _decodedForPlaying;
+
+    /// <summary>D081 §5: called by every tick — when the transport changed between playing and not, the timeline's videos are
+    /// decoded again for the new state (a snapshot whose bounds do not change reopens nothing).</summary>
+    private void FollowTransportInDecoding()
+    {
+        var playing = _playback.State == PlaybackState.Playing;
+        if (playing == _decodedForPlaying) return;
+        _decodedForPlaying = playing;
+        if (!IsSourceMode && ViewArea is not null) RebuildSnapshot();
+    }
+
     /// <summary>The snapshot's assets decoded at the chosen quality (D071 §4) and no larger than they are shown (D081 §3).</summary>
     private PlaybackSnapshot WithPreviewDecoding(PlaybackSnapshot snapshot)
     {
         var quality = Quality;
         var assets = _projectService.Current.MediaAssets.ToDictionary(a => a.Id);
+        // The transport as it is now (a pause followed at once by a rebuild builds for the pause, never twice).
+        _decodedForPlaying = _playback.State == PlaybackState.Playing;
         var screen = ViewArea is { } area && PreviewDecodeSizes.ViewScale(area.Width, area.Height, area.Scaling, snapshot.Canvas) is { } view
-            ? PreviewDecodeSizes.For(snapshot, view) : new Dictionary<Guid, FrameSize>();
+            ? PreviewDecodeSizes.For(snapshot, view, _decodedForPlaying) : new Dictionary<Guid, FrameSize>();
         return snapshot.WithAssets(asset =>
         {
             if (asset.Kind != MediaKind.Video) return asset;
