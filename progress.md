@@ -2,6 +2,13 @@
 
 ## Current phase
 
+**D080 amendment 1 (the owner's check of 1.14.0, 2026-11-29)** on the same branch / PR #92: «Масштаб, %» = the zoom over the
+starting frame (whole percent, sliders, 120 % by default, gentler: compensation 0.6, σ × 4, a 3 s median), the scale only on the blue
+part, a whole-clip Follow binds its climber anew, a 1.5 s entry glide, the rail in the sections' order (Клип last), Follow on a cropped
+clip moves the crop (`FollowCropCamera`; drag — the window, Alt + drag — the climber), files / folders from Explorer onto the Media
+Browser and onto a track, the magnet on other tracks not reproduced (steps asked). Review FAIL (the slider's many undo steps; gates
+not recorded) → fixed. Gates (2026-11-29): Debug / Release `--no-incremental -warnaserror` 0 / 0, `git diff --check` clean; Debug and Release + `AIVE_HEAVY_TESTS=1`: Vision 38, Project 789, Core 2 035, Export 153, Rendering 290, UI 1 393, Timeline 1 277, Video 439 (+2 skips), ExportEndToEnd 191 = 6 605. Portable `artifacts/portable/BoulderVideoEditor-1.14.1-win-x64`.
+
 **Phase 61 — Follow keeps the climber at a scale; the Inspector's order (D080, 2026-11-24) — implemented, the owner's manual
 check open** on `feat/phase-61-follow-zoom` (from `origin/main` `79bf086`; `project.json` **v30**). **Step 0:** PR #91 merged.
 **Step 1:** the Inspector's sections in the owner's order (a clip: Трансформация, the text sections, Слежение и люди, Зацепки, FIT,

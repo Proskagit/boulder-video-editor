@@ -209,6 +209,8 @@ public sealed class MainWindowViewModel : ViewModelBase
         Timeline.PlayheadChanged += (_, _) => Inspector.OnPlayheadMoved();
         Inspector.GoToKeyframe = direction => Timeline.GoToKeyframe(direction);
         Timeline.SeekRequested += (_, position) => Preview.Seek(position);
+        // D080 amendment 1: files dragged from Explorer onto the timeline go through the Media Browser's import.
+        Timeline.ImportFiles = MediaBrowser.ImportForTimelineAsync;
         Preview.PlaybackPositionChanged += (_, position) => Timeline.ShowPlaybackPosition(position);
         // D058 §1: the timeline follows the playhead while playing.
         Preview.PropertyChanged += (_, e) =>

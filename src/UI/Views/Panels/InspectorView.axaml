@@ -471,11 +471,13 @@
                                    FormatString="0.##"/>
                     <TextBlock Text="{x:Static l:Strings.Unit_Px}" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
                   </StackPanel>
-                  <!-- D080 amendment 1 (the owner): a slider beside the Scale (10–400 %, whole percent; the field reaches 1–1000 %). -->
+                  <!-- D080 amendment 1 (the owner): a slider beside the Scale — the field's own range (1–1000 %), so a shown value is never
+                       clamped by the slider and written back. -->
                   <Grid ColumnDefinitions="Auto,Auto,Auto">
                     <controls:ScrubLabel Grid.Column="0" Text="{x:Static l:Strings.Inspector_Scale}" Classes="label" Target="{Binding #ScaleBox}" StepPerPixel="0.5"
                                          ToolTip.Tip="{x:Static l:Strings.Inspector_ScrubTip}"/>
-                    <Slider Grid.Column="1" x:Name="ScaleSlider" Classes="inline" Focusable="False" Minimum="10" Maximum="400"
+                    <Slider Grid.Column="1" x:Name="ScaleSlider" Classes="inline" Focusable="False" Minimum="{Binding MinScalePercent, Converter={x:Static common:DecimalDouble.Instance}}"
+                            Maximum="{Binding MaxScalePercent, Converter={x:Static common:DecimalDouble.Instance}}"
                             Value="{Binding ScalePercent, Mode=TwoWay, Converter={x:Static common:DecimalDouble.Instance}}"
                             ToolTip.Tip="{x:Static l:Strings.Inspector_Scale}"/>
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">

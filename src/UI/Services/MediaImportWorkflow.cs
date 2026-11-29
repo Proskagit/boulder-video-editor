@@ -1,3 +1,4 @@
+using AiVideoEditor.Core.Entities;
 using AiVideoEditor.Core.Interfaces;
 using AiVideoEditor.Core.Localization;
 using AiVideoEditor.UI.Localization;
@@ -91,11 +92,62 @@ public sealed class MediaImportWorkflow
             return;
         }
         if (ProjectChanged(project)) return;
+        await ImportCoreAsync(project, paths, ct);
+    }
+
+    /// <summary>The media files an import from Explorer takes from a dropped folder (its files and subfolders).</summary>
+    public static readonly IReadOnlySet<string> MediaExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ".mp4", ".mov", ".mkv", ".webm", ".avi", ".mp3", ".wav", ".flac", ".aac", ".m4a", ".png", ".jpg", ".jpeg", ".webp", ".bmp"
+    };
+
+    /// <summary>D080 amendment 1 (the owner): files dragged from Explorer — a dropped folder gives its media files. The same
+    /// import as «Импорт» (duplicates, unsupported and missing files reported); returns the added files (in the drop's order).</summary>
+    public async Task<IReadOnlyList<MediaAsset>> ImportPathsAsync(IReadOnlyList<string> dropped, CancellationToken ct = default)
+    {
+        var project = _projectService.Current;
+        var paths = new List<string>();
+        foreach (var path in dropped)
+        {
+            if (Directory.Exists(path))
+            {
+                // A folder Windows does not let us read (a system folder inside) is skipped, never a crash.
+                var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true };
+                var known = _mediaImportService.SupportedExtensions is { Count: > 0 } supported ? supported : MediaExtensions;
+                paths.AddRange(Directory.EnumerateFiles(path, "*", options)
+                    .Where(f => known.Contains(Path.GetExtension(f))).Order(StringComparer.OrdinalIgnoreCase));
+            }
+            else paths.Add(path);
+        }
+        if (paths.Count == 0) return Array.Empty<MediaAsset>();
+        return await ImportCoreAsync(project, paths, ct);
+    }
+
+    /// <summary>D080 amendment 1: files dropped on the timeline — imported, then waited for until analysed (a clip needs its
+    /// duration), at most <paramref name="timeout"/>; returns the ids ready to be added.</summary>
+    public async Task<IReadOnlyList<Guid>> ImportForTimelineAsync(IReadOnlyList<string> dropped, TimeSpan? timeout = null, CancellationToken ct = default)
+    {
+        var project = _projectService.Current;
+        var added = await ImportPathsAsync(dropped, ct);
+        if (!ReferenceEquals(project, _projectService.Current)) return Array.Empty<Guid>();
+        var until = DateTime.UtcNow + (timeout ?? TimeSpan.FromMinutes(2));
+        while (added.Any(a => a.AnalysisStatus is MediaAnalysisStatus.Pending or MediaAnalysisStatus.Analyzing) && DateTime.UtcNow < until)
+            await Task.Delay(100, ct);
+        // A dropped file the project already has (a duplicate of the import) is added to the timeline too.
+        var byPath = project.MediaAssets.GroupBy(a => a.FilePath, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        var ids = added.Select(a => a.Id).ToList();
+        foreach (var path in dropped.Where(File.Exists))
+            if (byPath.TryGetValue(Path.GetFullPath(path), out var existing) && !ids.Contains(existing.Id)) ids.Add(existing.Id);
+        return ids;
+    }
+
+    private async Task<IReadOnlyList<MediaAsset>> ImportCoreAsync(Core.Entities.Project project, IReadOnlyList<string> paths, CancellationToken ct)
+    {
 
         // Feedback only (D024 Step 9.8): the import itself is unchanged; the result message below replaces this one.
         _status.Report(Plural.Format(paths.Count, Strings.Import_Importing));
         await _showStatus();
-        if (ProjectChanged(project)) return;
+        if (ProjectChanged(project)) return Array.Empty<MediaAsset>();
 
         MediaImportBatchResult importResult;
         try
@@ -107,7 +159,7 @@ public sealed class MediaImportWorkflow
             _status.ReportError(Strings.Import_DidntFinish);
             throw;
         }
-        if (ProjectChanged(project)) return;
+        if (ProjectChanged(project)) return Array.Empty<MediaAsset>();
 
         var addResult = _projectService.AddMediaAssets(importResult.Imported);
 
@@ -122,6 +174,7 @@ public sealed class MediaImportWorkflow
             addResult.DuplicateCount,
             importResult.UnsupportedFiles.Count,
             importResult.MissingFiles.Count));
+        return addResult.Added;
     }
 
     /// <summary>True — with the status message — when <paramref name="project"/>, the project the import started in, is no

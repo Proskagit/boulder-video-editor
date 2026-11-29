@@ -127,6 +127,7 @@ src/UI/ViewModels/Panels/InspectorViewModel.TextStyle.cs	Change Text Background
 src/UI/ViewModels/Panels/InspectorViewModel.TextStyle.cs	Place Text
 src/UI/ViewModels/Panels/InspectorViewModel.TextStyle2.cs	Change Italic
 src/UI/ViewModels/Panels/InspectorViewModel.TextStyle2.cs	Change Shadow
+src/UI/ViewModels/Panels/InspectorViewModel.People.cs	Follow Scale
 src/UI/ViewModels/Panels/InspectorViewModel.TextStyle2.cs	Apply Text Style
 src/UI/ViewModels/Panels/InspectorViewModel.Template.cs	Change Heart Colour
 src/UI/ViewModels/Panels/InspectorViewModel.Template.cs	Change Heart Rate Look

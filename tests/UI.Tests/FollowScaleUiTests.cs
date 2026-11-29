@@ -69,6 +69,27 @@ public sealed class FollowScaleUiTests
     }
 
     [Fact]
+    public void A_slider_dragged_over_many_values_is_one_undo_step()
+    {
+        // D080 amendment 1 (review): every whole percent of a drag merged into one step.
+        var (inspector, clip) = Shown(scale: 1);
+        inspector.FollowEnabled = true;
+        Reshow();
+        var now = new DateTime(2026, 11, 29, 12, 0, 0);
+        inspector.ZoomClock = () => now;
+        foreach (var percent in new[] { 125m, 140m, 170m, 200m })
+        {
+            inspector.FollowScalePercent = percent;
+            Reshow();
+            now += TimeSpan.FromMilliseconds(50);
+        }
+        Assert.Equal(2.0, clip.Follow!.Parts[0].Zoom);
+        _undo.Undo();
+        Assert.Null(clip.Follow!.Parts[0].Zoom);                              // back to the automatic one in one step
+        Assert.True(clip.Follow.Parts[0].DynamicScale);
+    }
+
+    [Fact]
     public void The_scale_is_shown_only_with_the_playhead_inside_a_blue_part()
     {
         // D080 amendment 1 (the owner): outside the followed part there is no climber to scale on.

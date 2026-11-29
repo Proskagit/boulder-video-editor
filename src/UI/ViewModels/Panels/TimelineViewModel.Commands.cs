@@ -531,6 +531,32 @@ public sealed partial class TimelineViewModel
     /// <summary>"Add to Timeline" from the Media Browser: end of V1 / A1.</summary>
     public void AddMedia(MediaAsset asset) => AddMediaAt(asset.Id, null, null);
 
+    /// <summary>D080 amendment 1: imports files dragged from Explorer (wired by the main window to the Media Browser's import).</summary>
+    public Func<IReadOnlyList<string>, Task<IReadOnlyList<Guid>>>? ImportFiles { get; set; }
+
+    /// <summary>D080 amendment 1 (the owner): files dragged from Explorer onto a track — imported, analysed, then dropped there
+    /// as files from the Media Browser are (in their order of recording, one Undo step).</summary>
+    public async Task DropFilesAsync(IReadOnlyList<string> paths, TimelineTrackViewModel? track, double contentX)
+    {
+        ClearDropTargets();
+        if (ImportFiles is null || !CanEdit()) return;
+        // The drop's place in time: the timeline may be zoomed while the files are analysed.
+        var at = TimelineCoordinateMapper.XToTime(contentX, PixelsPerSecond);
+        IReadOnlyList<Guid> ids;
+        try
+        {
+            ids = await ImportFiles(paths);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            _status.ReportError(e.Message);
+            return;
+        }
+        if (ids.Count == 0) return;
+        if (track is not null && !Tracks.Contains(track)) track = null;
+        DropMediaMany(ids, track, TimelineCoordinateMapper.TimeToX(at, PixelsPerSecond));
+    }
+
     /// <summary>Drag-and-drop from the Media Browser onto a track position (snapped, D037 §2).</summary>
     public void DropMedia(Guid assetId, TimelineTrackViewModel? track, double contentX)
     {

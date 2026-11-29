@@ -167,7 +167,28 @@ public sealed partial class InspectorViewModel
     {
         if (value is not { } v) return;
         var zoom = Math.Clamp(Math.Round((double)v) / 100, FollowZoom.MinZoom, FollowZoom.MaxZoom);
-        EditFollowPart(p => p with { DynamicScale = true, Zoom = zoom });
+        EditFollowPart(p => p with { DynamicScale = true, Zoom = zoom }, ZoomGesture());
+    }
+
+    /// <summary>D080 amendment 1 (review): the changes of «Масштаб, %» of one part in a row — a slider dragged, a label scrubbed,
+    /// the arrows held — are one undo step (each within <see cref="ZoomStepWindow"/> of the last).</summary>
+    public static readonly TimeSpan ZoomStepWindow = TimeSpan.FromMilliseconds(1000);
+
+    private (Core.Interfaces.ClipPropertyGesture Gesture, Guid Clip, int Part, DateTime Last)? _zoomGesture;
+
+    /// <summary>The clock of <see cref="ZoomStepWindow"/> (tests replace it).</summary>
+    public Func<DateTime> ZoomClock { get; set; } = () => DateTime.UtcNow;
+
+    private Core.Interfaces.ClipPropertyGesture? ZoomGesture()
+    {
+        if (PeopleClip is not VideoClip clip) return null;
+        var part = FollowScalePart(clip);
+        if (part < 0) return null;
+        var now = ZoomClock();
+        if (_zoomGesture is not { } g || g.Clip != clip.Id || g.Part != part || now - g.Last > ZoomStepWindow)
+            g = (new Core.Interfaces.ClipPropertyGesture("Follow Scale"), clip.Id, part, now);
+        _zoomGesture = g with { Last = now };
+        return g.Gesture;
     }
 
     /// <summary>«Авто»: the automatic zoom again.</summary>
@@ -177,14 +198,14 @@ public sealed partial class InspectorViewModel
     private bool CanResetFollowScale() => !FollowScaleIsAuto;
 
     /// <summary>One change of the part the offset fields show (one undo step).</summary>
-    private void EditFollowPart(Func<FollowPart, FollowPart> change)
+    private void EditFollowPart(Func<FollowPart, FollowPart> change, Core.Interfaces.ClipPropertyGesture? gesture = null)
     {
         if (_syncing || PeopleClip is not VideoClip { Follow: { } follow } clip || RejectWhileLocked()) return;
         var index = FollowScalePart(clip);
         if (index < 0) return;
         var part = change(follow.Parts[index]);
         if (part == follow.Parts[index]) return;
-        Apply(_edit.SetClipFollow(clip.Id, follow.WithPart(index, part)));
+        Apply(_edit.SetClipFollow(clip.Id, follow.WithPart(index, part), gesture: gesture));
     }
 
     /// <summary>D080 (the owner's answer to Q3): a new followed part has the dynamic scale on unless the clip was scaled by

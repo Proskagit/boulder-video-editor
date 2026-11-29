@@ -31,6 +31,21 @@ public partial class MediaBrowserView : UserControl
                 TopLevel.GetTopLevel(this)?.FocusManager?.ClearFocus();
         };
 
+        // D080 amendment 1 (the owner): files and folders dragged from Explorer are imported.
+        DragDrop.SetAllowDrop(this, true);
+        AddHandler(DragDrop.DragOverEvent, (_, e) =>
+        {
+            if (ExplorerFiles.Of(e.Data) is not { Count: > 0 }) return;
+            e.DragEffects = DragDropEffects.Copy;
+            e.Handled = true;
+        });
+        AddHandler(DragDrop.DropEvent, async (_, e) =>
+        {
+            if (ExplorerFiles.Of(e.Data) is not { Count: > 0 } paths || DataContext is not MediaBrowserViewModel vm) return;
+            e.Handled = true;
+            await vm.ImportDroppedAsync(paths);
+        });
+
         // Tunnel: see the press before the ListBox handles it for selection.
         MediaList.AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Tunnel);
         MediaList.AddHandler(PointerMovedEvent, OnMoved, RoutingStrategies.Tunnel);

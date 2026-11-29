@@ -12475,7 +12475,7 @@ but still taking the list's 16 px spacing, one per hidden section. A category pa
 
 ## D080 — Phase 61: Follow keeps the climber at a scale; the Inspector's sections in the owner's order *(set by the owner on 2026-11-24)*
 
-**Status: implemented 2026-11-24 — waiting for the owner's manual check** (the answers to §6 below; `docs/PHASE61_MANUAL_TEST_PLAN.md`). The scope set by
+**Status: implemented 2026-11-24, amendment 1 2026-11-29 — waiting for the owner's manual check** (the answers to §6 below; `docs/PHASE61_MANUAL_TEST_PLAN.md`). The scope set by
 the product owner on 2026-11-24. Branch `feat/phase-61-follow-zoom` from `main` `79bf086`. `project.json` **v29 → v30** (one new
 field of a followed part, §3.4).
 
@@ -12626,6 +12626,56 @@ share is **kept while the scale is off** (written in v30 whenever set), so turni
 clip's scale 1 counts as not scaled by hand at any rotation (the untouched default), as Fit and Fill do; the Inspector computes the
 automatic share once per state of the clip (the playhead's refresh no longer re-resolves Follow on every frame). The Preview's corner
 drag goes through the same `WriteFollowShare` as the wheel (tested by the wheel).
+
+### Amendment 1 — the owner's check of 1.14.0 (2026-11-24 … 2026-11-29)
+
+**«Масштаб, %» is the zoom over the starting frame** (the owner: «насколько мы будем кропать исходное изображение» — replaces Q1's
+share of the frame's height). 100 % — the starting frame (the clip's own scale at the part's start, at least «Заполнить»), 120 % — a
+fifth closer; whole percent, step 1, 100–300 %, a slider beside the field (and beside the Transform section's Scale, 10–400 %). It is
+the zoom **on average over the part**: around it the scale follows the climber's height (closer while he is small / far, back while
+he is big) by `FollowZoom.Compensation` = 0.6 of the change only, smoothed with `SmoothingFactor` = 4 × the camera's σ (Normal: 2 s)
+after a 3 s running median — the owner found the first version pumping «like a wheel turned back and forth». **The default is 120 %**
+(`AutoZoom`, always a visible zoom; the source's reserve no longer limits it — a 1080p source is upscaled a little). `project.json`
+v30 member `zoom` (1.0–3.0; it replaces the unreleased `scaleShare`). The Preview's wheel / corner change the zoom by the same ratio,
+whole percent, never below 100 %.
+
+**The scale belongs to the blue part:** «Динамический масштаб» and «Масштаб, %» are shown only with the playhead inside a followed
+part (`HasFollowScale`). **A whole-clip Follow binds its climber anew** («Следить на весь клип» no longer keeps an old part's pick —
+it followed another climber halfway); «Следить отсюда» inside a part still continues that part's climber (D078 amendment 6).
+**A softer entry:** the glide from the clip's own framing into a part 0.75 → 1.5 s (`FollowCamera.RangeEaseTime`, every part).
+**The rail in the sections' order:** one group per section — Кадр, Текст, Люди, Зацепки, FIT, Цвет, Время, Звук, Клип (last).
+
+**Follow on a cropped clip** (the owner: two clips side by side, each cropped to a square — each should keep its climber in the middle
+of its own square; Follow ignored the crop): on a clip with a crop Follow moves **the crop over the source** (`FollowCropCamera`) —
+the window (where the cropped picture stands: its position, scale, rotation) stays; the climber stands at its centre moved by the
+part's offset; the crop never leaves the source; with the dynamic scale the crop shrinks about its centre by the zoom (D018's fit
+draws it at the window's size). `FollowFraming.At` blends the crop's edges at a part's free edge. In the Preview a drag on such a
+part **moves the window** (the clip's Position) and **Alt + drag moves the climber inside it** (the part's offset); the Inspector's
+X / Y stay the climber's place. A cropped clip of an older project now follows by its crop (was: the picture moved, or no room).
+
+**Files from Explorer** (the owner): files and folders dragged onto the Media Browser are imported (a folder gives its media files,
+subfolders included; `MediaImportWorkflow.ImportPathsAsync` — the same import as «Импорт»); dropped on a timeline track they are
+imported, waited for until analysed (≤ 2 min), then added there as files dropped from the Media Browser are (one Undo step).
+
+**The magnet on other tracks** (the owner: a clip on the second video track moved a little sticks to the left): the magnet already
+acts on the main track (V1) only; a clip on V2 moved a little stays where dropped — with or without sound, with or without snapping
+(`Phase61AmendmentTests`). Not reproduced; the owner's exact steps are asked for (a nearby edge's ordinary snapping at a low zoom is
+the likely cause).
+
+**After the review (FAIL → fixed):** the changes of «Масштаб, %» of one part in a row (a slider dragged, a label scrubbed, arrows
+held — each within 1 s of the last) are **one undo step** (`InspectorViewModel.ZoomGesture`, test
+`A_slider_dragged_over_many_values_is_one_undo_step`); the Transform section's Scale slider spans the field's own 1–1000 % (a shown
+value is never clamped by the slider and written back); a dropped folder that Windows does not let read is skipped, an I/O error of a
+drop is reported in the status (never a crash); the timeline drop keeps its place in time while the files are analysed; a dropped file
+the project already has is added to the timeline too. Recorded consequences: «Следить на весь клип» makes a fresh part (its climber,
+place, keyframes and zoom anew — the owner's «отбрасывая старые значения»); on a cropped clip a part's keyframes keep only the
+climber's place (the window's scale is the clip's own); a «Масштаб, %» set in the unreleased 1.14.0 (`scaleShare`) opens as the
+automatic 120 %.
+
+Tests: `FollowZoomTests` (rewritten for the zoom; the crop camera: the window stays and the climber is in its middle, the offset and
+the zoom in the crop, two cropped halves), `FollowScaleUiTests` (whole percent, 120 %, only inside the part, a whole clip binds anew),
+`PreviewTransformUiTests` (the wheel's zoom; drag / Alt + drag on a cropped part), `InspectorSectionOrderTests` (the rail = the
+sections), `ExplorerDropTests`, `Phase61AmendmentTests`.
 
 **Step 1 done (2026-11-24): the Inspector's order (§2).** `InspectorView.axaml` reordered (a clip: frame, the text sections,
 people, holds, training, fit, color, timing, audio, clip; a group: frame, holds, color, audio); the rail's lit group is now the one

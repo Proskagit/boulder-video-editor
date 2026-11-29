@@ -159,6 +159,25 @@ public sealed partial class MediaBrowserViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(CanEdit))]
     private Task Import() => _importWorkflow.RunAsync();
 
+    /// <summary>D080 amendment 1 (the owner): files or folders dragged from Explorer onto the Media Browser are imported.</summary>
+    public async Task ImportDroppedAsync(IReadOnlyList<string> paths)
+    {
+        if (!CanEdit() || paths.Count == 0) return;
+        try
+        {
+            await _importWorkflow.ImportPathsAsync(paths);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            _status?.ReportError(e.Message);
+        }
+    }
+
+    /// <summary>D080 amendment 1: files dragged from Explorer onto the timeline — imported and analysed, then their ids (empty
+    /// while editing is locked).</summary>
+    public async Task<IReadOnlyList<Guid>> ImportForTimelineAsync(IReadOnlyList<string> paths) =>
+        !CanEdit() || paths.Count == 0 ? Array.Empty<Guid>() : await _importWorkflow.ImportForTimelineAsync(paths);
+
     /// <summary>D057 §3.2: the selected rows (several with Ctrl / Shift and Ctrl+A); <see cref="SelectedItem"/> stays the
     /// primary one the Inspector shows.</summary>
     public ObservableCollection<MediaBrowserItemViewModel> SelectedItems { get; } = new();
