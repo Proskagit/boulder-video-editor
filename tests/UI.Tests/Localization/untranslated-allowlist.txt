@@ -119,6 +119,7 @@ src/Timeline/TimelineEditService.RouteTiming.cs	Lay Out Intro and Final
 src/Timeline/TimelineEditService.OverlayStrip.cs	Edit Hold Animation
 src/Timeline/TimelineEditService.OverlayStrip.cs	Edit Route Overlay
 src/Timeline/TimelineEditService.OverlayStrip.cs	Delete Hold Markup
+src/Timeline/TimelineEditService.RouteStartDrag.cs	Move Route Start
 src/UI/ViewModels/Panels/InspectorViewModel.TextStyle.cs	Change Appearance
 src/UI/ViewModels/Panels/InspectorViewModel.TextStyle.cs	Change Bold
 src/UI/ViewModels/Panels/InspectorViewModel.TextStyle.cs	Change Disappearance

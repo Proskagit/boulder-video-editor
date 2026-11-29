@@ -126,6 +126,64 @@ public sealed class RouteStartTests
         Assert.Equal(F(1000), green.RouteStart);
     }
 
+    /// <summary>D083 §3 (the owner's Q1 A): the blue mark dragged without holds moves only T — the area's bounds and its status stay;
+    /// T stops inside the clip and the area's green; one Undo step; the same T — no step.</summary>
+    [Fact]
+    public void Dragging_T_without_holds_moves_only_T_inside_its_green_in_one_step()
+    {
+        Training();
+        Assert.True(_f.Service.CreateRoutesFromFit().Success);
+        var area = Assert.Single(Greens());
+        var (start, duration, status) = (area.TimelineStart, area.Duration, area.StatusAt);
+        var green = _f.Service.OverlayStripOf(_clip.Id, area.AnchorRouteId)!.Green!.Value;
+        var before = _f.UndoRedo.NextUndo;
+
+        Assert.True(_f.Service.MoveRouteStart(_clip.Id, area.Id, F(600)).Success);
+        Assert.Equal(F(600), area.RouteStart);
+        Assert.Equal((start, duration, status), (area.TimelineStart, area.Duration, area.StatusAt));
+        Assert.True(_f.Service.MoveRouteStart(_clip.Id, area.Id, F(10)).Success);           // before the green: at its start
+        Assert.Equal(F(green.Start), area.RouteStart);
+        Assert.True(_f.Service.MoveRouteStart(_clip.Id, area.Id, F(5000)).Success);         // past it: at its end (the lilac's start)
+        Assert.Equal(F(green.End), area.RouteStart);
+        Assert.True(_f.Service.MoveRouteStart(_clip.Id, area.Id, F(green.End)).NoChange);
+
+        _f.UndoRedo.Undo();
+        Assert.Equal(F(green.Start), area.RouteStart);
+        _f.UndoRedo.Undo();
+        _f.UndoRedo.Undo();
+        Assert.Equal(F(450), area.RouteStart);
+        Assert.Same(before, _f.UndoRedo.NextUndo);
+    }
+
+    /// <summary>D083 §3: with an orange the mark moves the orange's end — T with it, as dragging that end (D074 amendment 1).</summary>
+    [Fact]
+    public void Dragging_T_with_an_orange_moves_the_oranges_end()
+    {
+        var route = Guid.NewGuid();
+        Assert.True(_f.Service.AddHolds(_clip.Id, new[] { NewHold() }, route).Success);
+        Assert.True(_f.Service.LayOutIntroAndFinal(_clip.Id, F(1000), route).Success);
+        var green = Assert.Single(Greens());
+
+        Assert.True(_f.Service.MoveRouteStart(_clip.Id, green.Id, F(1040)).Success);
+        Assert.Equal(F(1040), green.RouteStart);
+        Assert.Equal(F(1040), RouteOverlays.OrangeEndOf(_clip, route, Rate));
+        Assert.True(_f.Service.MoveRouteStart(_clip.Id, green.Id, F(1040)).NoChange);
+    }
+
+    /// <summary>D083 §3: a locked track of the area refuses with the usual message, nothing changed.</summary>
+    [Fact]
+    public void Dragging_T_on_a_locked_area_is_refused()
+    {
+        Training();
+        Assert.True(_f.Service.CreateRoutesFromFit().Success);
+        var area = Assert.Single(Greens());
+        _f.Project.Timeline.VideoTracks.Single(t => t.Clips.Contains(area)).IsLocked = true;
+
+        var result = _f.Service.MoveRouteStart(_clip.Id, area.Id, F(600));
+        Assert.False(result.Success);
+        Assert.Equal(F(450), area.RouteStart);
+    }
+
     [Fact]
     public void An_older_area_without_T_shows_the_end_of_its_routes_animation()
     {

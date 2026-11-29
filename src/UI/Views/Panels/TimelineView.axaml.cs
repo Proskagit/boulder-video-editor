@@ -36,6 +36,7 @@ public partial class TimelineView : UserControl
     /// <summary>D061 amendment 1: an edge of a followed part is being dragged.</summary>
     private bool _pressedFollow;
     private bool _pressedKeyframe;
+    private bool _pressedRouteStart;   // D083 §3
     /// <summary>D064 §2: the clip's rectangle whose volume line, point or fade handle is being dragged.</summary>
     private Control? _pressedVolume;
     private Control? _volumeHoverTarget;
@@ -89,7 +90,7 @@ public partial class TimelineView : UserControl
         TrackRows.PointerExited += (_, _) => { ClearStripHover(); if (!_pressedZone) TrackRows.Cursor = null; if (_volumeHoverTarget is { } v) { v.Cursor = null; ToolTip.SetTip(v, null); _volumeHoverTarget = null; } };
         TrackRows.PointerCaptureLost += (_, _) =>
         {
-            if (_pressedClip is not null || _pressedStrip is not null || _pressedFollow || _pressedKeyframe || _pressedVolume is not null || _pressedZone) CancelGesture();
+            if (_pressedClip is not null || _pressedStrip is not null || _pressedFollow || _pressedKeyframe || _pressedRouteStart || _pressedVolume is not null || _pressedZone) CancelGesture();
             if (_marqueeStarted) CancelMarquee();
         };
 
@@ -164,7 +165,7 @@ public partial class TimelineView : UserControl
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
-        if (e.Key == Key.Escape && (_viewModel?.IsGestureActive == true || _pressedFollow || _pressedKeyframe || _pressedVolume is not null || _pressedZone))
+        if (e.Key == Key.Escape && (_viewModel?.IsGestureActive == true || _pressedFollow || _pressedKeyframe || _pressedRouteStart || _pressedVolume is not null || _pressedZone))
         {
             CancelGesture();
             e.Handled = true;
@@ -223,6 +224,15 @@ public partial class TimelineView : UserControl
         {
             _pressedKeyframe = _viewModel.IsKeyframeDragging;
             if (_pressedKeyframe) e.Pointer.Capture(TrackRows);
+            e.Handled = true;
+            return;
+        }
+
+        // D083 §3: the blue mark of the route's start T drags along its clip.
+        if (RouteStartMarkOf(e.Source) is { } routeStart && _viewModel.BeginRouteStartDrag(routeStart.Clip, routeStart.Glyph, e.GetPosition(ContentRoot).X))
+        {
+            _pressedRouteStart = true;
+            e.Pointer.Capture(TrackRows);
             e.Handled = true;
             return;
         }
@@ -416,6 +426,11 @@ public partial class TimelineView : UserControl
             _viewModel.UpdateKeyframeDrag(e.GetPosition(ContentRoot).X);
             return;
         }
+        if (_pressedRouteStart)
+        {
+            _viewModel.UpdateRouteStartDrag(e.GetPosition(ContentRoot).X);
+            return;
+        }
         if (_pressedFollow)
         {
             _viewModel.UpdateFollowDrag(e.GetPosition(ContentRoot).X);
@@ -547,6 +562,13 @@ public partial class TimelineView : UserControl
             e.Pointer.Capture(null);
             return;
         }
+        if (_pressedRouteStart)
+        {
+            _pressedRouteStart = false;
+            _viewModel.EndRouteStartDrag();
+            e.Pointer.Capture(null);
+            return;
+        }
         if (_pressedFollow)
         {
             _pressedFollow = false;
@@ -646,6 +668,11 @@ public partial class TimelineView : UserControl
         {
             _pressedKeyframe = false;
             _viewModel?.CancelKeyframeDrag();
+        }
+        if (_pressedRouteStart)
+        {
+            _pressedRouteStart = false;
+            _viewModel?.CancelRouteStartDrag();
         }
         if (_pressedVolume is not null)
         {
@@ -770,6 +797,24 @@ public partial class TimelineView : UserControl
             if (visual is Control { Tag: "FollowLane", DataContext: TimelineClipViewModel clip } lane) return (clip, lane);
             if (visual is ItemsControl { Name: "TrackRows" }) break;
         }
+        return null;
+    }
+
+    /// <summary>D083 §3: the blue mark of a route's start under the pointer and the clip it is on.</summary>
+    private static (TimelineClipViewModel Clip, RouteStartGlyph Glyph)? RouteStartMarkOf(object? source)
+    {
+        for (var visual = source as Visual; visual is not null; visual = visual.GetVisualParent())
+        {
+            if (visual is Control { Tag: "RouteStartMark", DataContext: RouteStartGlyph glyph } mark)
+                return FindClipOf(mark) is { } clip ? (clip, glyph) : null;
+        }
+        return null;
+    }
+
+    private static TimelineClipViewModel? FindClipOf(Visual from)
+    {
+        for (var visual = from.GetVisualParent(); visual is not null; visual = visual.GetVisualParent())
+            if (visual is Control { DataContext: TimelineClipViewModel clip }) return clip;
         return null;
     }
 

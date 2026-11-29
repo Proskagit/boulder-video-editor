@@ -6,11 +6,12 @@
 `project.json` v30 unchanged; D082 reserved for Phase 63). §1 the markers' corner drawn over a track's buttons: the headers scrolled
 less than the tracks by the tracks' horizontal bar → a pad under the headers, the corner pinned by the headers' own offset, full
 width. §2 sound jobs «в очереди» for ever: the badge listed every setting a slider passed through → only the jobs the project
-needs, each once; regression test (17 lines on the old code, as on the owner's screenshot). §3 dragging `T` without holds: what
-exists recorded, two product questions (Q1 what follows `T`, Q2 the magnet) asked — waiting. Review `phase-reviewer`: PASS WITH
+needs, each once; regression test (17 lines on the old code, as on the owner's screenshot). §3 dragging `T` without holds: the owner's answers Q1 A
+(only `T` moves), Q2 A (sticks to the lift-offs and the playhead) → `MoveRouteStart` + the blue mark's drag (with an orange — its end). Review `phase-reviewer`: PASS WITH
 NOTES (the wheel over the headers now inert — documented; status docs — updated). Gates: (2026-11-29) Debug / Release `--no-incremental -warnaserror` 0 / 0, `git diff --check` clean; Debug and Release +
-`AIVE_HEAVY_TESTS=1`: Vision 38, Project 791, Core 2 059, Export 153 (the known rasterizer-failure flake under the full load in both,
-green on its own rerun in both), Rendering 290, UI 1 406, Timeline 1 277, Video 439 (+2 skips), ExportEndToEnd 191 = 6 644. Manual plan
+`AIVE_HEAVY_TESTS=1`: Vision 38, Project 791, Core 2 059, Export 153 (the known rasterizer-failure flake under the full load in Debug,
+green on its own rerun), Rendering 290, UI 1 407, Timeline 1 280, Video 439 (+2 skips), ExportEndToEnd 191 = 6 648 (with §3; the
+re-review of §3: FAIL — a stray CR in a file → fixed, the drag clamped like the edit → PASS WITH NOTES). Manual plan
 `docs/V1151_MANUAL_TEST_PLAN.md`.
 
 **Phase 62 — the Preview at the size it is shown; sharp on pause; a faster colour correction (D081, 2026-11-29) — implemented,

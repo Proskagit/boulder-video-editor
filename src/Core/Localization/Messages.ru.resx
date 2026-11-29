@@ -457,6 +457,9 @@
   <data name="Layout_NoHolds" xml:space="preserve">
     <value>Сначала отметьте зацепки трассы на этом клипе.</value>
   </data>
+  <data name="RouteStart_NoArea" xml:space="preserve">
+    <value>У этого начала трассы нет области трассы на клипе.</value>
+  </data>
   <data name="Layout_OutsideClip" xml:space="preserve">
     <value>Поставьте плейхед на начало пролаза внутри клипа.</value>
   </data>

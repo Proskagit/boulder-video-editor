@@ -12885,7 +12885,7 @@ the Preview's bound; a Preview zoom beyond the window; any change of the export'
 
 ## D083 — v1.15.1: the owner's three remarks on v1.15.0 — the markers' corner, the sound queue, dragging `T` *(set by the owner on 2026-11-29)*
 
-**Status: §1 and §2 implemented 2026-11-29; §3 waits for the owner's answers — then the owner's manual check.** The owner's remarks
+**Status: implemented 2026-11-29 (§3 after the owner's answers 1 A, 2 A the same day) — waiting for the owner's manual check.** The owner's remarks
 from his check of v1.15.0 on his project «25.11.26» (a copy). Branch `fix/v1.15-owner-remarks` from `main` `a660e98`. **No format
 change** (`project.json` v30; the user's settings unchanged). D082 is reserved for Phase 63 (the universal highlights, its own
 branch). Manual plan: `docs/V1151_MANUAL_TEST_PLAN.md`.
@@ -12939,6 +12939,27 @@ with `T` exactly as dragging the orange's end today (D074 amendment 1). Question
   area (green and lilac) moves with `T`. *(Recommended: B — the same as the lift-off's snap of D078.)*
 - **Q2 — the magnet while dragging:** **A** — `T` sticks to the lift-offs found nearby (with «Притягивать начало трассы к отрыву» on,
   as the orange's end) and to the playhead; **B** — to the playhead only. *(Recommended: A.)*
+
+**The owner's answers (2026-11-29): Q1 A, Q2 A.** Implemented:
+- **The edit** (`ITimelineEditService.MoveRouteStart(videoClipId, templateId, t)`): the area's `T` moved to the timeline frame `t`,
+  stopped at `max(Vs, Ps) ≤ T ≤ min(Ve − 1, S or Pe)` (the green without the lilac; the template's own span when it has no route);
+  only `T` changes (`SetRouteStartsCommand`, every «Боулдер» part of the route alike); the bounds, the status and the plate stay. A
+  route with an orange: the orange's end moves to `t` (`EditOverlayStrip(OrangeEnd)` — its limits, `T` with it). Locked tracks
+  refuse with the usual message; the same `T` — no step; otherwise one Undo step.
+- **The gesture** (`TimelineViewModel.Begin/Update/End/CancelRouteStartDrag`, `TimelineView`): a press on the blue mark (a ↔ cursor;
+  the tooltip says it drags) captures the pointer; the mark follows frame by frame, stopped where the edit stops it (the green
+  without an orange, else the clip), the text over the clip shows
+  «Начало трассы (T) → время»; it sticks within the snap tolerance to the playhead and — with «Притягивать начало трассы к отрыву»
+  on — to the lift-offs of the clip's video (`AttemptEventsService.LiftOffsAround`, as the orange's end); the release is the edit;
+  Esc, a lost capture or an export's lock cancel (the mark back). A press without a move edits nothing. Not editable (an export
+  running, the clip's track locked): the press is the clip's, as before.
+- **Known, by the existing rules (D056 §2, D078 §3):** an area made from the FIT counts as «changed by hand» by its bounds only, so a
+  `T` dragged on an otherwise untouched FIT area is laid out again from the FIT by a new / cleared `Z`, and in the session it was made
+  in it may still be snapped to a lift-off within 3 s when that analysis lands (its own step). Whether a dragged `T` should count as
+  «changed by hand» is a question to the owner; not changed here. With a split area the green's limit is the route's first part.
+- Tests: `RouteStartTests` (only `T` moves, its limits, Undo, no change; with an orange; a locked area) and
+  `RouteStartMarkUiTests.The_blue_mark_drags_T_and_sticks_to_the_playhead`. The lift-off magnet's path is the orange's end's
+  (`LiftOffSnap`), not tested again with analyses.
 
 ### Out of scope
 
