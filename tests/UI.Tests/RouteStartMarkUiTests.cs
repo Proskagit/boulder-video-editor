@@ -90,6 +90,44 @@ public sealed class RouteStartMarkUiTests
         Assert.Empty(Vm(timeline, FitArea).RouteStartMarks);           // on the video clip, not in the plate
     }
 
+    /// <summary>D083 §3 (the owner's Q1 A, Q2 A): the blue mark drags frame by frame — only T moves (one step); near the playhead it
+    /// sticks to it; Esc (cancel) leaves T as it was.</summary>
+    [Fact]
+    public void The_blue_mark_drags_T_and_sticks_to_the_playhead()
+    {
+        var timeline = Timeline();
+        var video = Vm(timeline, Video);
+        var (start, duration) = (FitArea.TimelineStart, FitArea.Duration);
+        var mark = Assert.Single(video.RouteStartMarks);
+        Assert.Equal(FitArea.Id, mark.TemplateId);
+
+        Assert.True(timeline.BeginRouteStartDrag(video, mark, 1000));
+        timeline.UpdateRouteStartDrag(1000 + X(timeline, 150));
+        Assert.Equal(X(timeline, 600), Assert.Single(video.RouteStartMarks).Left, 6);
+        timeline.EndRouteStartDrag();
+        Assert.Equal(MediaTime.FromFrame(600, Rate), FitArea.RouteStart);
+        Assert.Equal((start, duration), (FitArea.TimelineStart, FitArea.Duration));
+
+        timeline.SetPlayhead(MediaTime.FromFrame(700, Rate));
+        mark = Assert.Single(video.RouteStartMarks);
+        Assert.True(timeline.BeginRouteStartDrag(video, mark, 1000));
+        timeline.UpdateRouteStartDrag(1000 + X(timeline, 100) - 3);                       // 3 px short of the playhead
+        Assert.True(timeline.IsSnapIndicatorVisible);
+        timeline.EndRouteStartDrag();
+        Assert.Equal(MediaTime.FromFrame(700, Rate), FitArea.RouteStart);
+
+        mark = Assert.Single(video.RouteStartMarks);
+        Assert.True(timeline.BeginRouteStartDrag(video, mark, 1000));
+        timeline.UpdateRouteStartDrag(1000 - X(timeline, 2000));                          // far left: stopped at the green's start
+        Assert.Equal(X(timeline, _edit.OverlayStripOf(Video.Id, FitArea.AnchorRouteId)!.Green!.Value.Start), Assert.Single(video.RouteStartMarks).Left, 6);
+        timeline.CancelRouteStartDrag();
+        Assert.Equal(MediaTime.FromFrame(700, Rate), FitArea.RouteStart);
+        Assert.Equal(X(timeline, 700), Assert.Single(video.RouteStartMarks).Left, 6);
+
+        _undo.Undo();
+        Assert.Equal(MediaTime.FromFrame(600, Rate), FitArea.RouteStart);
+    }
+
     [Fact]
     public void The_mark_goes_with_its_area_and_comes_back_with_Undo()
     {

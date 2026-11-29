@@ -232,6 +232,7 @@ public sealed class MediaOrientationRefreshTests : IDisposable
         public TimelineEditResult LayOutIntroAndFinalFrom(Guid videoClipId, MediaTime animationStart, Guid? routeId = null) => No;
         public OverlayStripState? OverlayStripOf(Guid videoClipId, Guid? routeId = null) => null;
         public TimelineEditResult EditOverlayStrip(Guid videoClipId, OverlayStripHandle handle, long frameDelta, Guid? routeId = null) => No;
+        public TimelineEditResult MoveRouteStart(Guid videoClipId, Guid templateId, MediaTime t) => No;
         public OverlayStripPreview? PreviewOverlayStrip(Guid videoClipId, OverlayStripHandle handle, long frameDelta, Guid? routeId = null) => null;
         public TimelineEditResult DeleteHoldMarkup(Guid videoClipId, Guid? routeId = null) => No;
         public TimelineEditResult AddTransition(Guid leftClipId, Guid rightClipId, MediaTime duration) => No;

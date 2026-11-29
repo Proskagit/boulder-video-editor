@@ -263,6 +263,7 @@ public partial class MainWindow : Window
         public TimelineEditResult LayOutIntroAndFinalFrom(Guid videoClipId, MediaTime animationStart, Guid? routeId = null) => Nothing;
         public OverlayStripState? OverlayStripOf(Guid videoClipId, Guid? routeId = null) => null;
         public TimelineEditResult EditOverlayStrip(Guid videoClipId, OverlayStripHandle handle, long frameDelta, Guid? routeId = null) => Nothing;
+        public TimelineEditResult MoveRouteStart(Guid videoClipId, Guid templateId, MediaTime t) => Nothing;
         public OverlayStripPreview? PreviewOverlayStrip(Guid videoClipId, OverlayStripHandle handle, long frameDelta, Guid? routeId = null) => null;
         public TimelineEditResult DeleteHoldMarkup(Guid videoClipId, Guid? routeId = null) => Nothing;
         public TimelineEditResult AddTransition(Guid leftClipId, Guid rightClipId, MediaTime duration) => Nothing;

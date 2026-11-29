@@ -147,13 +147,39 @@ public sealed partial class TimelineViewModel
         if (!_clipViewModels.TryGetValue(clip.Id, out var vm) || vm.Clip != clip)
             _clipViewModels[clip.Id] = vm = new TimelineClipViewModel(clip, ClipName(clip));
         vm.IsLinked = clip is MediaBackedClip { LinkId: not null };   // D032 R12: the mark follows Link / Unlink / Undo
-        vm.HasCleanup = clip switch                                  // D066: the clean-up badge follows its edits and Undo
-        {
-            VideoClip v => v.Cleanup is { } c && c != Core.Audio.AudioCleanup.None,
-            AudioClip a => a.Cleanup is { } c && c != Core.Audio.AudioCleanup.None,
-            _ => false,
-        };
+        ShowCleanupBadge(vm);                                        // D066: the clean-up badge follows its edits and Undo
         return vm;
+    }
+
+    private void RefreshCleanupBadges()
+    {
+        foreach (var vm in _clipViewModels.Values) ShowCleanupBadge(vm);
+    }
+
+    /// <summary>D066, D083 amendment 1: the badge while the clip's sound has a clean-up — by its job's state when the processing is
+    /// known: none once it is stopped by the user (the original sound plays), the share while it runs, a mark when it failed.</summary>
+    private void ShowCleanupBadge(TimelineClipViewModel vm)
+    {
+        var cleanup = vm.Clip switch
+        {
+            VideoClip v => v.Cleanup,
+            AudioClip a => a.Cleanup,
+            _ => null,
+        };
+        if (cleanup is not { } on || on == Core.Audio.AudioCleanup.None || vm.Clip is not MediaBackedClip media)
+        {
+            vm.HasCleanup = false;
+            return;
+        }
+        var status = _audio?.CleanupStatus(media.MediaAssetId, on) ?? new AudioJobStatus(AudioJobState.None);
+        vm.HasCleanup = status.State != AudioJobState.Cancelled;
+        vm.CleanupBadge = status.State switch
+        {
+            AudioJobState.Processing => string.Format(System.Globalization.CultureInfo.CurrentCulture, Strings.Timeline_CleanupBadgeProgress, status.Progress * 100),
+            AudioJobState.Waiting => Strings.Timeline_CleanupBadgeWaiting,
+            AudioJobState.Failed => Strings.Timeline_CleanupBadgeFailed,
+            _ => Strings.Timeline_CleanupBadge,
+        };
     }
 
     private void RefreshClipNames()

@@ -591,6 +591,15 @@ The file is replaced only when the export succeeds.</value>
   <data name="Timeline_CleanupBadge" xml:space="preserve">
     <value>Clean-up</value>
   </data>
+  <data name="Timeline_CleanupBadgeProgress" xml:space="preserve">
+    <value>Clean-up {0:0} %</value>
+  </data>
+  <data name="Timeline_CleanupBadgeWaiting" xml:space="preserve">
+    <value>Clean-up…</value>
+  </data>
+  <data name="Timeline_CleanupBadgeFailed" xml:space="preserve">
+    <value>Clean-up ✕</value>
+  </data>
   <data name="Holds_Smoothing" xml:space="preserve">
     <value>Smoothing</value>
   </data>
@@ -2412,7 +2421,10 @@ If you don't save, your changes will be lost.</value>
     <value>Top / Attempt: {0} – {1}</value>
   </data>
   <data name="Timeline_RouteStartMark" xml:space="preserve">
-    <value>Route start (T) · {0}</value>
+    <value>Route start (T) · {0} — drag to move it</value>
+  </data>
+  <data name="Timeline_RouteStartMoving" xml:space="preserve">
+    <value>Route start (T) → {0}</value>
   </data>
   <data name="Strip_MarkupDeleted" xml:space="preserve">
     <value>The hold markup of the clip was deleted.</value>

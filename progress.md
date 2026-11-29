@@ -2,6 +2,25 @@
 
 ## Current phase
 
+**v1.15.1 — the owner's three remarks on v1.15.0 (D083, 2026-11-29)** on `fix/v1.15-owner-remarks` (from `main` `a660e98`;
+`project.json` v30 unchanged; D082 reserved for Phase 63). §1 the markers' corner drawn over a track's buttons: the headers scrolled
+less than the tracks by the tracks' horizontal bar → a pad under the headers, the corner pinned by the headers' own offset, full
+width. §2 sound jobs «в очереди» for ever: the badge listed every setting a slider passed through → only the jobs the project
+needs, each once; regression test (17 lines on the old code, as on the owner's screenshot). §3 dragging `T` without holds: the owner's answers Q1 A
+(only `T` moves), Q2 A (sticks to the lift-offs and the playhead) → `MoveRouteStart` + the blue mark's drag (with an orange — its end). Amendment 1 (the owner's check of 1.15.2): the clips' «Очистка»
+badge follows the job (gone when stopped, «Очистка 45 %» / «…» / «✕»). Amendment 2: a dragged `T` is a change by hand — kept by a new
+`Z` and by D078's refinement (`FitAreaLayout.RouteStart`, optional `routeStartTicks`, no version change) and moves the climb's FIT mark
+(the calibration learns it; amends D051 §4.3). Review of the amendments: PASS WITH NOTES (a refinement test and a sentence added).
+Gates of amendments 1–2 (2026-11-29): Debug / Release `--no-incremental -warnaserror` 0 / 0, `git diff --check` clean; Debug and Release
++ `AIVE_HEAVY_TESTS=1`: Vision 38, Project 792, Core 2 059, Export 153 (the rasterizer-failure flake under the full load in both, green
+on its own rerun in both), Rendering 290, UI 1 408, Timeline 1 282 (with the refinement test, rerun in both), Video 439 (+2 skips),
+ExportEndToEnd 191 = 6 652. Portable 1.15.3. Review `phase-reviewer`: PASS WITH
+NOTES (the wheel over the headers now inert — documented; status docs — updated). Gates: (2026-11-29) Debug / Release `--no-incremental -warnaserror` 0 / 0, `git diff --check` clean; Debug and Release +
+`AIVE_HEAVY_TESTS=1`: Vision 38, Project 791, Core 2 059, Export 153 (the known rasterizer-failure flake under the full load in Debug,
+green on its own rerun), Rendering 290, UI 1 407, Timeline 1 280, Video 439 (+2 skips), ExportEndToEnd 191 = 6 648 (with §3; the
+re-review of §3: FAIL — a stray CR in a file → fixed, the drag clamped like the edit → PASS WITH NOTES). Manual plan
+`docs/V1151_MANUAL_TEST_PLAN.md`.
+
 **Phase 62 — the Preview at the size it is shown; sharp on pause; a faster colour correction (D081, 2026-11-29) — implemented,
 the owner's manual check open** on `feat/phase-62-preview-size` (from `origin/main` `54ca45f`; `project.json` v30 unchanged).
 **Step 0:** Phase 61 accepted (PR #92 merged). **Research** (no code): the owner's stutter at «Оригинал» is the HDR graph of D033

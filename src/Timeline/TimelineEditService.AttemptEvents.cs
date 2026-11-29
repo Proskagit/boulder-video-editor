@@ -48,7 +48,7 @@ public sealed partial class TimelineEditService
                 template.AnchorClipId is not { } clipId || allClips.FirstOrDefault(c => c.Id == clipId) is not VideoClip clip)
                 continue;
             var current = CurrentFitLayout(template, clip, rate);
-            if (laid.SourceStart != current.SourceStart || laid.SourceEnd != current.SourceEnd) continue;   // changed by hand
+            if (laid.ChangedByHand(current, template)) continue;   // changed by hand (D083 amendment 2: its T too)
             var track = plan.TrackOf(template);
             if (track.IsLocked) continue;
 
@@ -115,7 +115,7 @@ public sealed partial class TimelineEditService
             plan.Update(template, track, timing);
             plan.Carried.Add(template);
             plan.SetTemplateFields(template, fields);
-            layouts.Add((template, template.FitLayout, FitLayoutOf(clip, ps2, pe2, statusAt, rate)));
+            layouts.Add((template, template.FitLayout, FitLayoutOf(clip, ps2, pe2, statusAt, rate, newStart ?? laid.RouteStart)));
             if (newStart is { } start) starts.Add((template, template.RouteStart, start));
             refined.Add(template.Id);
         }

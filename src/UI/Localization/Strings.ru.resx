@@ -591,6 +591,15 @@
   <data name="Timeline_CleanupBadge" xml:space="preserve">
     <value>Очистка</value>
   </data>
+  <data name="Timeline_CleanupBadgeProgress" xml:space="preserve">
+    <value>Очистка {0:0} %</value>
+  </data>
+  <data name="Timeline_CleanupBadgeWaiting" xml:space="preserve">
+    <value>Очистка…</value>
+  </data>
+  <data name="Timeline_CleanupBadgeFailed" xml:space="preserve">
+    <value>Очистка ✕</value>
+  </data>
   <data name="Holds_Smoothing" xml:space="preserve">
     <value>Сглаживание</value>
   </data>
@@ -2416,7 +2425,10 @@
     <value>Топ / Попытка: {0} – {1}</value>
   </data>
   <data name="Timeline_RouteStartMark" xml:space="preserve">
-    <value>Начало трассы (T) · {0}</value>
+    <value>Начало трассы (T) · {0} — перетащите, чтобы сдвинуть</value>
+  </data>
+  <data name="Timeline_RouteStartMoving" xml:space="preserve">
+    <value>Начало трассы (T) → {0}</value>
   </data>
   <data name="Strip_MarkupDeleted" xml:space="preserve">
     <value>Разметка зацепок клипа удалена.</value>

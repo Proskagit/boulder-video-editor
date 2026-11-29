@@ -551,6 +551,11 @@ internal sealed class FitAreaLayoutDto
     public long SourceStartTicks { get; set; }
     public long SourceEndTicks { get; set; }
     public long StatusAtTicks { get; set; }
+
+    /// <summary>D083 amendment 2: the start T the area was laid out with — optional, so a v30 file of 1.15.1 or older reads as before
+    /// (and an older build ignores it).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? RouteStartTicks { get; set; }
 }
 
 /// <summary>Format v9 (D045): a template — its kind, the counter's start and every field (each kind keeps the others).

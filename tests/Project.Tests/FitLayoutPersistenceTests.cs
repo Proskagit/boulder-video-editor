@@ -87,6 +87,24 @@ public class FitLayoutPersistenceTests
         Assert.Equal(first, Save(loaded));
     }
 
+    /// <summary>D083 amendment 2: the T a FIT area was laid out with is kept in its layout (optional, no version change); a layout
+    /// without it (a file of 1.15.1 or older) writes and reads as before.</summary>
+    [Fact]
+    public void A_layouts_T_survives_a_save_open_save_and_is_absent_when_unknown()
+    {
+        var withT = Layout with { RouteStart = MediaTime.FromFrame(450, Rate) };
+        var first = Save(Build(FitArea(withT), FitArea(Layout)));
+        var root = JsonNode.Parse(first)!;
+        Assert.Equal(MediaTime.FromFrame(450, Rate).Ticks, AreaJson(root, 0)["fitLayout"]!["routeStartTicks"]!.GetValue<long>());
+        Assert.Null(AreaJson(root, 1)["fitLayout"]!["routeStartTicks"]);
+
+        var loaded = Load(first);
+        var areas = loaded.Timeline.VideoTracks[1].Clips.OfType<TemplateClip>().ToList();
+        Assert.Equal(withT, areas[0].FitLayout);
+        Assert.Equal(Layout, areas[1].FitLayout);
+        Assert.Equal(first, Save(loaded));
+    }
+
     [Fact]
     public void A_version_16_files_fit_area_opens_without_a_layout_and_is_saved_as_17()
     {

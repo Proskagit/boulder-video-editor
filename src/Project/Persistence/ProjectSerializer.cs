@@ -685,7 +685,11 @@ public static class ProjectSerializer
                 AnchorRouteId = p.AnchorClipId is null ? null : p.AnchorRouteId,
                 FitClimb = p.AnchorClipId is not null && p.FitClimb is { } fitClimb ? ToDto(fitClimb) : null,
                 FitLayout = p.AnchorClipId is not null && p.FitClimb is not null && p.FitLayout is { } layout
-                    ? new FitAreaLayoutDto { SourceStartTicks = layout.SourceStart.Ticks, SourceEndTicks = layout.SourceEnd.Ticks, StatusAtTicks = layout.StatusAt.Ticks }
+                    ? new FitAreaLayoutDto
+                    {
+                        SourceStartTicks = layout.SourceStart.Ticks, SourceEndTicks = layout.SourceEnd.Ticks, StatusAtTicks = layout.StatusAt.Ticks,
+                        RouteStartTicks = layout.RouteStart?.Ticks
+                    }
                     : null,
                 RouteStartTicks = p.AnchorClipId is not null && p.RouteStart is { } routeStart ? routeStart.Ticks : null,
                 Look = p.Kind is TemplateKind.HeartRate or TemplateKind.Boulder ? p.Look : null,
@@ -850,7 +854,8 @@ public static class ProjectSerializer
 
     private static FitAreaLayout ReadFitLayout(FitAreaLayoutDto dto) =>
         dto.SourceEndTicks > dto.SourceStartTicks && dto.StatusAtTicks >= 0
-            ? new FitAreaLayout(new MediaTime(dto.SourceStartTicks), new MediaTime(dto.SourceEndTicks), new MediaTime(dto.StatusAtTicks))
+            ? new FitAreaLayout(new MediaTime(dto.SourceStartTicks), new MediaTime(dto.SourceEndTicks), new MediaTime(dto.StatusAtTicks),
+                dto.RouteStartTicks is { } t ? new MediaTime(t) : null)
             : throw Damaged("a FIT area's layout is invalid");
 
     private static ClimbIdentity ReadClimb(ClimbIdentityDto dto) => new(dto.Key, dto.Number, dto.StartUtc.ToUniversalTime());

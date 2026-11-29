@@ -79,7 +79,7 @@ public sealed class FitAreaRelayoutTests
         Assert.True(result.Success, result.Message);
         Assert.Same(area, Area);                                                   // the same area, no second one
         Assert.Equal((525L, 1510L), Bounds(area));
-        Assert.Equal(new FitAreaLayout(MediaTime.FromFrame(525, Rate), MediaTime.FromFrame(1510, Rate), area.StatusAt), area.FitLayout);
+        Assert.Equal(new FitAreaLayout(MediaTime.FromFrame(525, Rate), MediaTime.FromFrame(1510, Rate), area.StatusAt, area.RouteStart), area.FitLayout);   // D083 amendment 2: with its T
         Assert.Contains(string.Format(Messages.FitRoutes_LaidOutAgain, 1), result.Message);
 
         _f.UndoRedo.Undo();                                                        // one step: the Z and the area together
