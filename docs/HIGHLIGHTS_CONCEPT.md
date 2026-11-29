@@ -227,3 +227,17 @@
 - CapCut: [Long Video to Shorts](https://capcut.com/desktop/long-video-to-shorts), [AI clip generator](https://capcut.com/create/free-online-ai-clip-generator)
 - DaVinci Resolve 20: [Blackmagic — анонс](https://www.blackmagicdesign.com/media/partial/release/20250404-02), [Engadget — IntelliScript](https://www.engadget.com/apps/davinci-resolve-20s-latest-ai-feature-can-create-an-entire-timeline-based-on-a-script-120009351.html), [CineD](https://cined.com/davinci-resolve-20-released-with-handful-of-ai-assisted-features)
 - Модели: [SigLIP 2 base](https://huggingface.co/google/siglip2-base-patch16-224), [YAMNet README](https://github.com/tensorflow/models/blob/master/research/audioset/yamnet/README.md), [YuNet](https://huggingface.co/opencv/face_detection_yunet), [SCRFD — лицензия весов](https://huggingface.co/nynxz/Zentrainer), [TransNetV2 (зеркало)](https://pypi.org/project/transnetv2-pytorch/), [Moment-DETR / QVHighlights](https://github.com/jayleicn/moment_detr), [SmolVLM2](https://huggingface.co/blog/smolvlm2)
+
+## 9. Этап 0 — сделан (2026-11-29)
+
+Отчёт: `C:\BoulderHighlightLab\universal\STAGE0.md`. Коротко:
+- **Истина зала** из копий проектов: 27.09 — оставлено 21 % исходника, 8 из 16 файлов выброшены целиком; 25.11 — 15 %, 2 из 12;
+  08.08 (набросок) — 24 %. Оставленный кусок в зале — почти всегда целая попытка (20–110 с), а не короткий миг.
+- **Сырьё вне зала** — много коротких клипов (медиана 0,5–1,2 мин), половина вертикальные: «выбросить клип целиком» так же
+  важно, как «где обрезать».
+- **Метрика:** точность при бюджете 1 / 3 / 5 мин, полнота, различение «файл взят / выброшен»; базовые линии наугад — 0,16–0,23
+  точности. Порог этапа 1: точность при 3 мин ≥ 0,5 и различение ≥ 0,8.
+- **Декодирование:** полное — 11–16 мин на час 4K (на видеокарте почти без процессора); только опорные кадры — ≈ 6 мин на одном
+  ядре (у телефонов опорный кадр каждую секунду). Отсюда два прохода: дешёвый по опорным кадрам, плотный — в окнах-кандидатах.
+- **От владельца:** черновой монтаж (удалить пустые клипы, обрезать) двух наборов — Карелия и Сочи 16.05 (≈ 1,5 ч видео),
+  по желанию Сочи 17.05; проекты сохранить в `C:\BoulderHighlightLab\universal\marking\`.
