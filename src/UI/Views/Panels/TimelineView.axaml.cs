@@ -36,6 +36,7 @@ public partial class TimelineView : UserControl
     /// <summary>D061 amendment 1: an edge of a followed part is being dragged.</summary>
     private bool _pressedFollow;
     private bool _pressedKeyframe;
+    private bool _pressedRouteStart;   // D083 §3
     /// <summary>D064 §2: the clip's rectangle whose volume line, point or fade handle is being dragged.</summary>
     private Control? _pressedVolume;
     private Control? _volumeHoverTarget;
@@ -72,6 +73,12 @@ public partial class TimelineView : UserControl
                 _viewModel?.SuspendFollowing();
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
         ContentScroll.SizeChanged += (_, _) => SyncViewport();
+        // D083 §1: the headers' extent grows a layout pass later (the scroll bar's pad): catch up with the tracks' offset then.
+        HeaderScroll.ScrollChanged += (_, _) =>
+        {
+            if (Math.Abs(HeaderScroll.Offset.Y - ContentScroll.Offset.Y) > 0.5) HeaderScroll.Offset = new Vector(0, ContentScroll.Offset.Y);
+            PinHeaderCorner();
+        };
 
         Ruler.PointerPressed += OnRulerPressed;
         Ruler.PointerMoved += OnRulerMoved;
@@ -83,7 +90,7 @@ public partial class TimelineView : UserControl
         TrackRows.PointerExited += (_, _) => { ClearStripHover(); if (!_pressedZone) TrackRows.Cursor = null; if (_volumeHoverTarget is { } v) { v.Cursor = null; ToolTip.SetTip(v, null); _volumeHoverTarget = null; } };
         TrackRows.PointerCaptureLost += (_, _) =>
         {
-            if (_pressedClip is not null || _pressedStrip is not null || _pressedFollow || _pressedKeyframe || _pressedVolume is not null || _pressedZone) CancelGesture();
+            if (_pressedClip is not null || _pressedStrip is not null || _pressedFollow || _pressedKeyframe || _pressedRouteStart || _pressedVolume is not null || _pressedZone) CancelGesture();
             if (_marqueeStarted) CancelMarquee();
         };
 
@@ -127,9 +134,24 @@ public partial class TimelineView : UserControl
 
     private void SyncViewport()
     {
+        // D083 §1: the headers get room for the tracks' horizontal scroll bar, else their scroll stops short at the bottom.
+        HeaderScrollPad.Height = HorizontalBarRoom(ContentScroll.Bounds.Height, ContentScroll.Viewport.Height);
         HeaderScroll.Offset = new Vector(0, ContentScroll.Offset.Y);
         _viewModel?.SetViewport(ContentScroll.Offset.X, ContentScroll.Viewport.Width);
         PinRuler(ContentScroll.Offset.Y);
+        PinHeaderCorner();
+    }
+
+    /// <summary>D083 §1: the height the tracks' scroll viewer gives to its horizontal bar (0 without one).</summary>
+    internal static double HorizontalBarRoom(double scrollHeight, double viewportHeight) =>
+        double.IsFinite(scrollHeight) && double.IsFinite(viewportHeight) ? Math.Max(0, Math.Round(scrollHeight - viewportHeight)) : 0;
+
+    /// <summary>D083 §1 (the owner: the markers' buttons were drawn over a track's buttons): the corner is moved by the headers'
+    /// own offset, so it is always at their top, even while their extent catches up with the tracks'.</summary>
+    private void PinHeaderCorner()
+    {
+        var y = HeaderScroll.Offset.Y;
+        HeaderCorner.RenderTransform = y > 0 ? new TranslateTransform(0, y) : null;
     }
 
     /// <summary>D080 amendment 2 (the owner: with ten tracks the time ruler scrolled away): the ruler, its range bar and the
@@ -139,12 +161,11 @@ public partial class TimelineView : UserControl
         var shift = offsetY > 0 ? new TranslateTransform(0, offsetY) : null;
         Ruler.RenderTransform = shift;
         RangeBar.RenderTransform = shift;
-        HeaderCorner.RenderTransform = shift;
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
-        if (e.Key == Key.Escape && (_viewModel?.IsGestureActive == true || _pressedFollow || _pressedKeyframe || _pressedVolume is not null || _pressedZone))
+        if (e.Key == Key.Escape && (_viewModel?.IsGestureActive == true || _pressedFollow || _pressedKeyframe || _pressedRouteStart || _pressedVolume is not null || _pressedZone))
         {
             CancelGesture();
             e.Handled = true;
@@ -203,6 +224,15 @@ public partial class TimelineView : UserControl
         {
             _pressedKeyframe = _viewModel.IsKeyframeDragging;
             if (_pressedKeyframe) e.Pointer.Capture(TrackRows);
+            e.Handled = true;
+            return;
+        }
+
+        // D083 §3: the blue mark of the route's start T drags along its clip.
+        if (RouteStartMarkOf(e.Source) is { } routeStart && _viewModel.BeginRouteStartDrag(routeStart.Clip, routeStart.Glyph, e.GetPosition(ContentRoot).X))
+        {
+            _pressedRouteStart = true;
+            e.Pointer.Capture(TrackRows);
             e.Handled = true;
             return;
         }
@@ -396,6 +426,11 @@ public partial class TimelineView : UserControl
             _viewModel.UpdateKeyframeDrag(e.GetPosition(ContentRoot).X);
             return;
         }
+        if (_pressedRouteStart)
+        {
+            _viewModel.UpdateRouteStartDrag(e.GetPosition(ContentRoot).X);
+            return;
+        }
         if (_pressedFollow)
         {
             _viewModel.UpdateFollowDrag(e.GetPosition(ContentRoot).X);
@@ -527,6 +562,13 @@ public partial class TimelineView : UserControl
             e.Pointer.Capture(null);
             return;
         }
+        if (_pressedRouteStart)
+        {
+            _pressedRouteStart = false;
+            _viewModel.EndRouteStartDrag();
+            e.Pointer.Capture(null);
+            return;
+        }
         if (_pressedFollow)
         {
             _pressedFollow = false;
@@ -626,6 +668,11 @@ public partial class TimelineView : UserControl
         {
             _pressedKeyframe = false;
             _viewModel?.CancelKeyframeDrag();
+        }
+        if (_pressedRouteStart)
+        {
+            _pressedRouteStart = false;
+            _viewModel?.CancelRouteStartDrag();
         }
         if (_pressedVolume is not null)
         {
@@ -750,6 +797,24 @@ public partial class TimelineView : UserControl
             if (visual is Control { Tag: "FollowLane", DataContext: TimelineClipViewModel clip } lane) return (clip, lane);
             if (visual is ItemsControl { Name: "TrackRows" }) break;
         }
+        return null;
+    }
+
+    /// <summary>D083 §3: the blue mark of a route's start under the pointer and the clip it is on.</summary>
+    private static (TimelineClipViewModel Clip, RouteStartGlyph Glyph)? RouteStartMarkOf(object? source)
+    {
+        for (var visual = source as Visual; visual is not null; visual = visual.GetVisualParent())
+        {
+            if (visual is Control { Tag: "RouteStartMark", DataContext: RouteStartGlyph glyph } mark)
+                return FindClipOf(mark) is { } clip ? (clip, glyph) : null;
+        }
+        return null;
+    }
+
+    private static TimelineClipViewModel? FindClipOf(Visual from)
+    {
+        for (var visual = from.GetVisualParent(); visual is not null; visual = visual.GetVisualParent())
+            if (visual is Control { DataContext: TimelineClipViewModel clip }) return clip;
         return null;
     }
 

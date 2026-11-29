@@ -440,8 +440,11 @@
         <ScrollViewer x:Name="HeaderScroll" Grid.Column="0" Background="{DynamicResource Surface1Brush}"
                       VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
           <StackPanel>
-            <!-- Markers (D027 §6): in the corner left of the ruler, at its height; D080 amendment 2: pinned with the ruler -->
-            <StackPanel x:Name="HeaderCorner" ZIndex="5" Background="{DynamicResource Surface1Brush}" Height="24" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="1">
+            <!-- Markers (D027 §6): in the corner left of the ruler, at its height; D080 amendment 2: pinned with the ruler.
+                 D083 §1: the corner covers the header's whole width (the rows scrolled under it do not show at its sides) and is
+                 pinned by the headers' own offset (TimelineView.PinHeaderCorner). -->
+            <Border x:Name="HeaderCorner" ZIndex="5" Background="{DynamicResource Surface1Brush}" Height="24" HorizontalAlignment="Stretch">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="1">
               <StackPanel.Styles>
                 <Style Selector="Button">
                   <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}"/>
@@ -457,6 +460,7 @@
               <Button Content="◆−" Command="{Binding RemoveMarkerCommand}" ToolTip.Tip="{x:Static l:Strings.Timeline_RemoveMarkerTip}"/>
               <Button Content="▶" Command="{Binding NextMarkerCommand}" ToolTip.Tip="{x:Static l:Strings.Timeline_NextMarkerTip}"/>
             </StackPanel>
+            </Border>
             <ItemsControl ItemsSource="{Binding Tracks}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate>
@@ -518,6 +522,9 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
+            <!-- D083 §1: as tall as the tracks' horizontal scroll bar, so the headers scroll as far as the tracks do
+                 (without it they stopped short at the bottom: the rows and the pinned corner were shifted). -->
+            <Border x:Name="HeaderScrollPad" Height="0"/>
           </StackPanel>
         </ScrollViewer>
 
@@ -652,10 +659,10 @@
                               <TextBlock Grid.Column="1" Classes="clipLabel" Classes.onSegments="{Binding HasTemplateSegments}" Text="{Binding Label}"
                                          Foreground="{DynamicResource TextPrimaryBrush}" FontSize="{DynamicResource FontSizeCaption}" Margin="2,0" VerticalAlignment="Center" HorizontalAlignment="Left"
                                          TextTrimming="CharacterEllipsis" IsHitTestVisible="False"/>
-                              <!-- D066: the clip's sound is cleaned up (D064 §5) -->
+                              <!-- D066: the clip's sound is cleaned up (D064 §5); D083 amendment 1: by its job's state, none when stopped -->
                               <Border Grid.ColumnSpan="3" IsVisible="{Binding HasCleanup}" IsHitTestVisible="False" Background="#B0263238"
                                       CornerRadius="2" Padding="3,0" Margin="0,2,4,0" HorizontalAlignment="Right" VerticalAlignment="Top">
-                                <TextBlock Text="{x:Static l:Strings.Timeline_CleanupBadge}" Foreground="{DynamicResource AccentTextBrush}" FontSize="{DynamicResource FontSizeCaption}"/>
+                                <TextBlock Text="{Binding CleanupBadge}" Foreground="{DynamicResource AccentTextBrush}" FontSize="{DynamicResource FontSizeCaption}"/>
                               </Border>
                               <!-- D030 §7 (Q12): while the clip is slipped, its planned Source In / Out over the clip -->
                               <Border Grid.ColumnSpan="3" IsVisible="{Binding IsSlipping}" IsHitTestVisible="False"
@@ -737,8 +744,9 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                               <DataTemplate>
+                                <!-- D083 §3: the mark drags (TimelineView.OnTracksPressed → BeginRouteStartDrag). -->
                                 <Panel Tag="RouteStartMark" Width="9" Height="36" Margin="-4,0,0,0" Background="#01000000"
-                                       ToolTip.Tip="{Binding Tip}">
+                                       Cursor="SizeWestEast" ToolTip.Tip="{Binding Tip}">
                                   <Border Width="3" Background="#29B6F6" HorizontalAlignment="Center"/>
                                   <Border Classes="fitCap" Width="9" Height="6" Background="#29B6F6" VerticalAlignment="Bottom"/>
                                 </Panel>

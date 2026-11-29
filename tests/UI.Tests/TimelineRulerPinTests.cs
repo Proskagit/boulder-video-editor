@@ -28,4 +28,25 @@ public sealed class TimelineRulerPinTests
             Path.GetDirectoryName(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar))))))!, "src", "UI", "Views", "Panels", "TimelineView.axaml.cs"));
         Assert.Contains("PinRuler(ContentScroll.Offset.Y)", code);
     }
+
+    /// <summary>D083 §1 (the owner, v1.15.0: the markers' buttons were drawn over a track's buttons): the headers scroll as far as the
+    /// tracks (a pad as tall as the tracks' horizontal scroll bar ends them), the corner covers the header's whole width and is
+    /// pinned by the headers' own offset.</summary>
+    [Fact]
+    public void The_headers_scroll_as_far_as_the_tracks_and_the_corner_covers_their_width()
+    {
+        var all = Timeline().Descendants().ToList();
+        var corner = all.Single(e => Attr(e, "Name") == "HeaderCorner");
+        Assert.Equal("Stretch", Attr(corner, "HorizontalAlignment"));
+        Assert.NotNull(Attr(corner, "Background"));
+        var headers = all.Single(e => Attr(e, "Name") == "HeaderScroll").Elements().Single();
+        Assert.Equal("HeaderScrollPad", Attr(headers.Elements().Last(), "Name"));
+
+        Assert.Equal(12, AiVideoEditor.UI.Views.Panels.TimelineView.HorizontalBarRoom(300, 288));
+        Assert.Equal(0, AiVideoEditor.UI.Views.Panels.TimelineView.HorizontalBarRoom(300, 300));
+        Assert.Equal(0, AiVideoEditor.UI.Views.Panels.TimelineView.HorizontalBarRoom(double.NaN, 288));
+        var code = File.ReadAllText(Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(
+            Path.GetDirectoryName(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar))))))!, "src", "UI", "Views", "Panels", "TimelineView.axaml.cs"));
+        Assert.Contains("var y = HeaderScroll.Offset.Y;", code);
+    }
 }

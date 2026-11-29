@@ -479,6 +479,10 @@ public interface ITimelineEditService
     /// the value, an overlap of the lilac with the green or the orange is refused with a message; no change → no step.</summary>
     TimelineEditResult EditOverlayStrip(Guid videoClipId, OverlayStripHandle handle, long frameDelta, Guid? routeId = null);
 
+    /// <summary>D083 §3: the start <c>T</c> of an anchored route area moved by its blue mark to the timeline frame <paramref name="t"/>
+    /// (stopped inside the clip and the area's green); only <c>T</c> moves, with an orange its end. One Undo step.</summary>
+    TimelineEditResult MoveRouteStart(Guid videoClipId, Guid templateId, MediaTime t);
+
     /// <summary>What <see cref="EditOverlayStrip"/> would do now, for the drag's preview: the planned segments and, when
     /// the release would be refused, why. Null when there is nothing to drag (no such segment, not a video clip).</summary>
     OverlayStripPreview? PreviewOverlayStrip(Guid videoClipId, OverlayStripHandle handle, long frameDelta, Guid? routeId = null);

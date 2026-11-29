@@ -40,6 +40,11 @@ public sealed partial class TimelineClipViewModel : ViewModelBase
     /// §5) — a badge on the rectangle.</summary>
     [ObservableProperty] private bool _hasCleanup;
 
+    /// <summary>D083 amendment 1 (the owner: «Очистка» stayed after the processing was stopped): the badge's text by the job's state
+    /// — «Очистка» (done, or no state known), «Очистка 45 %», «Очистка…» (waiting), «Очистка ✕» (failed); a stopped clean-up shows
+    /// no badge (<see cref="HasCleanup"/> false).</summary>
+    [ObservableProperty] private string _cleanupBadge = Localization.Strings.Timeline_CleanupBadge;
+
     /// <summary>What the rectangle shows: the name, with the link mark when linked.</summary>
     public string Label => IsLinked ? "🔗 " + Name : Name;
 

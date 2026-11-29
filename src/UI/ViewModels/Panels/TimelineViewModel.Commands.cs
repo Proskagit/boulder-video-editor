@@ -79,6 +79,7 @@ public sealed partial class TimelineViewModel
             CancelGesture();
             CancelFollowDrag();
             CancelKeyframeDrag();
+            CancelRouteStartDrag();
             CancelVolumeDrag();   // D064 §2: the values before the drag come back
         }
         OnPropertyChanged(nameof(IsEditingAllowed));

@@ -12882,3 +12882,114 @@ with the exe files rebuilt on the DLLs.
 
 The frame on the GPU (FU-PV.1); hardware decoding in the export; decoding only the visible crop of a source; the transition's motion in
 the Preview's bound; a Preview zoom beyond the window; any change of the export's bytes.
+
+## D083 — v1.15.1: the owner's three remarks on v1.15.0 — the markers' corner, the sound queue, dragging `T` *(set by the owner on 2026-11-29)*
+
+**Status: implemented 2026-11-29 (§3 after the owner's answers 1 A, 2 A the same day); accepted by the owner on 2026-11-29** (his check of 1.15.3, amendments 1–2 included; CI green; PR #94 merged, `834526e`; recorded in Step 0 of Phase 63). The owner's remarks
+from his check of v1.15.0 on his project «25.11.26» (a copy). Branch `fix/v1.15-owner-remarks` from `main` `a660e98`. **No format
+change** (`project.json` v30; the user's settings unchanged). D082 is reserved for Phase 63 (the universal highlights, its own
+branch). Manual plan: `docs/V1151_MANUAL_TEST_PLAN.md`.
+
+### 1. The markers' buttons drawn over a track's buttons (the owner's screenshot: «◀ ◆+ ◆− ▶» over V2's neighbour)
+
+**The cause:** not a keyframes' pop-up — it is the markers' corner of D027 §6, pinned with the time ruler by D080 amendment 2. The
+headers' and the tracks' scroll viewers have the same height, but the tracks' one gives the bottom to its horizontal scroll bar
+(`AllowAutoHide="False"`, D057 §3.10): the tracks scroll that much further. Scrolled to the bottom, the headers' offset was clamped
+short of the tracks' (by the bar's ≈ 12–16 px) while the corner was moved by the tracks' offset — the corner hung that far below the
+headers' top, over the next row of buttons, and the rows above it showed through; the headers were also that much off their tracks.
+The corner, a centred panel as wide as its four buttons, let the scrolled rows show at its sides too.
+
+**The fix (`TimelineView`):** the headers end with a pad as tall as the tracks' horizontal bar (`HeaderScrollPad`,
+`HorizontalBarRoom` = the tracks' viewer height − its viewport's height, 0 without a bar), so both scroll equally far; when the
+pad's layout catches up a pass later, the headers take the tracks' offset again (`HeaderScroll.ScrollChanged`); the corner is moved
+by **the headers' own offset** (`PinHeaderCorner`) and covers the header's whole width. Independent of the tracks' height (all 44 px
+today) and of their number. A side effect, wanted: the mouse wheel over the headers no longer scrolls them alone out of line with
+their tracks (they are put back at once) — the tracks scroll by the wheel over the tracks, as before.
+
+### 2. Sound jobs «в очереди» for ever (the owner: «Обработка звука 0 % · +16», 17 lines of one file)
+
+**The cause:** the toolbar's queue (`AudioProcessingCoordinator.ActivityQueue`, D078 amendment 4) listed every job's state the
+coordinator ever kept (`_jobs` — a memory of results by file and setting, never pruned), not the jobs the project needs. A slider
+of «Шумоподавление» / «Улучшение речи» (0–100) dragged across values changes the clip at every step: each value was a job (the
+start delay of 600 ms runs only the last one), and every passed-through value stayed «в очереди» for ever; the badge never went
+away. Reproduced exactly by the regression test: a drag through 16 values → 17 lines before the fix, 1 after. The Preview's
+snapshot rebuild on a seek does not create jobs (it only reads `Analyses`); the playhead's move was the moment the owner noticed.
+
+**The fix:** the queue lists the running job (unless it is already stopped — by the user or because nobody needs it — and only
+winding down) and the jobs **the project needs now**, each once, in their running order (`NeededJobs` = the clean-ups, then the
+speech) whose state is «Waiting»; done, cancelled and failed ones are not listed. The states of the other settings stay in memory
+(going back to a computed setting reuses its result at once, as before). Test
+`AudioProcessingCoordinatorTests.The_badge_queue_lists_only_the_jobs_still_needed_and_empties_when_done`.
+
+### 3. Dragging the route's start `T` without holds — what exists, the proposal, the owner's questions
+
+**What exists.** `T` is a route area's start (D048 §3.4, D056 §4): `TemplateClip.RouteStart` (a «Боулдер» anchored to a video
+clip), else the orange's end; drawn as the blue mark on the clip (`RouteStartGlyph`, editor only), read by the FIT calibration
+(D056 §4), the summary board, the events' windows (D078). It is moved today only (a) by the orange's end / body (D074 amendment 1 —
+needs the holds and their animation), (b) by «Разложить вступление и финал» from the playhead (D048 §3.4 — refused without holds,
+`Layout_NoHolds`), (c) by the FIT (D051 / D056) and by the lift-off of D078 (setting «Притягивать начало трассы к отрыву», within 3 s;
+the magnet works on the orange's end only). The blue mark itself does not drag.
+
+**The proposal:** the blue mark drags along its clip like the strip's handles (a ↔ cursor, frame-exact, inside the clip and the
+route's green, Esc cancels, one Undo step, the Preview / export unchanged except what follows from `T`); with an orange its end moves
+with `T` exactly as dragging the orange's end today (D074 amendment 1). Questions to the owner:
+
+- **Q1 — what follows `T`:** **A** — only `T` (the green, the lilac, the plate stay); **B** — the green's start follows `T` as at the
+  layout and at the lift-off's snap (`T − 7 s`, shorter at the clip's start), the green's end and the lilac stay; **C** — the whole
+  area (green and lilac) moves with `T`. *(Recommended: B — the same as the lift-off's snap of D078.)*
+- **Q2 — the magnet while dragging:** **A** — `T` sticks to the lift-offs found nearby (with «Притягивать начало трассы к отрыву» on,
+  as the orange's end) and to the playhead; **B** — to the playhead only. *(Recommended: A.)*
+
+**The owner's answers (2026-11-29): Q1 A, Q2 A.** Implemented:
+- **The edit** (`ITimelineEditService.MoveRouteStart(videoClipId, templateId, t)`): the area's `T` moved to the timeline frame `t`,
+  stopped at `max(Vs, Ps) ≤ T ≤ min(Ve − 1, S or Pe)` (the green without the lilac; the template's own span when it has no route);
+  only `T` changes (`SetRouteStartsCommand`, every «Боулдер» part of the route alike); the bounds, the status and the plate stay. A
+  route with an orange: the orange's end moves to `t` (`EditOverlayStrip(OrangeEnd)` — its limits, `T` with it). Locked tracks
+  refuse with the usual message; the same `T` — no step; otherwise one Undo step.
+- **The gesture** (`TimelineViewModel.Begin/Update/End/CancelRouteStartDrag`, `TimelineView`): a press on the blue mark (a ↔ cursor;
+  the tooltip says it drags) captures the pointer; the mark follows frame by frame, stopped where the edit stops it (the green
+  without an orange, else the clip), the text over the clip shows
+  «Начало трассы (T) → время»; it sticks within the snap tolerance to the playhead and — with «Притягивать начало трассы к отрыву»
+  on — to the lift-offs of the clip's video (`AttemptEventsService.LiftOffsAround`, as the orange's end); the release is the edit;
+  Esc, a lost capture or an export's lock cancel (the mark back). A press without a move edits nothing. Not editable (an export
+  running, the clip's track locked): the press is the clip's, as before.
+- A dragged `T` counts as a change by hand and moves the climb's FIT mark — amendment 2 (§5). With a split area the green's limit is
+  the route's first part.
+- Tests: `RouteStartTests` (only `T` moves, its limits, Undo, no change; with an orange; a locked area) and
+  `RouteStartMarkUiTests.The_blue_mark_drags_T_and_sticks_to_the_playhead`. The lift-off magnet's path is the orange's end's
+  (`LiftOffSnap`), not tested again with analyses.
+
+### 4. Amendment 1 (the owner's check of 1.15.2, 2026-11-29): «Очистка» stayed on the clips after the processing was stopped
+
+The clip's badge «Очистка» (D066) showed only that the clip has a clean-up setting, whatever its job's state: stopped by «Остановить»
+(the original sound plays) it stayed, as if something still went on. Now the badge follows the job (`TimelineViewModel.ShowCleanupBadge`,
+refreshed on `AudioProcessingCoordinator.StatusChanged`): **none** once the clean-up is stopped; «Очистка 45 %» while it runs;
+«Очистка…» while it waits; «Очистка ✕» when it failed (the reason in the Inspector, as before); «Очистка» when done (the cleaned
+sound plays) or when no job is known (no coordinator, a missing file). «Повторить» brings it back. The setting itself is unchanged.
+Test `AudioProcessingCoordinatorTests.The_timelines_clean_up_badge_follows_the_job_and_goes_when_stopped`.
+
+### 5. Amendment 2 (the owner, 2026-11-29): a moved `T` is a correction by hand
+
+The owner: moving `T` is the user's correction of the route's start, made to correct the FIT's accumulated offset — it counts as a
+change by hand. So:
+- **The area keeps it.** `FitAreaLayout` keeps the `T` it was laid out with (`RouteStart`, optional in `project.json` as
+  `fitLayout.routeStartTicks` — **no version change**: a v30 file of 1.15.1 or older reads as before, an older build ignores the
+  field). An area whose `T` differs from it is «changed by hand» (`FitAreaLayout.ChangedByHand`) like one whose bounds differ: a new or
+  cleared `Z` does not lay it out again (D056 §2), the video's lift-off and fall do not refine it (D078 §3). The FIT's own layouts and
+  D078's refinement write their `T` into the layout. An area of an older file (no `T` in its layout) is judged by its bounds as before.
+  Every other action that sets `T` by hand counts alike: the orange's end / body dragged (D074 amendment 1) and «Разложить вступление
+  и финал» (D048 §3.4). A new `Z` lays an untouched area of an older file out once more to record its `T` (the same step).
+- **The calibration learns it.** Dragging `T` on a FIT area without an orange moves the FIT mark of its climb to `T` in the same Undo
+  step, when the mark is active, not linked to holds and on the area's video — as «Переместить метку» (D051 §5.6: `positionChangedAt`
+  set when its frame changes, so the next save gives the calibration the observation). **Amends D051 §4.3** («moving `T` never moves
+  the mark») for the area's own climb. A mark linked to the route's holds already follows the orange's end (D051 §4.2); one on another
+  video or declined is not touched.
+- Tests: `RouteStartTests.Dragging_T_on_a_fit_area_moves_its_mark_and_a_new_Z_keeps_it`,
+  `AttemptEventsEditTests.An_area_whose_T_was_moved_by_hand_is_left_as_it_is`,
+  `FitLayoutPersistenceTests.A_layouts_T_survives_a_save_open_save_and_is_absent_when_unknown`; `FitAreaRelayoutTests` expects the `T`
+  in the relayout.
+
+### Out of scope
+
+A pop-up of the markers' buttons, other changes of the headers; pruning the in-memory results of unused sound settings; anything of
+Phase 63 (D082).

@@ -457,6 +457,9 @@
   <data name="Layout_NoHolds" xml:space="preserve">
     <value>Mark the route's holds on this clip first.</value>
   </data>
+  <data name="RouteStart_NoArea" xml:space="preserve">
+    <value>This route start has no route area on the clip.</value>
+  </data>
   <data name="Layout_OutsideClip" xml:space="preserve">
     <value>Put the playhead at the start of the climb, inside the clip.</value>
   </data>
