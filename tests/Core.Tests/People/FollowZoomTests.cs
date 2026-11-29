@@ -225,6 +225,34 @@ public class FollowZoomTests
     }
 
     [Fact]
+    public void A_cropped_clip_follows_the_person_inside_its_window_even_with_another_as_near_outside()
+    {
+        // D080 amendment 2 (the owner's project): two people about as near — one inside the square, one outside — stayed «pick a
+        // climber»; only the one inside counts.
+        var clip = RightSquare();                                                           // the window: x 0.4375–1
+        var frames = Enumerable.Range(0, 101).Select(i => new[] { Person(0.2, 0.5, w: 0.15, h: 0.3, colour: 0), Person(0.7, 0.5, w: 0.15, h: 0.3, colour: 12) }).ToArray();
+        var resolution = FollowResolution.For(clip, FollowSettings.Whole(), Tracks(frames), Landscape, Source4K);
+        Assert.Equal(FollowState.Following, resolution.State);
+        Assert.InRange(resolution.Parts[0].Trajectory!.Points.First(p => p.IsSeen).Anchor!.Value.X, 0.6, 0.8);
+    }
+
+    [Fact]
+    public void On_a_cropped_clip_a_climber_who_walks_in_later_is_followed_chosen_automatically()
+    {
+        // Nobody in the first 5 s, then two people of about the same size: the most prominent where somebody is first seen.
+        var frames = Enumerable.Range(0, 101).Select(i => i < 50 ? Array.Empty<PersonDetection>()
+            : new[] { Person(0.3, 0.5, w: 0.15, h: 0.32, colour: 0), Person(0.7, 0.5, w: 0.15, h: 0.3, colour: 12) }).ToArray();
+        var clip = RightSquare();
+        clip.Crop = new CropRect(0.1, 0, 0.1, 0);                                             // a cropped clip (both inside)
+        var resolution = FollowResolution.For(clip, FollowSettings.Whole(), Tracks(frames), Landscape, Source4K);
+        Assert.Equal(FollowState.Following, resolution.State);
+        Assert.True(resolution.Parts[0].AutoChosen);
+        // An uncropped clip keeps D061's rule: two as near — the user picks.
+        var whole = new VideoClip { MediaAssetId = Guid.NewGuid(), Duration = MediaTime.FromSeconds(10), SourceOut = MediaTime.FromSeconds(10), Scale = 1.5 };
+        Assert.Equal(FollowState.NeedsTarget, FollowResolution.For(whole, FollowSettings.Whole(), Tracks(frames), Landscape, Source4K).State);
+    }
+
+    [Fact]
     public void Two_cropped_halves_follow_each_their_own_climber()
     {
         var left = RightSquare();

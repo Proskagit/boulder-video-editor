@@ -60,6 +60,52 @@ public static class CanvasSnap
         return new CanvasSnapResult(result, edges);
     }
 
+    /// <summary>
+    /// D080 amendment 2 (the owner: cropped clips side by side): Move snaps on each axis the canvas edges did not take — the
+    /// picture's left edge, centre or right edge (top, centre, bottom) onto the canvas's centre line or onto an edge or the
+    /// centre line of another picture shown on the frame (<paramref name="others"/>, their bounds on the canvas), the nearest
+    /// within <paramref name="threshold"/>. Returns the snapped position and the guide lines it landed on (canvas pixels).
+    /// </summary>
+    public static (VisualProperties Visual, double? GuideX, double? GuideY) MoveToGuides(FrameSize canvas, FrameSize source, VisualProperties raw,
+        double threshold, IReadOnlyList<RectD> others, bool snapX = true, bool snapY = true)
+    {
+        if (!(threshold > 0) || !canvas.IsValid || !source.IsValid) return (raw, null, null);
+        var b = CompositionMath.Layout(canvas, source, raw).Bounds;
+        var xs = new List<double> { canvas.Width / 2.0 };
+        var ys = new List<double> { canvas.Height / 2.0 };
+        foreach (var o in others)
+        {
+            xs.AddRange(new[] { o.X, o.X + o.Width / 2, o.Right });
+            ys.AddRange(new[] { o.Y, o.Y + o.Height / 2, o.Bottom });
+        }
+        static (double Shift, double Guide)? Nearest(double[] own, List<double> guides, double threshold)
+        {
+            (double Shift, double Guide)? best = null;
+            foreach (var line in own)
+                foreach (var guide in guides)
+                {
+                    var shift = guide - line;
+                    if (Math.Abs(shift) <= threshold && (best is null || Math.Abs(shift) < Math.Abs(best.Value.Shift))) best = (shift, guide);
+                }
+            return best;
+        }
+        var result = raw;
+        double? gx = null, gy = null;
+        if (snapX && Nearest(new[] { b.X, b.X + b.Width / 2, b.Right }, xs, threshold) is { } x)
+        {
+            result = result with { PositionX = raw.PositionX + x.Shift };
+            gx = x.Guide;
+        }
+        if (snapY && Nearest(new[] { b.Y, b.Y + b.Height / 2, b.Bottom }, ys, threshold) is { } y)
+        {
+            result = result with { PositionY = raw.PositionY + y.Shift };
+            gy = y.Guide;
+        }
+        if (Math.Abs(result.PositionX) > ClipPropertyLimits.MaxPositionMagnitude || Math.Abs(result.PositionY) > ClipPropertyLimits.MaxPositionMagnitude)
+            return (raw, null, null);
+        return (result, gx, gy);
+    }
+
     /// <summary>The scale snapped (Scale around the centre): the picture edge nearest its canvas edge, within
     /// <paramref name="threshold"/> canvas pixels, lands exactly on it.</summary>
     public static CanvasSnapResult Scale(FrameSize canvas, FrameSize source, VisualProperties raw, double threshold)

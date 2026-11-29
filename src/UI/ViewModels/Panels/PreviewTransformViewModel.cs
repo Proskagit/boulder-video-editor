@@ -140,6 +140,11 @@ public sealed partial class PreviewTransformViewModel : ViewModelBase
     /// <summary>D063 §B: the canvas edges the running gesture snapped the picture to (the overlay highlights them).</summary>
     [ObservableProperty] private CropEdges _snappedEdges;
 
+    /// <summary>D080 amendment 2: the guide lines (canvas pixels) a Move snapped to — the canvas's centre, another picture's edge
+    /// or centre; null — none.</summary>
+    [ObservableProperty] private double? _snapGuideX;
+    [ObservableProperty] private double? _snapGuideY;
+
     private readonly TransformKeyframeEditor _keyframes;
 
     /// <summary>Another mode of the Preview takes its clicks now (the hold markup, the climber's pick); set by the main window.</summary>
@@ -440,6 +445,9 @@ public sealed partial class PreviewTransformViewModel : ViewModelBase
         public required PointD Pointer { get; init; }
         public CropEdges Handle { get; init; }
 
+        /// <summary>D080 amendment 2: the other pictures' bounds a Move snaps to (computed once per gesture).</summary>
+        public IReadOnlyList<RectD>? Others { get; set; }
+
         /// <summary>FollowOffset: the clip's Follow at the start and the dragged part.</summary>
         public FollowSettings? StartFollow { get; init; }
         public int FollowPart { get; init; }
@@ -473,6 +481,7 @@ public sealed partial class PreviewTransformViewModel : ViewModelBase
             Start = target.Visual, Target = target, Pointer = pointer, Handle = side, StartText = TextProperties.Of(text)
         };
         SnappedEdges = CropEdges.None;
+        SnapGuideX = SnapGuideY = null;
         OnPropertyChanged(nameof(IsGestureActive));
         OnPropertyChanged(nameof(GestureKind));
         OnPropertyChanged(nameof(GestureHandle));
@@ -554,6 +563,7 @@ public sealed partial class PreviewTransformViewModel : ViewModelBase
         };
         _gesture = gesture;
         SnappedEdges = CropEdges.None;
+        SnapGuideX = SnapGuideY = null;
         ShowGestureValues(gesture.Start);
         OnPropertyChanged(nameof(IsGestureActive));
         OnPropertyChanged(nameof(GestureKind));
@@ -614,6 +624,32 @@ public sealed partial class PreviewTransformViewModel : ViewModelBase
         Apply(g, next);
     }
 
+    /// <summary>D080 amendment 2: the bounds on the canvas of the other pictures shown on the target's frame (visible video and
+    /// image tracks, where Follow places them) — the guides a Move snaps to.</summary>
+    private IReadOnlyList<RectD> OtherPictures(TransformTarget target)
+    {
+        var project = _projects.Current;
+        var playhead = Playhead();
+        var frame = playhead.ToFrameFloor(project.Settings.FrameRate);
+        var result = new List<RectD>();
+        foreach (var track in project.Timeline.VideoTracks.Where(t => !t.IsHidden))
+            foreach (var clip in track.Clips.Where(c => c.Id != target.Clip.Id && c is VideoClip or ImageClip && playhead >= c.TimelineStart && playhead < c.TimelineEnd))
+            {
+                if (VisualProperties.Of(clip) is not { } visual) continue;
+                if (clip is VideoClip { Keyframes: not null } keyed) visual = VisualProperties.At(keyed, _keyframes.SourceAt(keyed, frame))!.Value;
+                if (clip is VideoClip { Follow: not null } video && FollowAt is { } followAt)
+                {
+                    var rate = project.Settings.FrameRate;
+                    var source = HoldAnimationRule.SourceTimeAt(video.TimelineStart, video.SourceIn, video.Speed, playhead.ToFrameFloor(rate), rate);
+                    if (followAt(video, source) is { } follow) visual = follow.Visual;
+                }
+                var asset = clip is MediaBackedClip m ? project.MediaAssets.FirstOrDefault(a => a.Id == m.MediaAssetId) : null;
+                if (PlaybackSnapshotBuilder.DisplaySize(asset?.Metadata) is not { } size) continue;
+                result.Add(CompositionMath.Layout(Canvas, size, visual).Bounds);
+            }
+        return result;
+    }
+
     /// <summary>The corner opposite <paramref name="corner"/>.</summary>
     private static CropEdges Opposite(CropEdges corner) =>
         (corner.HasFlag(CropEdges.Left) ? CropEdges.Right : CropEdges.Left) | (corner.HasFlag(CropEdges.Top) ? CropEdges.Bottom : CropEdges.Top);
@@ -627,15 +663,29 @@ public sealed partial class PreviewTransformViewModel : ViewModelBase
     private VisualProperties Snap(Gesture g, VisualProperties raw)
     {
         var edges = CropEdges.None;
-        if (g.Target is { Source: { } source, IsText: false, FollowPart: null } && g.Kind is TransformGestureKind.Move or TransformGestureKind.Scale)
+        double? guideX = null, guideY = null;
+        // D080 amendment 2: a cropped followed clip's window moves (and snaps) as a picture does.
+        var window = g.Kind == TransformGestureKind.Move && g.Target is { FollowPart: not null } && Core.People.FollowCropCamera.IsCropMode(g.Target.Visual);
+        if (g.Target is { Source: { } source, IsText: false } && (g.Target.FollowPart is null || window) && g.Kind is TransformGestureKind.Move or TransformGestureKind.Scale)
         {
             var snapped = g.Kind == TransformGestureKind.Move
                 ? CanvasSnap.Move(Canvas, source, raw, SnapThresholdCanvas())
                 : CanvasSnap.ScaleFromAnchor(Canvas, source, g.Start, raw, SnapThresholdCanvas());
             raw = snapped.Visual;
             edges = snapped.Edges;
+            if (g.Kind == TransformGestureKind.Move)
+            {
+                var snapX = !edges.HasFlag(CropEdges.Left) && !edges.HasFlag(CropEdges.Right);
+                var snapY = !edges.HasFlag(CropEdges.Top) && !edges.HasFlag(CropEdges.Bottom);
+                (raw, guideX, guideY) = CanvasSnap.MoveToGuides(Canvas, source, raw, SnapThresholdCanvas(), g.Others ??= OtherPictures(g.Target), snapX, snapY);
+            }
         }
-        if (_gesture == g) SnappedEdges = edges;
+        if (_gesture == g)
+        {
+            SnappedEdges = edges;
+            SnapGuideX = guideX;
+            SnapGuideY = guideY;
+        }
         return raw;
     }
 
@@ -794,6 +844,7 @@ public sealed partial class PreviewTransformViewModel : ViewModelBase
         if (_gesture is null) return;
         _gesture = null;
         SnappedEdges = CropEdges.None;
+        SnapGuideX = SnapGuideY = null;
         OnPropertyChanged(nameof(IsGestureActive));
         OnPropertyChanged(nameof(GestureKind));
         OnPropertyChanged(nameof(GestureHandle));

@@ -12475,7 +12475,7 @@ but still taking the list's 16 px spacing, one per hidden section. A category pa
 
 ## D080 — Phase 61: Follow keeps the climber at a scale; the Inspector's sections in the owner's order *(set by the owner on 2026-11-24)*
 
-**Status: implemented 2026-11-24, amendment 1 2026-11-29 — waiting for the owner's manual check** (the answers to §6 below; `docs/PHASE61_MANUAL_TEST_PLAN.md`). The scope set by
+**Status: implemented 2026-11-24, amendments 1–2 2026-11-29 — waiting for the owner's manual check** (the answers to §6 below; `docs/PHASE61_MANUAL_TEST_PLAN.md`). The scope set by
 the product owner on 2026-11-24. Branch `feat/phase-61-follow-zoom` from `main` `79bf086`. `project.json` **v29 → v30** (one new
 field of a followed part, §3.4).
 
@@ -12676,6 +12676,36 @@ Tests: `FollowZoomTests` (rewritten for the zoom; the crop camera: the window st
 the zoom in the crop, two cropped halves), `FollowScaleUiTests` (whole percent, 120 %, only inside the part, a whole clip binds anew),
 `PreviewTransformUiTests` (the wheel's zoom; drag / Alt + drag on a cropped part), `InspectorSectionOrderTests` (the rail = the
 sections), `ExplorerDropTests`, `Phase61AmendmentTests`.
+
+### Amendment 2 — the owner's check of 1.14.1 (2026-11-29)
+
+**Why Follow did nothing on the two cropped clips** (his project «25.11.26», inspected read-only on a copy with the cached people
+analyses): both parts were «several people — pick one» (`NeedsTarget`): at the part's start nobody, or two people about as near, were
+counted over the whole frame, so the camera kept the clip's framing and Alt + drag had no part to move (not old settings: the parts
+had no pick). **Decided:** on a **cropped** clip only the people inside its window count (`FollowTarget.AutoTrack` / `Prominent` with
+the crop as the region); when two there are about as near, or nobody is there at the part's start, the most prominent where somebody
+is first seen is followed, **marked chosen automatically** (the status says so; «Выбрать скалолаза» picks another). Measured on the
+copy: both clips follow (the climber seen 64 % and 73 % of the part), the crop moves with him. An uncropped clip keeps D061's rule
+(several as near — the user picks).
+
+**The magnet pulled V3 and the texts to the left:** in that project V3 had been moved under V1 with ▲▼ (its Order 0) — and «the main
+track» was «the lowest video track», so the magnet closed V3's gaps and carried the texts of V4 / V5 that start inside its clips.
+**Decided:** the main track is the sequence's **first video track — the V1 it was made with** (`Sequence.MainVideoTrack`), wherever ▲▼
+put it in the layer order (▲▼ change a track's Order, never its place in the list); every user of «the main track» (the magnet, the
+trims that ripple there, a drag onto it, the cut at the playhead, the emptied tracks never removed) reads it. Other tracks have no
+magnet (test `A_track_moved_below_V1_is_not_the_main_track_and_the_magnet_leaves_it_and_the_texts_over_it`). Should V1 itself be
+deleted, the next track of the list becomes the main one (recorded; never the case in the owner's projects so far).
+
+**Snapping on the canvas** (the owner: cropped clips side by side): Move snaps, on each axis the canvas edges did not take, the
+picture's left edge, centre or right edge (top, centre, bottom) onto the canvas's centre line or onto an edge or the centre line of
+another picture shown on the frame (where Follow places it), the nearest within the threshold (`CanvasSnap.MoveToGuides`); the Preview
+draws the guide line. A cropped followed clip's window snaps the same way.
+
+**The time ruler pinned** (the owner: with many tracks it scrolled away): the ruler, its In / Out bar and the markers' corner are moved
+down by the vertical scroll (`TimelineView.PinRuler`) — always at the top, over the tracks, under the playhead, still taking the clicks.
+
+Tests: `FollowZoomTests` (inside the window, a climber walking in later; an uncropped clip still waits for a pick),
+`Phase61AmendmentTests` (V3 under V1), `CanvasGuideSnapTests`, `TimelineRulerPinTests`.
 
 **Step 1 done (2026-11-24): the Inspector's order (§2).** `InspectorView.axaml` reordered (a clip: frame, the text sections,
 people, holds, training, fit, color, timing, audio, clip; a group: frame, holds, color, audio); the rail's lit group is now the one

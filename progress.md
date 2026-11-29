@@ -2,6 +2,15 @@
 
 ## Current phase
 
+**D080 amendment 2 (the owner's check of 1.14.1, 2026-11-29)** on PR #92: Follow on the owner's two cropped clips was «pick a
+climber» (people outside the window counted) — on a cropped clip only the people inside its window count and the most prominent
+(where somebody is first seen) is chosen automatically (verified read-only on a copy of «25.11.26» with the cached analyses: both
+follow); the main track = the project's V1 (`Sequence.MainVideoTrack`), not the lowest by ▲▼ (V3 had been moved under V1 — the magnet
+pulled it and the texts); Move snaps to the canvas centre and to the other pictures' edges / centres (guide lines); the time ruler
+pinned while the tracks scroll. Review PASS WITH NOTES. Gates (2026-11-29): Debug / Release `--no-incremental -warnaserror` 0 / 0,
+`git diff --check` clean; Debug and Release + `AIVE_HEAVY_TESTS=1`: Vision 38, Project 789, Core 2 044, Export 153, Rendering 290,
+UI 1 395, Timeline 1 277, Video 439 (+2 skips), ExportEndToEnd 191 = 6 616. Portable `artifacts/portable/BoulderVideoEditor-1.14.2-win-x64`.
+
 **D080 amendment 1 (the owner's check of 1.14.0, 2026-11-29)** on the same branch / PR #92: «Масштаб, %» = the zoom over the
 starting frame (whole percent, sliders, 120 % by default, gentler: compensation 0.6, σ × 4, a 3 s median), the scale only on the blue
 part, a whole-clip Follow binds its climber anew, a 1.5 s entry glide, the rail in the sections' order (Клип last), Follow on a cropped

@@ -6,6 +6,7 @@ using AiVideoEditor.UI.ViewModels.Panels;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -128,6 +129,17 @@ public partial class TimelineView : UserControl
     {
         HeaderScroll.Offset = new Vector(0, ContentScroll.Offset.Y);
         _viewModel?.SetViewport(ContentScroll.Offset.X, ContentScroll.Viewport.Width);
+        PinRuler(ContentScroll.Offset.Y);
+    }
+
+    /// <summary>D080 amendment 2 (the owner: with ten tracks the time ruler scrolled away): the ruler, its range bar and the
+    /// markers' corner are moved down by the vertical scroll — always at the top, over the tracks, still taking the clicks.</summary>
+    internal void PinRuler(double offsetY)
+    {
+        var shift = offsetY > 0 ? new TranslateTransform(0, offsetY) : null;
+        Ruler.RenderTransform = shift;
+        RangeBar.RenderTransform = shift;
+        HeaderCorner.RenderTransform = shift;
     }
 
     protected override void OnKeyDown(KeyEventArgs e)

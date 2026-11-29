@@ -83,4 +83,35 @@ public sealed class Phase61AmendmentTests : IDisposable
         _t.EndGesture();
         Assert.Equal((193L, 293L), Span(clip));
     }
+
+    [Fact]
+    public void A_track_moved_below_V1_is_not_the_main_track_and_the_magnet_leaves_it_and_the_texts_over_it()
+    {
+        // D080 amendment 2 (the owner's project 25.11.26): V3 moved under V1 with ▲▼; the magnet turned on pulled its clips and
+        // the texts over them to the left.
+        _projects.Current.Timeline.MagneticMainTrack = false;
+        Assert.True(_edit.AddClip(Asset(500, audio: false).Id).Success);               // V1: 0–500
+        var v1 = _projects.Current.Timeline.VideoTracks[0];
+        var v3 = new Track { Type = TrackType.Video, Name = "V3", Order = 1 };
+        _projects.Current.Timeline.VideoTracks.Add(v3);
+        _projects.NotifyTimelineChanged();
+        Assert.True(_edit.AddClip(Asset(100, audio: false).Id, v3.Id, F(300)).Success);
+        var side = v3.Clips.Single();
+        Assert.True(_edit.AddTextClip(F(320)).Success);                                   // a text over the V3 clip, on its own track
+        var text = _projects.Current.Timeline.VideoTracks.SelectMany(t => t.Clips).OfType<TextClip>().Single();
+        Assert.True(_edit.MoveTrack(v3.Id, -1).Success);                                  // V3 under V1
+        Assert.True(v3.Order < v1.Order);
+        Assert.Same(v1, _projects.Current.Timeline.MainVideoTrack);
+
+        Assert.True(_edit.SetMagneticMainTrack(true).Success);
+        Assert.Equal((300L, 400L), Span(side));
+        Assert.Equal(320L, text.TimelineStart.ToNearestFrame(Rate));
+
+        // A clip on V3 moved right stays there.
+        Assert.True(_t.OnClipPressed(Vm(side), toggle: false));
+        _t.BeginMove(X(350));
+        _t.UpdateGesture(X(380), RowOf(side));
+        _t.EndGesture();
+        Assert.Equal((330L, 430L), Span(side));
+    }
 }

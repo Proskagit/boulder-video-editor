@@ -81,12 +81,22 @@ public sealed record FollowResolution(FollowState State, FollowTrajectory? Traje
         {
             var part = follow.Parts[i];
             if (part.RangeIn(clip.SourceIn, clip.SourceOut) is not { } range) continue;
+            NormalizedBox? region = FollowCropCamera.IsCropMode(visual)
+                ? new NormalizedBox(visual.Crop.Left, visual.Crop.Top, 1 - visual.Crop.Right, 1 - visual.Crop.Bottom)
+                : null;
             var (from, to) = range;
             FollowTrajectory? trajectory = null;
             var auto = false;
             if (part.HasTarget) trajectory = FollowTarget.Resolve(tracks, part.TargetTime!.Value, part.TargetPoint!.Value);
-            else if (FollowTarget.AutoTrack(tracks, from, to) is { } only) trajectory = FollowTarget.Resolve(tracks, only);
-            else if (FollowTarget.Prominent(tracks, from, to) is { } prominent)
+            // D080 amendment 2 (the owner's project: two cropped halves stayed «pick a climber»): on a cropped clip only the
+            // people inside its window count, and when two there are about as near — or nobody is there at the part's start —
+            // the most prominent (where somebody is first seen) is followed anyway, marked chosen automatically (the user may
+            // pick another). An uncropped clip keeps D061's rule (several as near: the user picks).
+            else if (FollowTarget.AutoTrack(tracks, from, to, region) is { } only) trajectory = FollowTarget.Resolve(tracks, only);
+            else if ((FollowTarget.Prominent(tracks, from, to, region)
+                      ?? (region is null ? null : FollowTarget.Prominent(tracks, from, to, region, anyway: true))
+                      ?? (region is not null && FollowTarget.FirstSeen(tracks, from, to, region) is { } first
+                          ? FollowTarget.Prominent(tracks, first, to, region, anyway: true) : null)) is { } prominent)
             {
                 trajectory = FollowTarget.Resolve(tracks, prominent);
                 auto = true;

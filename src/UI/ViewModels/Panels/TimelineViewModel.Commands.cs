@@ -52,7 +52,7 @@ public sealed partial class TimelineViewModel
     private (Clip Left, Clip Right)? CutAtPlayhead()
     {
         var rate = FrameRate;
-        if (Sequence.VideoTracks.OrderBy(t => t.Order).FirstOrDefault() is not { } main) return null;
+        if (Sequence.MainVideoTrack is not { } main) return null;
         var at = Playhead.ToNearestFrame(rate);
         var right = main.Clips.FirstOrDefault(c => c.TimelineStart.ToNearestFrame(rate) == at);
         var left = main.Clips.FirstOrDefault(c => c.TimelineEnd.ToNearestFrame(rate) == at);
