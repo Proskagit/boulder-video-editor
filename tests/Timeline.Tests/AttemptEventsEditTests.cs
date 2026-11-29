@@ -136,6 +136,16 @@ public sealed class AttemptEventsEditTests
         Assert.Equal(450L, F(area.RouteStart!.Value));
     }
 
+    /// <summary>D083 amendment 2: a T moved by hand is the user's — a lift-off near it does not refine the area.</summary>
+    [Fact]
+    public void An_area_whose_T_was_moved_by_hand_is_left_as_it_is()
+    {
+        var area = Area;
+        Assert.True(_f.Service.MoveRouteStart(_clip.Id, area.Id, MediaTime.FromFrame(430, Rate)).Success);
+        Assert.True(_f.Service.RefineFitAreasFromVideo(For(Events([16.4], [])), fall: false, liftOff: true).NoChange);
+        Assert.Equal(430L, F(area.RouteStart!.Value));
+    }
+
     [Fact]
     public void An_area_on_a_locked_track_is_left_as_it_is()
     {

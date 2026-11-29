@@ -12953,13 +12953,41 @@ with `T` exactly as dragging the orange's end today (D074 amendment 1). Question
   on — to the lift-offs of the clip's video (`AttemptEventsService.LiftOffsAround`, as the orange's end); the release is the edit;
   Esc, a lost capture or an export's lock cancel (the mark back). A press without a move edits nothing. Not editable (an export
   running, the clip's track locked): the press is the clip's, as before.
-- **Known, by the existing rules (D056 §2, D078 §3):** an area made from the FIT counts as «changed by hand» by its bounds only, so a
-  `T` dragged on an otherwise untouched FIT area is laid out again from the FIT by a new / cleared `Z`, and in the session it was made
-  in it may still be snapped to a lift-off within 3 s when that analysis lands (its own step). Whether a dragged `T` should count as
-  «changed by hand» is a question to the owner; not changed here. With a split area the green's limit is the route's first part.
+- A dragged `T` counts as a change by hand and moves the climb's FIT mark — amendment 2 (§5). With a split area the green's limit is
+  the route's first part.
 - Tests: `RouteStartTests` (only `T` moves, its limits, Undo, no change; with an orange; a locked area) and
   `RouteStartMarkUiTests.The_blue_mark_drags_T_and_sticks_to_the_playhead`. The lift-off magnet's path is the orange's end's
   (`LiftOffSnap`), not tested again with analyses.
+
+### 4. Amendment 1 (the owner's check of 1.15.2, 2026-11-29): «Очистка» stayed on the clips after the processing was stopped
+
+The clip's badge «Очистка» (D066) showed only that the clip has a clean-up setting, whatever its job's state: stopped by «Остановить»
+(the original sound plays) it stayed, as if something still went on. Now the badge follows the job (`TimelineViewModel.ShowCleanupBadge`,
+refreshed on `AudioProcessingCoordinator.StatusChanged`): **none** once the clean-up is stopped; «Очистка 45 %» while it runs;
+«Очистка…» while it waits; «Очистка ✕» when it failed (the reason in the Inspector, as before); «Очистка» when done (the cleaned
+sound plays) or when no job is known (no coordinator, a missing file). «Повторить» brings it back. The setting itself is unchanged.
+Test `AudioProcessingCoordinatorTests.The_timelines_clean_up_badge_follows_the_job_and_goes_when_stopped`.
+
+### 5. Amendment 2 (the owner, 2026-11-29): a moved `T` is a correction by hand
+
+The owner: moving `T` is the user's correction of the route's start, made to correct the FIT's accumulated offset — it counts as a
+change by hand. So:
+- **The area keeps it.** `FitAreaLayout` keeps the `T` it was laid out with (`RouteStart`, optional in `project.json` as
+  `fitLayout.routeStartTicks` — **no version change**: a v30 file of 1.15.1 or older reads as before, an older build ignores the
+  field). An area whose `T` differs from it is «changed by hand» (`FitAreaLayout.ChangedByHand`) like one whose bounds differ: a new or
+  cleared `Z` does not lay it out again (D056 §2), the video's lift-off and fall do not refine it (D078 §3). The FIT's own layouts and
+  D078's refinement write their `T` into the layout. An area of an older file (no `T` in its layout) is judged by its bounds as before.
+  Every other action that sets `T` by hand counts alike: the orange's end / body dragged (D074 amendment 1) and «Разложить вступление
+  и финал» (D048 §3.4). A new `Z` lays an untouched area of an older file out once more to record its `T` (the same step).
+- **The calibration learns it.** Dragging `T` on a FIT area without an orange moves the FIT mark of its climb to `T` in the same Undo
+  step, when the mark is active, not linked to holds and on the area's video — as «Переместить метку» (D051 §5.6: `positionChangedAt`
+  set when its frame changes, so the next save gives the calibration the observation). **Amends D051 §4.3** («moving `T` never moves
+  the mark») for the area's own climb. A mark linked to the route's holds already follows the orange's end (D051 §4.2); one on another
+  video or declined is not touched.
+- Tests: `RouteStartTests.Dragging_T_on_a_fit_area_moves_its_mark_and_a_new_Z_keeps_it`,
+  `AttemptEventsEditTests.An_area_whose_T_was_moved_by_hand_is_left_as_it_is`,
+  `FitLayoutPersistenceTests.A_layouts_T_survives_a_save_open_save_and_is_absent_when_unknown`; `FitAreaRelayoutTests` expects the `T`
+  in the relayout.
 
 ### Out of scope
 

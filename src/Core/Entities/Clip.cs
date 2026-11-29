@@ -302,8 +302,16 @@ public enum TemplateLanguage
 }
 
 /// <summary>D056 §2: how a route area made from the FIT was laid out — its first frame and its end as source times of its
-/// anchored clip (kept when the clip moves, trims or splits elsewhere) and its status moment on its own clock.</summary>
-public sealed record FitAreaLayout(MediaTime SourceStart, MediaTime SourceEnd, MediaTime StatusAt);
+/// anchored clip (kept when the clip moves, trims or splits elsewhere) and its status moment on its own clock. D083 amendment 2:
+/// <paramref name="RouteStart"/> — the start <c>T</c> it was laid out with (null: not known — a file of 1.15.1 or older); an area
+/// whose <c>T</c> differs from it was changed by hand.</summary>
+public sealed record FitAreaLayout(MediaTime SourceStart, MediaTime SourceEnd, MediaTime StatusAt, MediaTime? RouteStart = null)
+{
+    /// <summary>D056 §2, D078 §3, D083 amendment 2: <paramref name="template"/> (now laid out as <paramref name="current"/>) was
+    /// changed by hand — its bounds, or its <c>T</c> when the layout knows the <c>T</c> it was made with.</summary>
+    public bool ChangedByHand(FitAreaLayout current, TemplateClip template) =>
+        SourceStart != current.SourceStart || SourceEnd != current.SourceEnd || (RouteStart is { } t && template.RouteStart != t);
+}
 
 /// <summary>The four templates of Phase 29 (D045 §1; WASTED deferred, §15) and the heart-rate overlay of Phase 35.5 (D050:
 /// a heart icon with the BPM of the picture below it, from the project's training).</summary>

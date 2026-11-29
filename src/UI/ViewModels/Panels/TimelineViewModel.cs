@@ -36,6 +36,7 @@ public sealed partial class TimelineViewModel : ViewModelBase
     private readonly IProjectService _projectService;
     private readonly ITimelineEditService _edit;
     private readonly AttemptEventsService? _attemptEvents;
+    private readonly AudioProcessingCoordinator? _audio;
     private readonly StatusService _status;
     private readonly ILogger<TimelineViewModel> _logger;
     private readonly EditingLock _editingLock;
@@ -74,6 +75,8 @@ public sealed partial class TimelineViewModel : ViewModelBase
         AttemptEventsService? attemptEvents = null)
     {
         _attemptEvents = attemptEvents;   // D078: the lift-offs' magnet for the orange's end
+        _audio = audio;                   // D083 amendment 1: the clean-up badges show the jobs' states
+        if (audio is not null) audio.StatusChanged += (_, _) => RefreshCleanupBadges();
         if (userSettings is not null) FollowsPlayheadSetting = () => userSettings.Current.TimelineFollowsPlayhead;
         Mixer = new MixerViewModel(projectService, edit, status, audio, () => !(editingLock?.IsLocked ?? false));
         _source = source;

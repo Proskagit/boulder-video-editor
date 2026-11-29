@@ -136,6 +136,34 @@ public sealed class AudioProcessingCoordinatorTests : IDisposable
         Assert.Empty(coordinator.ActivityQueue);
     });
 
+    /// <summary>D083 amendment 1 (the owner: «Очистка» stayed on the clips after the processing was stopped): the timeline's badge
+    /// follows the job — its share while it runs, none once stopped, back with «Повторить», «Очистка» when done.</summary>
+    [Fact]
+    public Task The_timelines_clean_up_badge_follows_the_job_and_goes_when_stopped() => _ui.Run(async () =>
+    {
+        var clip = AddAudio(new AudioCleanup(0, 60));
+        var service = new Service { Gate = new TaskCompletionSource() };
+        using var coordinator = New(service);
+        var edit = new AiVideoEditor.Timeline.TimelineEditService(_projects, _undo, NullLogger<AiVideoEditor.Timeline.TimelineEditService>.Instance);
+        var timeline = new AiVideoEditor.UI.ViewModels.Panels.TimelineViewModel(_projects, edit, new StatusService(),
+            NullLogger<AiVideoEditor.UI.ViewModels.Panels.TimelineViewModel>.Instance, audio: coordinator);
+        _projects.NotifyTimelineChanged();
+        await Task.Delay(50);
+        var vm = timeline.Tracks.SelectMany(t => t.Clips).Single(c => c.Id == clip.Id);
+        Assert.True(vm.HasCleanup);
+        Assert.Equal(string.Format(System.Globalization.CultureInfo.CurrentCulture, AiVideoEditor.UI.Localization.Strings.Timeline_CleanupBadgeProgress, 0), vm.CleanupBadge);
+
+        coordinator.Cancel(clip.MediaAssetId, clip.Cleanup);
+        await coordinator.IdleAsync();
+        Assert.False(vm.HasCleanup);                                                          // stopped: the original sound plays
+
+        service.Gate = null;
+        coordinator.Retry();
+        await coordinator.IdleAsync();
+        Assert.True(vm.HasCleanup);
+        Assert.Equal(AiVideoEditor.UI.Localization.Strings.Timeline_CleanupBadge, vm.CleanupBadge);
+    });
+
     [Fact]
     public Task Without_the_voice_model_the_clean_up_fails_with_its_message_and_the_export_warns() => _ui.Run(async () =>
     {

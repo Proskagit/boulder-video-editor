@@ -591,6 +591,15 @@
   <data name="Timeline_CleanupBadge" xml:space="preserve">
     <value>Очистка</value>
   </data>
+  <data name="Timeline_CleanupBadgeProgress" xml:space="preserve">
+    <value>Очистка {0:0} %</value>
+  </data>
+  <data name="Timeline_CleanupBadgeWaiting" xml:space="preserve">
+    <value>Очистка…</value>
+  </data>
+  <data name="Timeline_CleanupBadgeFailed" xml:space="preserve">
+    <value>Очистка ✕</value>
+  </data>
   <data name="Holds_Smoothing" xml:space="preserve">
     <value>Сглаживание</value>
   </data>

@@ -277,8 +277,8 @@ public sealed partial class TimelineEditService : IFitMarkEditService
             template.Grade = FitGradeOf(segment);
             template.Status = pe - s >= MinStatusFrames ? segment.Route?.Status ?? BoulderStatus.None : BoulderStatus.None;
             template.FitClimb = identity;
-            template.FitLayout = FitLayoutOf(clip, ps, pe, template.StatusAt, rate);
             template.RouteStart = TrainingAlignment.SourceTimeAt(clip, tf, rate);   // D056 §4
+            template.FitLayout = FitLayoutOf(clip, ps, pe, template.StatusAt, rate, template.RouteStart);
 
             // A track above the clip free on [Ps, Pe) — also of the templates placed before — or a new one.
             var videoTrack = plan.TrackOf(clip);
@@ -358,8 +358,8 @@ public sealed partial class TimelineEditService : IFitMarkEditService
         climb.Route?.Grade is { Length: > 0 and <= TemplateRules.MaxGradeLength } grade ? grade : string.Empty;
 
     /// <summary>The layout of an area on timeline frames <c>[ps, pe)</c> of <paramref name="clip"/> (D056 §2).</summary>
-    private static FitAreaLayout FitLayoutOf(VideoClip clip, long ps, long pe, MediaTime statusAt, FrameRate rate) =>
-        new(TrainingAlignment.SourceTimeAt(clip, ps, rate), TrainingAlignment.SourceTimeAt(clip, pe, rate), statusAt);
+    private static FitAreaLayout FitLayoutOf(VideoClip clip, long ps, long pe, MediaTime statusAt, FrameRate rate, MediaTime? routeStart = null) =>
+        new(TrainingAlignment.SourceTimeAt(clip, ps, rate), TrainingAlignment.SourceTimeAt(clip, pe, rate), statusAt, routeStart);
 
     /// <summary>The layout <paramref name="template"/> has now on its anchored <paramref name="clip"/>.</summary>
     private static FitAreaLayout CurrentFitLayout(TemplateClip template, VideoClip clip, FrameRate rate) =>
@@ -407,7 +407,7 @@ public sealed partial class TimelineEditService : IFitMarkEditService
             if (laidOut is null && oldTime is { } before &&
                 FitAreaFrames(clip, segment, before, OwnStart(climb, clip), training.ClockCorrection, estimate, rate) is { } old)
                 laidOut = FitLayoutOf(clip, old.Ps, old.Pe, MediaTime.FromFrame(old.S - old.Ps, rate), rate);
-            if (laidOut is null || laidOut.SourceStart != current.SourceStart || laidOut.SourceEnd != current.SourceEnd)
+            if (laidOut is null || laidOut.ChangedByHand(current, template))   // D083 amendment 2: a T moved by hand too
             {
                 kept++;
                 continue;
@@ -420,8 +420,8 @@ public sealed partial class TimelineEditService : IFitMarkEditService
             if (track.IsLocked) continue;
             var fields = plan.TemplateFieldsOf(template);
             var statusAt = template.StatusAt == laidOut.StatusAt ? StatusAtFor(template, frames.S - frames.Ps, rate) : fields.StatusAt;
-            var after = FitLayoutOf(clip, frames.Ps, frames.Pe, statusAt, rate);
-            if (after == current && template.FitLayout == after) continue;
+            var after = FitLayoutOf(clip, frames.Ps, frames.Pe, statusAt, rate, TrainingAlignment.SourceTimeAt(clip, frames.Tf, rate));
+            if (after with { RouteStart = null } == current && template.FitLayout == after && template.RouteStart == after.RouteStart) continue;
 
             // Alone first: an area whose new bounds would cover another clip of its track stays where it is.
             var timing = ClipState.FromFrames(frames.Ps, frames.Pe, MediaTime.Zero, rate);

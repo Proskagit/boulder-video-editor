@@ -184,6 +184,37 @@ public sealed class RouteStartTests
         Assert.Equal(F(450), area.RouteStart);
     }
 
+    /// <summary>D083 amendment 2 (the owner: a moved T is a correction of the route's start, for the FIT's offset): T dragged on a
+    /// FIT area moves the climb's unlinked FIT mark to it in the same step (the calibration learns it), and the area counts as changed
+    /// by hand — a new Z keeps it and its T.</summary>
+    [Fact]
+    public void Dragging_T_on_a_fit_area_moves_its_mark_and_a_new_Z_keeps_it()
+    {
+        Training();
+        Assert.True(_f.Service.CreateRoutesFromFit().Success);
+        var area = Assert.Single(Greens());
+        var training = _f.Project.Training!;
+        var climb = area.FitClimb!.Value;
+        if (training.Marks.All(m => m.Climb != climb))
+            training.Marks.Add(new FitMark(climb, W0.AddSeconds(30), 0, 0, _asset.Id, FitMarkPosition.Proposed, W0));
+        var markBefore = training.Marks.Single(m => m.Climb == climb);
+        var (start, end) = (area.TimelineStart, area.TimelineEnd);
+
+        Assert.True(_f.Service.MoveRouteStart(_clip.Id, area.Id, F(600)).Success);
+        var mark = training.Marks.Single(m => m.Climb == climb);
+        Assert.Equal(FitMarkPosition.Moved(F(600)), mark.Position);
+        Assert.NotEqual(markBefore.PositionChangedAt, mark.PositionChangedAt);
+
+        Assert.True(_f.Service.SetRecordingZeroOverride(_asset.Id, W0.AddSeconds(-10)).Success);   // a new Z: kept as by hand
+        Assert.Equal(F(600), area.RouteStart);
+        Assert.Equal((start, end), (area.TimelineStart, area.TimelineEnd));
+
+        _f.UndoRedo.Undo();
+        _f.UndoRedo.Undo();
+        Assert.Equal(F(450), area.RouteStart);
+        Assert.Equal(markBefore, training.Marks.Single(m => m.Climb == climb));
+    }
+
     [Fact]
     public void An_older_area_without_T_shows_the_end_of_its_routes_animation()
     {

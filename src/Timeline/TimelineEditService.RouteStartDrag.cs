@@ -3,6 +3,7 @@ using AiVideoEditor.Core.Entities;
 using AiVideoEditor.Core.Interfaces;
 using AiVideoEditor.Core.Localization;
 using AiVideoEditor.Core.Playback;
+using AiVideoEditor.Core.Telemetry;
 using AiVideoEditor.Timeline.Commands;
 
 namespace AiVideoEditor.Timeline;
@@ -49,8 +50,30 @@ public sealed partial class TimelineEditService
         var starts = parts.Where(p => p.RouteStart != routeStart).Select(p => (p, p.RouteStart, (MediaTime?)routeStart)).ToList();
         if (starts.Count == 0) return TimelineEditResult.Unchanged();
         // Its own step: a lone property command would merge with an earlier edit (D017).
-        var command = new CompositeCommand("Move Route Start", new IUndoableCommand[] { new SetRouteStartsCommand(starts) });
+        var commands = new List<IUndoableCommand> { new SetRouteStartsCommand(starts) };
+        if (MarkToRouteStart(template, video, routeStart) is { } markCommand) commands.Add(markCommand);
+        var command = new CompositeCommand("Move Route Start", commands);
         ExecuteTracked(new NotifyingCommand(command, _projectService.NotifyTimelineChanged));
         return TimelineEditResult.Ok(new[] { video.Id, template.Id });
+    }
+
+    /// <summary>
+    /// D083 amendment 2 (the owner: a moved <c>T</c> is the user's correction of the route's start, for the FIT's accumulated offset):
+    /// the FIT mark of the area's climb, when it is active, not linked to holds and on the area's video, moves to <c>T</c>
+    /// (as «Переместить метку» — its <c>positionChangedAt</c> set when its frame changes, so the calibration learns it); null — none
+    /// to move. Amends D051 §4.3 («moving T never moves the mark») for an area's own climb.
+    /// </summary>
+    private IUndoableCommand? MarkToRouteStart(TemplateClip template, VideoClip video, MediaTime routeStart)
+    {
+        if (template.FitClimb is not { } climb || ActiveMark(climb, out var training, out var mark) is not null ||
+            mark.LinkedClipId is not null || mark.MediaAssetId != video.MediaAssetId || FindAsset(mark.MediaAssetId) is not { } asset)
+            return null;
+        var rate = FitMarkRules.RateOf(asset, Settings.FrameRate);
+        var ownBefore = OwnSourceTime(mark);
+        if (ownBefore is { } b && b.ToFrameFloor(rate) == routeStart.ToFrameFloor(rate) && mark.Position.Kind == FitMarkPositionKind.Moved) return null;
+        var moved = mark with { Position = FitMarkPosition.Moved(routeStart) };
+        if (ownBefore is not { } own || own.ToFrameFloor(rate) != routeStart.ToFrameFloor(rate)) moved = moved with { PositionChangedAt = Now() };
+        return new SetFitMarksCommand(training, training.Marks.ToList(), training.DeclinedClimbs.ToList(),
+            Replace(training.Marks, mark, moved), training.DeclinedClimbs.ToList(), "Move FIT Mark");
     }
 }
