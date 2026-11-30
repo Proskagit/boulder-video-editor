@@ -13309,7 +13309,11 @@ live of the frame cache (the pictures are 8–33 MB arrays). Changed:
   the worst place 1.55 s of a stopped clock → 0.4 s of an older picture, the clock running.
 - **The playhead dragged on the ruler while playing** stays under the pointer: playing holds while the ruler is pressed and goes
   on from where it was released (`PreviewViewModel.BeginScrub` / `EndScrub`; before, the slow seeks held the clock by themselves).
-- **Closing** waits at most 5 s for the Preview to release its decoders, then closes (the process's end frees the rest).
+  Space during such a drag means «pause» (it stays paused when released); dropped at the end it stays there paused (Play there
+  would start again, D011); a drag while paused stays paused.
+- **Closing** waits at most 5 s for the Preview to release its decoders, then closes (the process's end frees the rest). The
+  cause of the owner's hang was not reproduced (a debug build with the project open closes in 0.5 s): most likely a reader stuck
+  in a software 4K decode under the video memory's shortage above; the bound is a safety net (the project is saved before it).
 ### Out of scope
 
 The GPU frame (FU-PV.1 C) — backlog; the browser's auto-scroll (a speed by the pointer's distance) — not chosen; the

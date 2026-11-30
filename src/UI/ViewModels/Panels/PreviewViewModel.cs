@@ -411,6 +411,8 @@ public sealed partial class PreviewViewModel : ViewModelBase
     [RelayCommand]
     private void PlayPause()
     {
+        // D085 §5: Space during a drag that holds playing means «pause»: it stays paused when the drag ends.
+        if (_resumeAfterScrub) { _resumeAfterScrub = false; return; }
         if (_playback.State == PlaybackState.Playing)
             _playback.Pause();
         else
@@ -424,6 +426,7 @@ public sealed partial class PreviewViewModel : ViewModelBase
     [RelayCommand]
     private void Play()
     {
+        _resumeAfterScrub = false;
         if (_playback.State == PlaybackState.Playing) return;
         _playback.Play();
         _needsTick = true;
@@ -433,6 +436,7 @@ public sealed partial class PreviewViewModel : ViewModelBase
     [RelayCommand]
     private void Pause()
     {
+        _resumeAfterScrub = false;
         if (_playback.State != PlaybackState.Playing) return;
         _playback.Pause();
         _needsTick = true;
@@ -456,7 +460,8 @@ public sealed partial class PreviewViewModel : ViewModelBase
     {
         if (!_resumeAfterScrub) return;
         _resumeAfterScrub = false;
-        if (_released || _playback.State == PlaybackState.Playing) return;
+        // Dropped at the end: stays there paused (Play there would start again from the beginning, D011).
+        if (_released || _playback.State == PlaybackState.Playing || _playback.Position >= _playback.Duration) return;
         _playback.Play();
         _needsTick = true;
     }

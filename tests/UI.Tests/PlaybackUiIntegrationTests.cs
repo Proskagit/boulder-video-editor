@@ -157,6 +157,20 @@ public sealed class PlaybackUiIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_pause_during_the_drag_is_kept_after_it()   // D085 §5, the review
+    {
+        AddClip(Video("a.mp4", 250));
+        Preview.PlayPauseCommand.Execute(null);
+        AdvanceTo(0, 10);
+        await Settled(10);
+
+        Timeline.SetScrubbing(true);
+        Preview.PlayPauseCommand.Execute(null);      // Space while dragging: the user means paused
+        Timeline.SetScrubbing(false);
+        Assert.False(Preview.IsPlaying);
+    }
+
+    [Fact]
     public void Dragging_while_paused_leaves_playback_paused()
     {
         AddClip(Video("a.mp4", 250));
