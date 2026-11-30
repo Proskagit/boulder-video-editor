@@ -105,7 +105,7 @@ internal sealed class VideoPipeline : IAsyncDisposable
             // Paused, any decoder serves; playing, one opened for the pause hands over to a hardware one (it stands in meanwhile).
             // A still image is decoded once: its decoder serves whatever it was opened with (review finding: it was reopened on Play).
             if (candidates.FirstOrDefault(r => r.Asset == asset &&
-                    (!Playing || r.Hardware == Hardware || r.Span.Status == SpanStatus.StillImage)) is { } kept)
+                    (!Playing || _settings.KeepDecodersOnPlay || r.Hardware == Hardware || r.Span.Status == SpanStatus.StillImage)) is { } kept)
             {
                 previous.Surrender(clipId, kept);
                 _readers[clipId] = kept;
@@ -138,12 +138,13 @@ internal sealed class VideoPipeline : IAsyncDisposable
     public bool Playing { get; set; }
 
     /// <summary>Whether a reader decodes otherwise than playing asks (opened while paused): Play hands it over (D084 §2).</summary>
-    internal bool NeedsPlayingDecoders => _readers.Values.Any(r => r.Span.Status == SpanStatus.Video && r.Hardware != PlayingHardware);
+    internal bool NeedsPlayingDecoders => !_settings.KeepDecodersOnPlay &&
+        _readers.Values.Any(r => r.Span.Status == SpanStatus.Video && r.Hardware != PlayingHardware);
 
     private HardwareDecoding PlayingHardware => _settings.Hardware;
 
     private HardwareDecoding Hardware =>
-        Playing || _settings.Hardware == HardwareDecoding.Disabled ? _settings.Hardware : _settings.PausedHardware;
+        Playing ? _settings.Hardware : _settings.PausedHardware;
 
     /// <summary>Clips with a stand-in reader (tests).</summary>
     internal IReadOnlyCollection<Guid> StandInClipIds => _standIns.Keys.ToList();

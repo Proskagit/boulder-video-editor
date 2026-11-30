@@ -103,7 +103,9 @@ public class InProcessVideoDecoderIntegrationTests
         {
             StrictEnd = true, MaxWidth = 16_384, MaxHeight = 16_384
         };
-        using var export = InProcessTools.New();
+        using var export = new InProcessVideoDecoder(new FfmpegVideoDecoder(FfmpegTools.FfmpegLocator, NullLogger<FfmpegVideoDecoder>.Instance),
+            FfmpegTools.FfmpegLocator, NullLogger<InProcessVideoDecoder>.Instance,
+            new InProcessDecoderSettings { Folder = InProcessTools.Folder, GraphicsCardForExport = true, CacheBytes = 0 });
         using var software = new InProcessVideoDecoder(new FfmpegVideoDecoder(FfmpegTools.FfmpegLocator, NullLogger<FfmpegVideoDecoder>.Instance),
             FfmpegTools.FfmpegLocator, NullLogger<InProcessVideoDecoder>.Instance,
             new InProcessDecoderSettings { Folder = InProcessTools.Folder, GraphicsCardForExport = false, CacheBytes = 0 });
@@ -182,6 +184,42 @@ public class InProcessVideoDecoderIntegrationTests
         Assert.Equal(new long[] { 105, 106, 107 }, await Numbers(105, 3));             // forward in the GOP: 105 first, in order
         Assert.Equal(new long[] { 101 }, await Numbers(101, 1));                       // back into the gap: 101, not 100 or 105
         Assert.Equal(new long[] { 103, 104, 105, 106 }, await Numbers(103, 4));        // and from the middle of it, in order
+    }
+    [InProcessTheory]
+    [InlineData("-90")]
+    [InlineData("90")]
+    [InlineData("180")]
+    public async Task A_rotated_video_is_turned_as_ffmpeg_exe_turns_it(string rotation)
+    {
+        // D085 §5: a phone's display matrix — the same filters as ffmpeg.exe's -autorotate, the same picture (the size, every byte
+        // where the libraries are the same build; here the frame's size and the top-left pixel's colour block).
+        var dir = Directory.CreateTempSubdirectory("aive-rot").FullName;
+        try
+        {
+            var plain = Path.Combine(dir, "plain.mp4");
+            TestMedia.Run(FfmpegTools.Ffmpeg!, new[] { "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=25:d=1",
+                "-c:v", "libx264", "-pix_fmt", "yuv420p", plain });
+            var rotated = Path.Combine(dir, "rot.mp4");
+            TestMedia.Run(FfmpegTools.Ffmpeg!, new[] { "-hide_banner", "-loglevel", "error", "-y", "-display_rotation", rotation, "-i", plain, "-c", "copy", rotated });
+            var request = new VideoDecodeRequest
+            {
+                FilePath = rotated, FirstSamplePoint = new SourceSamplePoint(TimeSpan.TicksPerSecond / 2, 1), NominalFrameRate = FrameRate.Fps25,
+                Hardware = HardwareDecoding.Disabled
+            };
+            using var decoder = InProcessTools.New();
+            DecodedFrame mine, theirs;
+            await using (var s = await decoder.OpenAsync(request)) mine = (await s.ReadFrameAsync())!;
+            await using (var s = await new FfmpegVideoDecoder(FfmpegTools.FfmpegLocator, NullLogger<FfmpegVideoDecoder>.Instance).OpenAsync(request))
+                theirs = (await s.ReadFrameAsync())!;
+            Assert.Equal((theirs.Width, theirs.Height), (mine.Width, mine.Height));
+            var a = mine.Pixels.Span.Slice(0, 4).ToArray();
+            var b = theirs.Pixels.Span.Slice(0, 4).ToArray();
+            Assert.All(a.Zip(b), p => Assert.InRange(Math.Abs(p.First - p.Second), 0, 12));   // the same corner of the picture
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
     }
     [InProcessFact]
     public async Task An_idle_decoder_sleeps_and_wakes_with_the_right_frame()
@@ -334,6 +372,14 @@ public class InProcessVideoDecoderTests
         Assert.False(SourceFrameSelector.IsAtOrBefore(new SourceTimestamp(target + 1, new TimeBase(tbNum, tbDen)), start, new SourceSamplePoint(num, den)));
     }
 
+    [Theory]
+    [InlineData(-90, "transpose=clock")]
+    [InlineData(90, "transpose=cclock")]
+    [InlineData(180, "hflip,vflip")]
+    [InlineData(-180, "hflip,vflip")]
+    [InlineData(45, "")]
+    public void The_rotation_filters_are_ffmpeg_exe_s_autorotate(int matrixRotation, string filters) =>
+        Assert.Equal(filters, InProcessVideoDecoder.RotationFilters(matrixRotation));
     [Fact]
     public void Background_and_key_frame_requests_are_not_taken()
     {

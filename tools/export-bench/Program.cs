@@ -97,7 +97,14 @@ internal static class Program
         var job = check.Job!;
 
         var luts = new HdrLutStore(Path.Combine(Path.GetTempPath(), "aive-export-bench-luts"), NullLogger<HdrLutStore>.Instance);
-        var decoder = new TimedDecoder(new FfmpegVideoDecoder(locator, NullLogger<FfmpegVideoDecoder>.Instance, luts: luts));
+        // D085 §5: AIVE_BENCH_DECODER=<folder of aivedecode.dll> decodes through the app's decoder inside the process (as the app does);
+// AIVE_BENCH_DECODER_GPU=1 lets it decode the export on the graphics card (InProcessDecoderSettings.GraphicsCardForExport).
+var ffmpegDecoder = new FfmpegVideoDecoder(locator, NullLogger<FfmpegVideoDecoder>.Instance, luts: luts);
+AiVideoEditor.Core.Playback.IVideoDecoder sourceDecoder = Environment.GetEnvironmentVariable("AIVE_BENCH_DECODER") is { Length: > 0 } inProcessFolder
+    ? new AiVideoEditor.Video.InProcess.InProcessVideoDecoder(ffmpegDecoder, locator, NullLogger<AiVideoEditor.Video.InProcess.InProcessVideoDecoder>.Instance,
+        new AiVideoEditor.Video.InProcess.InProcessDecoderSettings { Folder = inProcessFolder, GraphicsCardForExport = Environment.GetEnvironmentVariable("AIVE_BENCH_DECODER_GPU") == "1" }, luts)
+    : ffmpegDecoder;
+var decoder = new TimedDecoder(sourceDecoder);
         var encoder = new TimedEncoder(Encodings.Encoder(locator), o.HashCanvases, o.Reference, ffmpeg);
         var raster = new RasterTiming();
         var service = Encodings.Service(locator, decoder, new FfmpegAudioDecoder(locator, NullLogger<FfmpegAudioDecoder>.Instance), encoder,

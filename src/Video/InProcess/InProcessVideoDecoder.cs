@@ -28,9 +28,10 @@ public sealed class InProcessDecoderSettings
     /// and keeping it only churned the memory.</summary>
     public int CachedFramesPerStream { get; init; } = 120;
 
-    /// <summary>D085 §3 (the owner's Q5): the export's pictures decoded by the graphics card here too — its repacked frames are the
-    /// software decoder's bytes, so the export stays deterministic (on ffmpeg.exe the export keeps decoding in software).</summary>
-    public bool GraphicsCardForExport { get; init; } = true;
+    /// <summary>D085 §3: the export's pictures decoded by the graphics card here too (its repacked frames are the software decoder's
+    /// bytes). Off since D085 §5: inside the app the processor decodes the export faster (export-bench 4k 35.8 vs 36.8 fps, 4k-1080
+    /// 114 vs 88 fps, the same MP4); the export's encoder stays on the card (NVENC).</summary>
+    public bool GraphicsCardForExport { get; init; }
 
     /// <summary>Threads of a software decoder (frame threads cost memory: ≈ 0.4–0.8 GB at 16 for 4K, D085 §1).</summary>
     public int SoftwareThreads { get; init; } = 8;
@@ -64,6 +65,7 @@ public sealed class InProcessVideoDecoder : IVideoDecoder, IDisposable
     private readonly LinkedList<(string Key, NativeDecoder Decoder, long Since)> _idle = new();
     private readonly Timer _sleeper;
     private readonly HashSet<string> _refused = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, int> _rotations = new(StringComparer.OrdinalIgnoreCase);   // D085 §5: the display rotation found
     // D085 §5: files the card did not take, until when (a failure can be the card's memory running out: tried again later).
     private readonly Dictionary<string, long> _softwareUntil = new(StringComparer.OrdinalIgnoreCase);
     private Task<bool>? _loaded;
@@ -164,11 +166,20 @@ public sealed class InProcessVideoDecoder : IVideoDecoder, IDisposable
         bool softwareFile;
         lock (_gate) softwareFile = _softwareUntil.TryGetValue(request.FilePath, out var until) && until > Environment.TickCount64;
         var hardware = !softwareFile && (request.Hardware == HardwareDecoding.Auto || (request.StrictEnd && _settings.GraphicsCardForExport));
+        int rotation;
+        lock (_gate) rotation = _rotations.GetValueOrDefault(request.FilePath);
+        if (rotation != 0) filters = RotationFilters(rotation) + "," + filters;
         try
         {
             try
             {
                 return await Task.Run(() => Open(request, filters, hardware, ct), ct);
+            }
+            catch (RotationFoundException)
+            {
+                lock (_gate) rotation = _rotations.GetValueOrDefault(request.FilePath);
+                var turned = RotationFilters(rotation) + "," + filters;
+                return await Task.Run(() => Open(request, turned, hardware, ct), ct);
             }
             catch (NativeDecoderException ex) when (hardware)
             {
@@ -236,14 +247,35 @@ public sealed class InProcessVideoDecoder : IVideoDecoder, IDisposable
     private NativeDecoder Create(VideoDecodeRequest request, string filters, bool hardware)
     {
         var decoder = NativeDecoder.Open(request.FilePath, filters, hardware, hardware ? 1 : _settings.SoftwareThreads);
-        if (decoder.Rotation != 0)
+        // D085 §5: a rotated video is turned as ffmpeg.exe's -autorotate turns it — its filters first in the graph. Found at the
+        // file's first open: remembered, and the decoder opened again with them (Open asks RotationOf before building the graph).
+        if (decoder.Rotation != 0 && !filters.StartsWith(RotationFilters(decoder.Rotation) + ",", StringComparison.Ordinal))
         {
+            var rotation = decoder.Rotation;
             decoder.Dispose();
-            throw new NativeDecoderException($"a rotated video ({decoder.Rotation}°) is turned by ffmpeg.exe's -autorotate");
+            if (RotationFilters(rotation) is "") throw new NativeDecoderException($"a rotation of {rotation}° is turned only by ffmpeg.exe");
+            lock (_gate) _rotations[request.FilePath] = rotation;
+            throw new RotationFoundException();
         }
         _logger.LogInformation("The in-process decoder opened '{Path}' ({Decoding}).", request.FilePath, hardware ? "on the graphics card" : "in software");
         return decoder;
     }
+
+    /// <summary>D085 §5: the filters ffmpeg.exe's <c>-autorotate</c> inserts first for a display matrix's rotation (fftools: θ = −the
+    /// matrix's counter-clockwise angle; 90° transpose=clock, 180° hflip + vflip, 270° transpose=cclock); "" for another angle.</summary>
+    internal static string RotationFilters(int rotation)
+    {
+        var theta = ((-rotation % 360) + 360) % 360;
+        return theta switch
+        {
+            90 => "transpose=clock",
+            180 => "hflip,vflip",
+            270 => "transpose=cclock",
+            _ => ""
+        };
+    }
+
+    private sealed class RotationFoundException : Exception;
 
     /// <summary>The last stream timestamp whose frame starts at or before the request's sample point (exact, as
     /// <see cref="SourceFrameSelector.IsAtOrBefore"/>): Pts·tbN/tbD·10⁷ − start ≤ num/den.</summary>

@@ -327,6 +327,9 @@ static int filter(Dec *d, AVFrame *f, uint8_t **data, int *linesize, int64_t *pt
         av_frame_unref(d->sw);
         if ((r = av_hwframe_transfer_data(d->sw, f, 0)) < 0) { av_frame_unref(f); return r; }
         av_frame_copy_props(d->sw, f);
+        /* The software decoder's frame names its chroma siting from the stream; the card's does not: the same value, so the graph
+         * (the scaler places chroma by it) takes the same path (D085 §5: 8-bit HEVC turned at full size differed). */
+        if (d->dec->chroma_sample_location != AVCHROMA_LOC_UNSPECIFIED) d->sw->chroma_location = d->dec->chroma_sample_location;
         av_frame_unref(f);
         src = d->sw;
         from_hw = 1;

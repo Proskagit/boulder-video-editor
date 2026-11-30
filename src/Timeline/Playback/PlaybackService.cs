@@ -51,6 +51,10 @@ public sealed class PlaybackService : IPlaybackService
     private long _pictureSnapshotVersion = long.MinValue;
     private bool _decoderUnavailable;
     private AudioPipeline? _audio;
+    // D085 §5: while paused the audio pipeline is built once the position rests (PausedAudioDelay), not at every seek of a drag —
+    // each one started ffmpeg processes for the sound (up to ≈ 290 a minute while scrubbing).
+    private Timer? _audioDelay;
+    private MediaTime _audioDelayPosition;
     private readonly List<Task> _retiring = new(); // superseded pipelines being disposed
     private bool _audioRunning;
     private bool _audioFailed;
@@ -444,11 +448,37 @@ public sealed class PlaybackService : IPlaybackService
     }
 
     /// <summary>New audio pipeline: at the mixer's write position if the device keeps running
-    /// (snapshot update), otherwise at <paramref name="position"/>.</summary>
+    /// (snapshot update), otherwise at <paramref name="position"/>. Paused, with <see cref="PlaybackSettings.PausedAudioDelay"/>,
+    /// it is built once the position has rested that long (or at Play).</summary>
     private void RestartAudio(MediaTime position, bool reuse)
     {
         if (_audioDecoder is null || _snapshot is null) return;
+        if (!_audioRunning && State != PlaybackState.Playing && _settings.PausedAudioDelay > TimeSpan.Zero)
+        {
+            var stale = _audio;
+            _audio = null;
+            if (stale is not null) Retire(stale);
+            _audioDelayPosition = position;
+            _audioDelay ??= new Timer(_ => BuildDelayedAudio());
+            _audioDelay.Change(_settings.PausedAudioDelay, Timeout.InfiniteTimeSpan);
+            return;
+        }
+        BuildAudio(position, reuse);
+    }
 
+    /// <summary>The paused position rested: its audio pipeline (unless Play built one meanwhile).</summary>
+    private void BuildDelayedAudio()
+    {
+        lock (_seekGate)
+        {
+            if (_released || _audio is not null || _audioRunning || State == PlaybackState.Playing || _snapshot is null) return;
+            BuildAudio(_audioDelayPosition, reuse: false);
+        }
+    }
+
+    private void BuildAudio(MediaTime position, bool reuse)
+    {
+        if (_audioDecoder is null || _snapshot is null) return;
         var start = _audioRunning ? _mixer.WritePosition : AudioTiming.NearestSample(position);
         var old = _audio;
         _audio = new AudioPipeline(_snapshot, Interlocked.Read(ref _seekGeneration), start, _mixer, _audioDecoder,
@@ -462,6 +492,12 @@ public sealed class PlaybackService : IPlaybackService
     private void StartAudio()
     {
         if (_audioRunning) return;
+        // D085 §5: a paused position that had no time to rest has no audio pipeline yet — built now, for Play.
+        lock (_seekGate)
+        {
+            _audioDelay?.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+            if (_audio is null && _audioDecoder is not null && _snapshot is not null) BuildAudio(Position, reuse: false);
+        }
         if (_audioOutput is null || _audioDecoder is null)
         {
             _clock.SetMaster(null);
@@ -539,6 +575,7 @@ public sealed class PlaybackService : IPlaybackService
         _clock.Pause();
         SetState(PlaybackState.Paused);
         var pipeline = _pipeline;
+        _audioDelay?.Dispose();
         var audio = _audio;
         _pipeline = null;
         _audio = null;

@@ -139,9 +139,10 @@ if (Run("decoder"))
 }
 
 IReferenceClock clock = new StopwatchReferenceClock();
-var playbackSettings = new PlaybackSettings { Hardware = Opt("--hw") == "off" ? HardwareDecoding.Disabled : HardwareDecoding.Auto,
+var playbackSettings = new PlaybackSettings { Hardware = Opt("--hw") == "off" || Opt("--playing-hw") == "off" ? HardwareDecoding.Disabled : HardwareDecoding.Auto,
     HandoverLead = inProcess is not null ? TimeSpan.FromMilliseconds(int.Parse(Opt("--lead") ?? "400")) : TimeSpan.FromSeconds(1.5),
-    PausedHardware = inProcess is not null && Opt("--hw") != "off" ? HardwareDecoding.Auto : HardwareDecoding.Disabled };
+    PausedHardware = inProcess is not null && Opt("--hw") != "off" ? HardwareDecoding.Auto : HardwareDecoding.Disabled,
+    KeepDecodersOnPlay = inProcess is not null && Opt("--keep") != "off", PausedAudioDelay = TimeSpan.FromMilliseconds(300) };
 PlaybackService NewService() => new(decoder, clock, NullLogger<PlaybackService>.Instance, playbackSettings);
 
 // --- seek: a click on the timeline while paused --------------------------------------------------------------------------------
@@ -150,9 +151,10 @@ if (Run("seek"))
     foreach (var (label, playing) in new[] { ("paused bounds", false), ("window bounds", true) })
     {
         await using var s = NewService();
+        var cold = Stopwatch.StartNew();
         s.UpdateSnapshot(Snapshot(playing));
-        await s.SeekAsync(MediaTime.Zero);
-        await UntilSettled(s);
+        await s.SeekAsync(Opt("--first") is { } firstAt ? MediaTime.FromSeconds(double.Parse(firstAt)) : MediaTime.Zero);
+        Console.WriteLine($"seek ({label}): the first picture after the start {await UntilSettled(s) + cold.Elapsed.TotalMilliseconds * 0:0} ms (cold {cold.Elapsed.TotalMilliseconds:0} ms)");
         var times = new List<double>();
         var counts = new List<double>();
         for (var i = 0; i < seeks; i++)
@@ -495,6 +497,73 @@ if (Opt("--libav") is { } libav && only is not null && only.Any(o => o.StartsWit
         }
     }
 }
+// --- D085 §5: decoding throughput of one file while playing (frames per second, sustained) ---------------------------------------
+if (only is not null && only.Contains("throughput"))
+{
+    var pattern = Opt("--file") ?? "163018";
+    var a = paused.Assets.Values.First(x => x.FilePath.Contains(pattern));
+    var bound = Opt("--bound") == "4k" ? new FrameSize(3840, 2160) : playingSnap.Assets[a.Id].DecodeBound ?? new FrameSize(1920, 1080);
+    var media = project.MediaAssets.First(m => m.Id == a.Id);
+    var at = new MediaTime(media.Metadata!.Duration.Ticks / 3);
+    foreach (var (label, dec, hw) in new (string, IVideoDecoder?, HardwareDecoding)[] { ("in-process gpu", inProcess, HardwareDecoding.Auto), ("in-process sw", inProcess, HardwareDecoding.Disabled), ("ffmpeg.exe -hwaccel", inner, HardwareDecoding.Auto), ("ffmpeg.exe sw", inner, HardwareDecoding.Disabled) })
+    {
+        if (dec is null) continue;
+        await using var st = await dec.OpenAsync(new VideoDecodeRequest
+        {
+            FilePath = a.FilePath, StartTime = a.StartTime, NominalFrameRate = a.NominalFrameRate, Hdr = a.Hdr, Hardware = hw,
+            FirstSamplePoint = SourceFrameSelector.SamplePoint(MediaTime.Zero, at, ClipSpeed.Normal, 0, a.NominalFrameRate ?? FrameRate.Fps30, a.NominalFrameRate),
+            MaxWidth = bound.Width, MaxHeight = bound.Height
+        });
+        var cpu0 = Process.GetCurrentProcess().TotalProcessorTime;
+        var w = Stopwatch.StartNew();
+        var n = 0;
+        while (n < 180 && await st.ReadFrameAsync() is not null) n++;
+        var ms = w.Elapsed.TotalMilliseconds;
+        var cpu = (Process.GetCurrentProcess().TotalProcessorTime - cpu0).TotalMilliseconds / ms;
+        Console.WriteLine($"throughput {Path.GetFileName(a.FilePath)} at {bound.Width}x{bound.Height}, {label,-20}: {n * 1000 / ms:0} fps ({ms / n:0.0} ms/frame), this process's CPU {cpu:0.0} cores");
+    }
+}
+// --- D085 §5: a jump while playing (the owner: 1.5 s before both halves of a split screen move) ---------------------------------
+if (only is not null && only.Contains("playseek"))
+{
+    await using var s = NewService();
+    s.UpdateSnapshot(Snapshot(true));
+    await s.SeekAsync(RandomTime());
+    await UntilSettled(s);
+    s.Play();
+    var waits = new List<double>();
+    for (var i = 0; i < seeks; i++)
+    {
+        var played = Stopwatch.StartNew();
+        while (played.ElapsedMilliseconds < 1500) { s.Update(); await Task.Delay(16); }
+        var target = RandomTime();
+        var w = Stopwatch.StartNew();
+        var created0 = inProcess?.DecoderCounts.Created ?? 0;
+        lock (opens) opens.Clear();
+        _ = s.SeekAsync(target);
+        var firstCurrent = new Dictionary<string, double>();
+        double? all = null;
+        var buffering = 0;
+        while (w.ElapsedMilliseconds < 5000)
+        {
+            var f = s.Update();
+            if (f.IsBuffering) buffering++;
+            foreach (var l in f.Layers)
+            {
+                var key = l.Layer is PictureLayer pl ? Path.GetFileName(project.MediaAssets.First(m => m.Id == pl.Span.AssetId).FilePath) : "other";
+                if (l.IsCurrent && l.State != LayerPictureState.Pending && !firstCurrent.ContainsKey(key)) firstCurrent[key] = w.Elapsed.TotalMilliseconds;
+            }
+            if (all is null && !f.IsBuffering && f.Layers.All(l => l.IsCurrent && l.State != LayerPictureState.Pending)) all = w.Elapsed.TotalMilliseconds;
+            if (all is not null && w.ElapsedMilliseconds > all + 300) break;
+            await Task.Delay(16);
+        }
+        waits.Add(all ?? double.NaN);
+        Console.WriteLine($"  playseek to {target.ToTimeSpan():mm\\:ss\\.f}: all layers {all:0} ms, buffering ticks {buffering}, decoders opened {(inProcess?.DecoderCounts.Created ?? 0) - created0}, opens [{string.Join(" ", opens.Select(x => x.ToString("0")))}] ms; " +
+                          string.Join(", ", firstCurrent.Select(kv => $"{kv.Key} {kv.Value:0}")));
+    }
+    s.Pause();
+    Console.WriteLine($"playseek: {Stats(waits)}");
+}
 // --- D085 §3: the GPU under the app's concurrency — several streams at once, random clicks, playing on; every in-process warning --
 if (only is not null && only.Contains("stress") && inProcessFolder is not null)
 {
@@ -545,6 +614,38 @@ if (only is not null && only.Contains("leak") && inProcess is not null)
         }
         GC.Collect(); GC.WaitForPendingFinalizers(); me.Refresh();
         Console.WriteLine($"leak {label} after {(round + 1) * 30} opens: private {me.PrivateMemorySize64 / 1048576} MB, managed {GC.GetTotalMemory(false) / 1048576} MB");
+    }
+}
+// --- D085 §5: one file (--path) inside the process against ffmpeg.exe of the same build, frame by frame ------------------------------
+if (only is not null && only.Contains("parity-path") && inProcess is not null && Opt("--path") is { } onePath)
+{
+    foreach (var (label, bound) in new[] { ("window", new FrameSize(1920, 1080)), ("full", new FrameSize(16_384, 16_384)) })
+    foreach (var hw in new[] { HardwareDecoding.Auto, HardwareDecoding.Disabled })
+    {
+        var request = new VideoDecodeRequest
+        {
+            FilePath = onePath, FirstSamplePoint = new SourceSamplePoint((long)(double.Parse(Opt("--at") ?? "3") * TimeSpan.TicksPerSecond), 1), NominalFrameRate = FrameRate.Fps30,
+            MaxWidth = bound.Width, MaxHeight = bound.Height, Hardware = hw
+        };
+        async Task<List<DecodedFrame>> ReadSome(IVideoDecoder d, VideoDecodeRequest r)
+        {
+            await using var st = await d.OpenAsync(r);
+            var list = new List<DecodedFrame>();
+            while (list.Count < 20 && await st.ReadFrameAsync() is { } f) list.Add(f);
+            return list;
+        }
+        var mine = await ReadSome(inProcess, request);
+        var exe = await ReadSome(inner, request with { Hardware = HardwareDecoding.Disabled });
+        var byPts = exe.ToDictionary(f => f.Timestamp.Pts);
+        var common = mine.Where(f => byPts.ContainsKey(f.Timestamp.Pts)).ToList();
+        var same = common.Count(f => f.Pixels.Span.SequenceEqual(byPts[f.Timestamp.Pts].Pixels.Span));
+        var maxDiff = 0; var diffCount = 0L;
+        if (common.Count > 0)
+        {
+            var a0 = common[0].Pixels.ToArray(); var b0 = byPts[common[0].Timestamp.Pts].Pixels.ToArray();
+            for (var i = 0; i < Math.Min(a0.Length, b0.Length); i++) { var dd = Math.Abs(a0[i] - b0[i]); if (dd > 0) diffCount++; if (dd > maxDiff) maxDiff = dd; }
+        }
+        Console.WriteLine($"parity-path {Path.GetFileName(onePath)} {label} {hw}: {mine[0].Width}x{mine[0].Height} (exe {exe[0].Width}x{exe[0].Height}), {same}/{common.Count} frames byte-identical; first frame: {diffCount} bytes differ, max {maxDiff}; pts {mine[0].Timestamp.Pts} vs {exe[0].Timestamp.Pts}");
     }
 }
 // --- D085 §3: the app's decoder inside the process against ffmpeg.exe of the same build, frame by frame (--decoder needed) -------

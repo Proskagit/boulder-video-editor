@@ -79,8 +79,16 @@ public static class ServiceCollectionExtensions
             // D085 §5: a new decoder opens in 0.1–0.3 s inside the app (0.5–1 s for a new ffmpeg.exe): the decoder a size change
             // needs starts 0.4 s ahead, so the old one (a followed clip's 4K) stands in for a moment, not 1.5 s (it lagged behind).
             return loaded
-                ? new PlaybackSettings { PausedHardware = HardwareDecoding.Auto, HandoverLead = TimeSpan.FromMilliseconds(400) }
-                : new PlaybackSettings { PausedHardware = HardwareDecoding.Disabled };
+                ? new PlaybackSettings
+                {
+                    // D085 §5 (measured on the owner's split screen): a paused picture, a click, a drag on the graphics card (the
+                    // first frame sooner); playing on the processor — inside the app it decodes 200–350 fps against the card's
+                    // 75–130 (whose frame goes back and forth serially), so a jump while playing catches up: 2.9–3.5 → 0.9–1.3 s;
+                    // Play keeps the paused decoders (no hand-over).
+                    PausedHardware = HardwareDecoding.Auto, Hardware = HardwareDecoding.Disabled, KeepDecodersOnPlay = true,
+                    HandoverLead = TimeSpan.FromMilliseconds(400), PausedAudioDelay = TimeSpan.FromMilliseconds(300)
+                }
+                : new PlaybackSettings { PausedHardware = HardwareDecoding.Disabled, PausedAudioDelay = TimeSpan.FromMilliseconds(300) };
         });
         services.AddSingleton<IAudioDecoder>(sp => new YieldingAudioDecoder(sp.GetRequiredService<FfmpegAudioDecoder>(), sp.GetRequiredService<PreviewActivity>()));
         services.AddSingleton<IAudioOutput, WasapiAudioOutput>();

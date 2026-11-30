@@ -24,6 +24,15 @@ public sealed class PlaybackSettings
     /// decoders ahead (<see cref="HandoverLead"/>) while the paused ones stand in.</summary>
     public HardwareDecoding PausedHardware { get; init; } = HardwareDecoding.Disabled;
 
+    /// <summary>D085 §5: Play keeps the decoders a pause opened, whatever their decoding (the decoder inside the app: a paused one
+    /// on the graphics card plays on; a new one while playing decodes as <see cref="Hardware"/> says). False: Play hands them over
+    /// (D084 §2, for ffmpeg.exe).</summary>
+    public bool KeepDecodersOnPlay { get; init; }
+
+    /// <summary>D085 §5: while paused, how long the position must rest before its audio is prepared (a drag seeks dozens of times
+    /// a second; each audio pipeline starts decoders). Zero: at every seek, as before. Play prepares it at once.</summary>
+    public TimeSpan PausedAudioDelay { get; init; }
+
     /// <summary>Decoded audio kept ahead per clip.</summary>
     public TimeSpan AudioBuffer { get; init; } = TimeSpan.FromSeconds(1);
 

@@ -13314,6 +13314,33 @@ live of the frame cache (the pictures are 8–33 MB arrays). Changed:
 - **Closing** waits at most 5 s for the Preview to release its decoders, then closes (the process's end frees the rest). The
   cause of the owner's hang was not reproduced (a debug build with the project open closes in 0.5 s): most likely a reader stuck
   in a software 4K decode under the video memory's shortage above; the bound is a safety net (the project is saved before it).
+### 6. The owner's check of 1.18.1 (2026-11-30) — amendment 2
+
+The owner: «much better»; the memory ≈ 2.2–2.5 GB; closing works. Left: a jump while playing on the two-file split screen waits
+≈ 1.5 s (one half black or still meanwhile); the first Play after the start ≈ 4 s; now and then «Буферизация» for up to 4 s.
+Measured (the bench's `playseek`, `throughput`; his log):
+- **Playing on the card inside the app is the slowest path**: 75–130 fps at the window's size (decode → download → graph, one
+  after the other on one thread) against 200–350 fps decoding on the processor inside the app (8 frame threads), for no less
+  processor time per frame (the download and the HDR graph dominate). A jump while playing on the split screen: 2.9–3.8 s.
+- **The sound**: every seek — every step of a drag, paused — rebuilt the audio pipeline, i.e. started ffmpeg.exe processes for the
+  sound (up to ≈ 290 a minute in his session; 73 in the 7 s after opening the project, when his first Play waited ≈ 4 s).
+- The phone's **rotated videos** (the «Сочи» project) all went to ffmpeg.exe.
+Changed:
+- **The card for a paused picture, a click and a drag; the processor while playing** (`PlaybackSettings.Hardware` = software,
+  `PausedHardware` = the card, inside the app only); **Play keeps the paused decoders** (`KeepDecodersOnPlay`: no hand-over, the
+  card's decoder plays on). Measured: a jump while playing median 1.06 → 0.51 s, the split screen 2.9–3.8 → 0.8–1.0 s; the start
+  of playing 0 everywhere; the cuts unchanged; a paused click unchanged (0.11–0.21 s).
+- **The export decodes on the processor inside the app** (`GraphicsCardForExport` off; the encoder stays NVENC): export-bench 4k
+  35.8 fps (the card 36.8, ffmpeg.exe 32.0), 4k-1080 114 fps (the card 88, ffmpeg.exe 104), the same MP4 in every case.
+- **Paused, the sound is prepared once the position rests 0.3 s** (`PausedAudioDelay`), and at once on Play — not at every seek.
+- **Rotated videos inside the app**: the display matrix's rotation turned by -autorotate's own filters first in the graph
+  (90° `transpose=clock`, 180° `hflip,vflip`, 270° `transpose=cclock`); the card's frame gets the software decoder's chroma siting
+  (`chroma_sample_location`) — without it 8-bit HEVC turned at full size differed by up to 13 levels. Measured on four of his
+  rotated files (90°, −90°, 180°; HLG and 8-bit), the window's size and full size, the card and the processor: 17 / 17 frames
+  byte-identical to ffmpeg.exe of the same build each.
+- A drag that holds playing keeps the playing sizes (no 4K rebuild and back).
+The first Play's ≈ 4 s after the start: the bench's first picture in a fresh process is 0.9 s (ffmpeg.exe 1.4 s) — the rest was the
+sound's processes above; not measured in the app itself.
 ### Out of scope
 
 The GPU frame (FU-PV.1 C) — backlog; the browser's auto-scroll (a speed by the pointer's distance) — not chosen; the
