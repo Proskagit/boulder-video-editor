@@ -184,6 +184,36 @@ public class InProcessVideoDecoderIntegrationTests
         Assert.Equal(new long[] { 103, 104, 105, 106 }, await Numbers(103, 4));        // and from the middle of it, in order
     }
     [InProcessFact]
+    public async Task An_idle_decoder_sleeps_and_wakes_with_the_right_frame()
+    {
+        // D085 §5: an idle decoder closes its decoder and graph after IdleSleep (the graphics card's memory); the next click wakes it.
+        var file = _media.Get("cfr25.mp4");
+        using var decoder = new InProcessVideoDecoder(new FfmpegVideoDecoder(FfmpegTools.FfmpegLocator, NullLogger<FfmpegVideoDecoder>.Instance),
+            FfmpegTools.FfmpegLocator, NullLogger<InProcessVideoDecoder>.Instance,
+            new InProcessDecoderSettings { Folder = InProcessTools.Folder, IdleSleep = TimeSpan.FromMilliseconds(100), CacheBytes = 0 });
+        var origin = file.Metadata.StartTime ?? MediaTime.Zero;
+        VideoDecodeRequest At(int frame) => new()
+        {
+            FilePath = file.Path, StartTime = origin, NominalFrameRate = FrameRate.Fps25, Hardware = HardwareDecoding.Auto,
+            FirstSamplePoint = SourceFrameSelector.SamplePoint(MediaTime.Zero, MediaTime.Zero, frame, FrameRate.Fps25, FrameRate.Fps25)
+        };
+
+        await using (var s = await decoder.OpenAsync(At(40)))
+            Assert.Equal(40, FfmpegVideoDecoderIntegrationTests.ReadNumber((await s.ReadFrameAsync())!));
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (decoder.SleepingCount == 0 && DateTime.UtcNow < deadline) await Task.Delay(50);
+        Assert.Equal(1, decoder.SleepingCount);
+
+        var created = decoder.DecoderCounts.Created;
+        await using (var s = await decoder.OpenAsync(At(42)))   // forward in the GOP, but asleep: a real seek
+        {
+            Assert.Equal(42, FfmpegVideoDecoderIntegrationTests.ReadNumber((await s.ReadFrameAsync())!));
+            Assert.Equal(43, FfmpegVideoDecoderIntegrationTests.ReadNumber((await s.ReadFrameAsync())!));
+        }
+        Assert.Equal(created, decoder.DecoderCounts.Created);   // the same decoder woke: the file was not opened again
+        Assert.Equal(0, decoder.SleepingCount);
+    }
+    [InProcessFact]
     public async Task The_cache_stays_within_its_bound()
     {
         var file = _media.Get("cfr25.mp4");

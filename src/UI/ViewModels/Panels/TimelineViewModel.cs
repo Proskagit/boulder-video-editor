@@ -190,6 +190,12 @@ public sealed partial class TimelineViewModel : ViewModelBase
     /// playback can seek without feeding its own position back into a seek.</summary>
     public event EventHandler<MediaTime>? SeekRequested;
 
+    /// <summary>D085 §5: the playhead is dragged on the ruler (true at the press, false at the release) — playing holds meanwhile.</summary>
+    public event EventHandler<bool>? ScrubChanged;
+
+    /// <summary>The view: the ruler pressed (true) or released (false).</summary>
+    public void SetScrubbing(bool scrubbing) => ScrubChanged?.Invoke(this, scrubbing);
+
     /// <summary>Primary selected clip changed (null = no timeline selection).</summary>
     public event EventHandler<TimelineClipSelection?>? SelectionChanged;
 

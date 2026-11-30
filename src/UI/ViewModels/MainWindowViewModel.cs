@@ -209,6 +209,7 @@ public sealed class MainWindowViewModel : ViewModelBase
         Timeline.PlayheadChanged += (_, _) => Inspector.OnPlayheadMoved();
         Inspector.GoToKeyframe = direction => Timeline.GoToKeyframe(direction);
         Timeline.SeekRequested += (_, position) => Preview.Seek(position);
+        Timeline.ScrubChanged += (_, scrubbing) => { if (scrubbing) Preview.BeginScrub(); else Preview.EndScrub(); };   // D085 §5
         // D080 amendment 1: files dragged from Explorer onto the timeline go through the Media Browser's import.
         Timeline.ImportFiles = MediaBrowser.ImportForTimelineAsync;
         Preview.PlaybackPositionChanged += (_, position) => Timeline.ShowPlaybackPosition(position);
@@ -283,7 +284,13 @@ public sealed class MainWindowViewModel : ViewModelBase
         _mediaAvailability?.Stop(); // no new media re-check while closing
         try
         {
-            await Preview.ReleasePlaybackAsync();
+            // D085 §5: closing never waits for ever on a decoder (the owner could not close 1.18.0): after 5 s the window closes
+            // anyway — the process's end frees what is left.
+            await Preview.ReleasePlaybackAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch (TimeoutException)
+        {
+            _logger.LogWarning("Releasing playback took longer than 5 s; closing without waiting for it.");
         }
         catch (Exception ex)
         {

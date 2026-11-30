@@ -20,6 +20,7 @@ internal sealed class InProcessFrameStream : IVideoFrameStream
     private DecodedFrame? _pushedBack;
     private long? _lastPts;                  // the last picture returned (decoded or cached)
     private bool _ended;
+    private int _decoded;
 
     public InProcessFrameStream(InProcessVideoDecoder owner, string key, string cacheKey, Func<NativeDecoder> acquire, NativeDecoder? decoder,
         TimeBase timeBase, FrameCache.Entry? cached)
@@ -111,7 +112,8 @@ internal sealed class InProcessFrameStream : IVideoFrameStream
             return null;
         }
         var frame = new DecodedFrame(p.Width, p.Height, p.Width * DecodedFrame.BytesPerPixel, p.Pixels, new SourceTimestamp(p.Pts, _timeBase));
-        _owner.Cache.Add(_cacheKey, frame, _lastPts);
+        // D085 §5: the start of a stream (clicks, steps, scrubbing) is kept; a long run is playing — not kept.
+        if (++_decoded <= _owner.CachedFramesPerStream) _owner.Cache.Add(_cacheKey, frame, _lastPts);
         _lastPts = p.Pts;
         return frame;
     }

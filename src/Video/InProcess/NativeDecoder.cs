@@ -11,7 +11,7 @@ namespace AiVideoEditor.Video.InProcess;
 internal static class NativeDecoderLibrary
 {
     public const string LibraryName = "aivedecode";
-    public const int ApiVersion = 2;
+    public const int ApiVersion = 3;
 
     private static readonly object Gate = new();
     private static IntPtr _handle;
@@ -100,6 +100,9 @@ internal static class NativeDecoderLibrary
         public static extern void aived_trim(IntPtr d);
 
         [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void aived_sleep(IntPtr d);
+
+        [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
         public static extern void aived_error_text(int code, byte[] buf, int len);
     }
 }
@@ -168,6 +171,7 @@ internal sealed class NativeDecoder : IDisposable
     public void Seek(long? seekPts, long targetPts, bool allowForward = false)
     {
         var r = NativeDecoderLibrary.Native.aived_seek(Live(), seekPts ?? long.MinValue, targetPts, allowForward ? 1 : 0);
+        Sleeping = false;
         if (r < 0) { Broken = true; throw new NativeDecoderException("seek: " + ErrorText(r)); }
     }
 
@@ -192,6 +196,18 @@ internal sealed class NativeDecoder : IDisposable
     {
         if (_handle != IntPtr.Zero) NativeDecoderLibrary.Native.aived_trim(_handle);
     }
+
+    /// <summary>D085 §5: idle a while — the decoder (the graphics card's surfaces) and the graph closed, the file kept open; the next
+    /// seek opens the decoder again.</summary>
+    public void Sleep()
+    {
+        if (_handle == IntPtr.Zero || Sleeping) return;
+        NativeDecoderLibrary.Native.aived_sleep(_handle);
+        Sleeping = true;
+    }
+
+    /// <summary>Asleep (<see cref="Sleep"/>) until the next seek.</summary>
+    public bool Sleeping { get; private set; }
 
     private IntPtr Live() => _handle != IntPtr.Zero ? _handle : throw new ObjectDisposedException(nameof(NativeDecoder));
 

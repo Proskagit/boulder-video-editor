@@ -13288,6 +13288,28 @@ available; (d) parity tests against `ffmpeg.exe`, the bench, the manual plan.
   (`InProcessDecoderSettings.GraphicsCardForExport`: its export request still asks for software — D023 — and gets the same bytes
   from the repacked GPU frames; on `ffmpeg.exe` it stays software). The export's encoder was already NVENC in new projects and in the owner's project (D074 §6); a project file without
   export settings keeps D076 Q7's meaning (libx264).
+### 5. The owner's check of 1.18.0 (2026-11-30) — amendment 1
+
+The owner: (1) the playhead dragged while playing ran on as if playing; (2) ≈ 2 s before the Preview moved after Play at a new place,
+micro-stutters on the split screen of two cropped files — smoother on 1.17; (3) 10 GB of memory; (4) the window could not be closed.
+Found: the app's log showed the graphics card failing on files it had decoded in the bench («does not decode», «decode: Unknown
+error») — every open 4K HEVC decoder holds ≈ 0.46 GB of **video memory** (its full-size surfaces, measured: 10 decoders +4.6 GB),
+and with the pool, the readers, the UI and the AI models on a 12 GB card the memory ran out: the files fell back to software inside
+the app (8 threads, 0.4–0.8 GB each) — the stutters, the delays, the memory. And the .NET GC kept ≈ 5 GB committed for the 1 GB
+live of the frame cache (the pictures are 8–33 MB arrays). Changed:
+- **An idle decoder sleeps** after 3 s (`aived_sleep`, API 3): its decoder (the card's surfaces) and graph closed, its file kept
+  open; the next seek opens the decoder again (tens of ms). The pool keeps 12 (asleep they cost almost nothing): after 5 s idle
+  the video memory is back to + 1.2 GB with 12 files. `extra_hw_frames = 4` for the frames the shim keeps beside the decoder's.
+- A file the card failed on is tried on the card again after 60 s (a failure can be its memory running out), not never.
+- The cache keeps the first 120 pictures of a stream (clicks, steps, scrubbing), not a whole playing run.
+- `System.GC.ConserveMemory = 7` (the app's runtime config): the process 5.7 → 2.2 GB in the bench, the same seeks and playing, the
+  export's speed and bytes unchanged (export-bench 4k 30.9 / 31.6 fps, the same MP4).
+- **The start of playing** where a followed clip changes its decoding size: the new decoder starts `HandoverLead` = 0.4 s ahead
+  (1.5 s for `ffmpeg.exe`, which opens in 0.5–1 s): the old 4K decoder no longer has to play 1.5 s it cannot keep up with — measured
+  the worst place 1.55 s of a stopped clock → 0.4 s of an older picture, the clock running.
+- **The playhead dragged on the ruler while playing** stays under the pointer: playing holds while the ruler is pressed and goes
+  on from where it was released (`PreviewViewModel.BeginScrub` / `EndScrub`; before, the slow seeks held the clock by themselves).
+- **Closing** waits at most 5 s for the Preview to release its decoders, then closes (the process's end frees the rest).
 ### Out of scope
 
 The GPU frame (FU-PV.1 C) — backlog; the browser's auto-scroll (a speed by the pointer's distance) — not chosen; the

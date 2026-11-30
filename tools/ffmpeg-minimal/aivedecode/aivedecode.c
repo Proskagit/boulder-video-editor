@@ -34,7 +34,7 @@
 #define EXPORT __attribute__((visibility("default")))
 #endif
 
-#define AIVED_API_VERSION 2
+#define AIVED_API_VERSION 3
 
 typedef struct Dec {
     AVFormatContext *fmt;
@@ -57,6 +57,8 @@ typedef struct Dec {
     int64_t target;                  /* INT64_MIN: no seek pending */
     int64_t last_pts;                /* the last picture returned (has_last) */
     int has_last;
+    int want_hw, threads;            /* how the decoder is opened (again after a sleep) */
+    int sleeping;                    /* the decoder and the graph are closed; the file stays open */
 } Dec;
 
 static int64_t pts_of(const AVFrame *f);
@@ -82,6 +84,32 @@ static enum AVPixelFormat get_hw_format(AVCodecContext *ctx, const enum AVPixelF
 }
 
 EXPORT int aived_api_version(void) { return AIVED_API_VERSION; }
+
+static AVBufferRef *device_ref(void);
+
+/* The decoder of d's stream, opened as asked (D3D11VA when wanted and there is a device). */
+static int open_codec(Dec *d)
+{
+    AVStream *st = d->fmt->streams[d->si];
+    const AVCodec *codec = avcodec_find_decoder(st->codecpar->codec_id);
+    int r;
+    if (!codec) return AVERROR_DECODER_NOT_FOUND;
+    if (!(d->dec = avcodec_alloc_context3(codec))) return AVERROR(ENOMEM);
+    if ((r = avcodec_parameters_to_context(d->dec, st->codecpar)) < 0) return r;
+    d->dec->pkt_timebase = d->tb;
+    d->dec->thread_count = d->threads;
+    d->hw = 0;
+    if (d->want_hw && !d->hwdev) d->hwdev = device_ref();
+    if (d->want_hw && d->hwdev) {
+        d->hw = 1;
+        d->dec->hw_device_ctx = av_buffer_ref(d->hwdev);
+        d->dec->get_format = get_hw_format;
+        d->dec->thread_count = 1;
+        /* The frames this shim keeps beside the decoder's own (held, pending, the one being downloaded): the pool needs them. */
+        d->dec->extra_hw_frames = 4;
+    }
+    return avcodec_open2(d->dec, codec, NULL);
+}
 
 /* One D3D11VA device for every decoder (creating it costs 50–180 ms; D085 §3), made on the first hardware open. */
 #ifdef _WIN32
@@ -136,17 +164,9 @@ EXPORT Dec *aived_open(const char *path, const char *filters, int hw, int thread
     d->tb = d->fmt->streams[r]->time_base;
     for (unsigned i = 0; i < d->fmt->nb_streams; i++)
         if ((int)i != d->si) d->fmt->streams[i]->discard = AVDISCARD_ALL;
-    if (!(d->dec = avcodec_alloc_context3(codec))) { set_err(err, errlen, "codec context", AVERROR(ENOMEM)); goto fail; }
-    if ((r = avcodec_parameters_to_context(d->dec, d->fmt->streams[r]->codecpar)) < 0) { set_err(err, errlen, "codec parameters", r); goto fail; }
-    d->dec->pkt_timebase = d->tb;
-    d->dec->thread_count = threads;
-    if (hw && (d->hwdev = device_ref()) != NULL) {
-        d->hw = 1;
-        d->dec->hw_device_ctx = av_buffer_ref(d->hwdev);
-        d->dec->get_format = get_hw_format;
-        d->dec->thread_count = 1;
-    }
-    if ((r = avcodec_open2(d->dec, codec, NULL)) < 0) { set_err(err, errlen, "codec open", r); goto fail; }
+    d->want_hw = hw;
+    d->threads = threads;
+    if ((r = open_codec(d)) < 0) { set_err(err, errlen, "codec open", r); goto fail; }
     d->pkt = av_packet_alloc();
     d->frm = av_frame_alloc();
     d->held = av_frame_alloc();
@@ -175,7 +195,7 @@ EXPORT void aived_info(Dec *d, int *tb_num, int *tb_den, int64_t *start_pts, int
         double rot = av_display_rotation_get((const int32_t *)sd->data);
         if (rot == rot) *rotation = (int)(rot < 0 ? rot - 0.5 : rot + 0.5);   /* rot == rot: not NaN */
     }
-    *hardware = d->hw;
+    *hardware = d->sleeping ? d->want_hw && d->hwdev != NULL : d->hw;
 }
 
 /* A seek to the key frame at or before `seek_pts` (stream units; INT64_MIN: the file's start): the next read returns the last
@@ -184,6 +204,12 @@ EXPORT void aived_info(Dec *d, int *tb_num, int *tb_den, int64_t *start_pts, int
 EXPORT int aived_seek(Dec *d, int64_t seek_pts, int64_t target_pts, int allow_forward)
 {
     int r;
+    if (d->sleeping) {
+        if ((r = open_codec(d)) < 0) return r;
+        d->sleeping = 0;
+        d->has_last = 0;
+        allow_forward = 0;
+    }
     /* Forward within reach (a slow drag, the next frames): when the key frame before the target is not after the last picture
      * returned, decoding on from here costs less than going back to that key frame — no seek, the decoder's state kept. A frame
      * decoded already and waiting (pending) must not be past the target: the picture at the target was then returned before. */
@@ -324,6 +350,7 @@ static int filter(Dec *d, AVFrame *f, uint8_t **data, int *linesize, int64_t *pt
 EXPORT int aived_read(Dec *d, uint8_t **data, int *linesize, int64_t *pts, int *width, int *height)
 {
     int r;
+    if (d->sleeping) return AVERROR(EINVAL);   /* a seek wakes it first */
     if (d->target == INT64_MIN) {
         r = next_frame(d);
         if (r <= 0) return r;
@@ -362,6 +389,28 @@ EXPORT void aived_trim(Dec *d)
     av_frame_unref(d->out);
     av_frame_unref(d->frm);
     d->target = INT64_MIN;
+}
+
+/* A decoder idle for a while (D085 §5): its decoder — the graphics card's surfaces, ≈ 0.46 GB of video memory for 4K HEVC — and its
+ * graph are closed, the file stays open (its header is not read again). The next seek opens the decoder again (tens of ms) and
+ * the next picture builds the graph. */
+EXPORT void aived_sleep(Dec *d)
+{
+    if (d->sleeping) return;
+    av_frame_unref(d->held);
+    av_frame_unref(d->pending);
+    av_frame_unref(d->sw);
+    av_frame_unref(d->out);
+    av_frame_unref(d->frm);
+    avfilter_graph_free(&d->graph);
+    d->src = d->sink = NULL;
+    d->gw = d->gh = 0;
+    avcodec_free_context(&d->dec);
+    d->hw = 0;
+    d->has_last = 0;
+    d->sent_eof = 0;
+    d->target = INT64_MIN;
+    d->sleeping = 1;
 }
 
 EXPORT void aived_error_text(int code, char *buf, int len)

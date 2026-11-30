@@ -41,4 +41,11 @@
     <ProjectReference Include="..\Vision\Vision.csproj" />
   </ItemGroup>
 
+  <!-- D085 §5: the decoder inside the app allocates a picture per frame (8–33 MB, the large object heap); without this the GC kept
+       ≈ 5 GB committed for 1 GB live (the owner saw 10 GB). Level 7 gives it back: measured 5.7 → 2.2 GB, the same seeks and
+       playing, the export's speed and bytes unchanged (export-bench 4k: 30.9 / 31.6 fps, the same MP4). -->
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="7" />
+  </ItemGroup>
+
 </Project>

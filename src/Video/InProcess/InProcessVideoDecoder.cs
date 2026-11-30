@@ -18,7 +18,15 @@ public sealed class InProcessDecoderSettings
     /// <summary>Open decoders kept for the next seek when no stream uses them: a click into a file whose decoder is open costs
     /// tens of milliseconds, into one whose decoder must open first ≈ 0.1–0.3 s (its header, the decoder's start). A decoder of
     /// the graphics card holds ≈ 0.15–0.25 GB of the process's memory (measured on the app's path with 4K HEVC: ≈ 4.9–5.6 GB in all with 6 and the 1 GB cache; D085 §4).</summary>
-    public int MaxIdleDecoders { get; init; } = 6;
+    public int MaxIdleDecoders { get; init; } = 12;
+
+    /// <summary>D085 §5 (the owner on 1.18.0: the card ran out of video memory, files fell back to software): an idle decoder
+    /// sleeps after this long — its decoder and graph closed (≈ 0.46 GB of video memory for 4K HEVC), its file kept open.</summary>
+    public TimeSpan IdleSleep { get; init; } = TimeSpan.FromSeconds(3);
+
+    /// <summary>D085 §5: the pictures of a stream kept in the cache — its start (clicks, steps, scrubbing); a long run is playing,
+    /// and keeping it only churned the memory.</summary>
+    public int CachedFramesPerStream { get; init; } = 120;
 
     /// <summary>D085 §3 (the owner's Q5): the export's pictures decoded by the graphics card here too — its repacked frames are the
     /// software decoder's bytes, so the export stays deterministic (on ffmpeg.exe the export keeps decoding in software).</summary>
@@ -53,9 +61,11 @@ public sealed class InProcessVideoDecoder : IVideoDecoder, IDisposable
     private readonly InProcessDecoderSettings _settings;
     private readonly FrameCache _cache;
     private readonly object _gate = new();
-    private readonly LinkedList<(string Key, NativeDecoder Decoder)> _idle = new();
+    private readonly LinkedList<(string Key, NativeDecoder Decoder, long Since)> _idle = new();
+    private readonly Timer _sleeper;
     private readonly HashSet<string> _refused = new(StringComparer.OrdinalIgnoreCase);
-    private readonly HashSet<string> _softwareFiles = new(StringComparer.OrdinalIgnoreCase);   // the card did not take them
+    // D085 §5: files the card did not take, until when (a failure can be the card's memory running out: tried again later).
+    private readonly Dictionary<string, long> _softwareUntil = new(StringComparer.OrdinalIgnoreCase);
     private Task<bool>? _loaded;
     private bool _disposed;
 
@@ -68,7 +78,22 @@ public sealed class InProcessVideoDecoder : IVideoDecoder, IDisposable
         _luts = luts;
         _settings = settings ?? new InProcessDecoderSettings();
         _cache = new FrameCache(_settings.CacheBytes);
+        _sleeper = new Timer(_ => SleepIdle(), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
     }
+
+    /// <summary>D085 §5: the idle decoders waiting longer than <see cref="InProcessDecoderSettings.IdleSleep"/> sleep.</summary>
+    private void SleepIdle()
+    {
+        var limit = Environment.TickCount64 - (long)_settings.IdleSleep.TotalMilliseconds;
+        lock (_gate)
+        {
+            if (_disposed) return;
+            foreach (var (_, decoder, since) in _idle)
+                if (since <= limit && !decoder.Sleeping) decoder.Sleep();
+        }
+    }
+
+    internal int CachedFramesPerStream => _settings.CachedFramesPerStream;
 
     /// <summary>Whether the native library is loaded (after the first open, or <see cref="EnsureLoadedAsync"/>).</summary>
     public bool IsAvailable => _loaded is { IsCompletedSuccessfully: true, Result: true };
@@ -137,7 +162,7 @@ public sealed class InProcessVideoDecoder : IVideoDecoder, IDisposable
         }
 
         bool softwareFile;
-        lock (_gate) softwareFile = _softwareFiles.Contains(request.FilePath);
+        lock (_gate) softwareFile = _softwareUntil.TryGetValue(request.FilePath, out var until) && until > Environment.TickCount64;
         var hardware = !softwareFile && (request.Hardware == HardwareDecoding.Auto || (request.StrictEnd && _settings.GraphicsCardForExport));
         try
         {
@@ -195,7 +220,7 @@ public sealed class InProcessVideoDecoder : IVideoDecoder, IDisposable
                 // The card did not take this stream (or there is no device): this file in software from now on, by a decoder
                 // with its threads — not this single-threaded one (D085 §4, the review's finding).
                 decoder.Dispose();
-                lock (_gate) _softwareFiles.Add(request.FilePath);
+                lock (_gate) _softwareUntil[request.FilePath] = Environment.TickCount64 + 60_000;
                 _logger.LogInformation("The graphics card does not decode '{Path}'; the in-process decoder decodes it in software.", request.FilePath);
                 return Open(request, filters, hardware: false, ct);
             }
@@ -244,6 +269,8 @@ public sealed class InProcessVideoDecoder : IVideoDecoder, IDisposable
             for (var node = _idle.First; node is not null; node = node.Next)
             {
                 if (node.Value.Key != key) continue;
+                // An awake one first (a seek continuing forward, no decoder to open); else a sleeping one.
+                if (node.Value.Decoder.Sleeping && FindAwake(key) is { } awake) node = awake;
                 _idle.Remove(node);
                 return node.Value.Decoder;
             }
@@ -262,7 +289,7 @@ public sealed class InProcessVideoDecoder : IVideoDecoder, IDisposable
             if (_disposed) { evicted = decoder; }
             else
             {
-                _idle.AddFirst((key, decoder));
+                _idle.AddFirst((key, decoder, Environment.TickCount64));
                 if (_idle.Count > _settings.MaxIdleDecoders)
                 {
                     evicted = _idle.Last!.Value.Decoder;
@@ -278,6 +305,16 @@ public sealed class InProcessVideoDecoder : IVideoDecoder, IDisposable
     /// <summary>Diagnostics (the bench): the native decoders open now and how many of them wait in the pool.</summary>
     public (int Open, int Idle, int Created) DecoderCounts { get { lock (_gate) return (NativeDecoder.OpenCount, _idle.Count, NativeDecoder.CreatedCount); } }
 
+    /// <summary>Diagnostics (the bench): the idle decoders asleep.</summary>
+    public int SleepingCount { get { lock (_gate) return _idle.Count(x => x.Decoder.Sleeping); } }
+
+    private LinkedListNode<(string Key, NativeDecoder Decoder, long Since)>? FindAwake(string key)
+    {
+        for (var node = _idle.First; node is not null; node = node.Next)
+            if (node.Value.Key == key && !node.Value.Decoder.Sleeping) return node;
+        return null;
+    }
+
     /// <summary>Closes the idle decoders (tests; the app's end).</summary>
     public void Dispose()
     {
@@ -286,6 +323,7 @@ public sealed class InProcessVideoDecoder : IVideoDecoder, IDisposable
         {
             _disposed = true;
             idle = _idle.Select(x => x.Decoder).ToList();
+            _sleeper.Dispose();
             _idle.Clear();
         }
         foreach (var d in idle) d.Dispose();

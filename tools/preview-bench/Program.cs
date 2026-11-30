@@ -140,6 +140,7 @@ if (Run("decoder"))
 
 IReferenceClock clock = new StopwatchReferenceClock();
 var playbackSettings = new PlaybackSettings { Hardware = Opt("--hw") == "off" ? HardwareDecoding.Disabled : HardwareDecoding.Auto,
+    HandoverLead = inProcess is not null ? TimeSpan.FromMilliseconds(int.Parse(Opt("--lead") ?? "400")) : TimeSpan.FromSeconds(1.5),
     PausedHardware = inProcess is not null && Opt("--hw") != "off" ? HardwareDecoding.Auto : HardwareDecoding.Disabled };
 PlaybackService NewService() => new(decoder, clock, NullLogger<PlaybackService>.Instance, playbackSettings);
 
@@ -494,6 +495,33 @@ if (Opt("--libav") is { } libav && only is not null && only.Any(o => o.StartsWit
         }
     }
 }
+// --- D085 §3: the GPU under the app's concurrency — several streams at once, random clicks, playing on; every in-process warning --
+if (only is not null && only.Contains("stress") && inProcessFolder is not null)
+{
+    using var stressed = new AiVideoEditor.Video.InProcess.InProcessVideoDecoder(inner, locator, new ConsoleLogger<AiVideoEditor.Video.InProcess.InProcessVideoDecoder>(),
+        new AiVideoEditor.Video.InProcess.InProcessDecoderSettings { Folder = inProcessFolder }, luts);
+    var videos = paused.Assets.Values.Where(a => a.Kind == MediaKind.Video).ToList();
+    var workers = Enumerable.Range(0, int.Parse(Opt("--streams") ?? "4")).Select(w => Task.Run(async () =>
+    {
+        var r = new Random(100 + w);
+        for (var i = 0; i < 12; i++)
+        {
+            var a = videos[r.Next(videos.Count)];
+            var media = project.MediaAssets.First(m => m.Id == a.Id);
+            var at = new MediaTime((long)(r.NextDouble() * (media.Metadata!.Duration.Ticks - 4 * TimeSpan.TicksPerSecond)));
+            var bound = r.Next(2) == 0 ? new FrameSize(1920, 1080) : new FrameSize(3840, 2160);
+            await using var s = await stressed.OpenAsync(new VideoDecodeRequest
+            {
+                FilePath = a.FilePath, StartTime = a.StartTime, NominalFrameRate = a.NominalFrameRate, Hdr = a.Hdr, Hardware = HardwareDecoding.Auto,
+                FirstSamplePoint = SourceFrameSelector.SamplePoint(MediaTime.Zero, at, ClipSpeed.Normal, 0, a.NominalFrameRate ?? FrameRate.Fps30, a.NominalFrameRate),
+                MaxWidth = bound.Width, MaxHeight = bound.Height
+            });
+            for (var k = 0; k < 90; k++) if (await s.ReadFrameAsync() is null) break;   // 1.5 s of playing
+        }
+    })).ToList();
+    await Task.WhenAll(workers);
+    Console.WriteLine($"stress: done; decoders {stressed.DecoderCounts}");
+}
 // --- D085 §3: a leak check — open / one frame / dispose, on one file and across the files (the pool's eviction) ----------------
 if (only is not null && only.Contains("leak") && inProcess is not null)
 {
@@ -549,7 +577,10 @@ if (only is not null && only.Contains("parity-app") && inProcess is not null)
         Console.WriteLine($"parity-app {(asset.Hdr is null ? "Sony H.264" : "Vivo HEVC HLG"),-14} {label,-6} {mode,-11}: {same}/{common.Count} frames byte-identical to ffmpeg.exe (software)");
     }
 }
-{ var me = Process.GetCurrentProcess(); me.Refresh(); Console.WriteLine($"process before a full GC: private memory {me.PrivateMemorySize64 / 1048576} MB"); GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); me.Refresh(); Console.WriteLine($"managed heap {GC.GetTotalMemory(false) / 1048576} MB; in-process cache {inProcess?.CacheBytesPublic() / 1048576} MB; native decoders (open, idle) {inProcess?.DecoderCounts}"); Console.WriteLine($"process: private memory {me.PrivateMemorySize64 / 1048576} MB, peak working set {me.PeakWorkingSet64 / 1048576} MB"); }
+{ if (inProcess is not null) { await Task.Delay(5000); Console.WriteLine($"after 5 s idle: decoders {inProcess.DecoderCounts}, asleep {inProcess.SleepingCount}; GPU in use {Ext.RunNvidiaSmiImpl()} MiB"); }
+  { var gi = GC.GetGCMemoryInfo(); Console.WriteLine($"GC: heap {gi.HeapSizeBytes / 1048576} MB, committed {gi.TotalCommittedBytes / 1048576} MB, fragmented {gi.FragmentedBytes / 1048576} MB, LOH gen {gi.GenerationInfo[3].SizeAfterBytes / 1048576} MB"); }
+  var me = Process.GetCurrentProcess(); me.Refresh(); Console.WriteLine($"process before a full GC: private memory {me.PrivateMemorySize64 / 1048576} MB"); GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); me.Refresh(); { var gj = GC.GetGCMemoryInfo(); Console.WriteLine($"GC after collect: heap {gj.HeapSizeBytes / 1048576} MB, committed {gj.TotalCommittedBytes / 1048576} MB, fragmented {gj.FragmentedBytes / 1048576} MB"); }
+Console.WriteLine($"managed heap {GC.GetTotalMemory(false) / 1048576} MB; in-process cache {inProcess?.CacheBytesPublic() / 1048576} MB; native decoders (open, idle) {inProcess?.DecoderCounts}"); Console.WriteLine($"process: private memory {me.PrivateMemorySize64 / 1048576} MB, peak working set {me.PeakWorkingSet64 / 1048576} MB"); }
 return 0;
 
 // Pumps Update every few ms (the Preview's tick asks once per frame) until every layer is current; the wait in ms.
@@ -578,6 +609,15 @@ static double Median(IReadOnlyList<double> v)
 /// <summary>Counts and times every decoder open (to its first frame, which OpenAsync reads).</summary>
 static class Ext
 {
+    public static string RunNvidiaSmiImpl()
+    {
+        try
+        {
+            using var p = Process.Start(new ProcessStartInfo("nvidia-smi", "--query-gpu=memory.used --format=csv,noheader,nounits") { RedirectStandardOutput = true, UseShellExecute = false })!;
+            var s = p.StandardOutput.ReadToEnd().Trim(); p.WaitForExit(); return s;
+        }
+        catch { return "?"; }
+    }
     public static long CacheBytesPublic(this AiVideoEditor.Video.InProcess.InProcessVideoDecoder d) =>
         (long)typeof(AiVideoEditor.Video.InProcess.InProcessVideoDecoder).GetProperty("Cache", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(d)!.GetType().GetProperty("Bytes")!.GetValue(typeof(AiVideoEditor.Video.InProcess.InProcessVideoDecoder).GetProperty("Cache", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(d))!;
     public static int VideoReaderCountPublic(this PlaybackService s) =>
@@ -593,4 +633,19 @@ sealed class TimedDecoder(IVideoDecoder inner, List<double> log) : IVideoDecoder
         lock (log) log.Add(w.Elapsed.TotalMilliseconds);
         return stream;
     }
+}
+
+sealed class ConsoleLogger<T> : Microsoft.Extensions.Logging.ILogger<T>
+{
+    public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+    public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => logLevel >= Microsoft.Extensions.Logging.LogLevel.Information;
+    public void Log<TState>(Microsoft.Extensions.Logging.LogLevel logLevel, Microsoft.Extensions.Logging.EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+    {
+        var text = formatter(state, exception);
+        if (logLevel >= Microsoft.Extensions.Logging.LogLevel.Warning || !text.Contains("opened")) Console.WriteLine($"  [{logLevel}] {text}");
+    }
+}
+
+static partial class BenchGpu
+{
 }

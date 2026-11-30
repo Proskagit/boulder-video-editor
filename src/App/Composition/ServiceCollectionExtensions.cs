@@ -76,7 +76,11 @@ public static class ServiceCollectionExtensions
         {
             var inProcess = sp.GetRequiredService<AiVideoEditor.Video.InProcess.InProcessVideoDecoder>();
             var loaded = Task.Run(() => inProcess.EnsureLoadedAsync()).GetAwaiter().GetResult();
-            return new PlaybackSettings { PausedHardware = loaded ? HardwareDecoding.Auto : HardwareDecoding.Disabled };
+            // D085 §5: a new decoder opens in 0.1–0.3 s inside the app (0.5–1 s for a new ffmpeg.exe): the decoder a size change
+            // needs starts 0.4 s ahead, so the old one (a followed clip's 4K) stands in for a moment, not 1.5 s (it lagged behind).
+            return loaded
+                ? new PlaybackSettings { PausedHardware = HardwareDecoding.Auto, HandoverLead = TimeSpan.FromMilliseconds(400) }
+                : new PlaybackSettings { PausedHardware = HardwareDecoding.Disabled };
         });
         services.AddSingleton<IAudioDecoder>(sp => new YieldingAudioDecoder(sp.GetRequiredService<FfmpegAudioDecoder>(), sp.GetRequiredService<PreviewActivity>()));
         services.AddSingleton<IAudioOutput, WasapiAudioOutput>();

@@ -438,6 +438,29 @@ public sealed partial class PreviewViewModel : ViewModelBase
         _needsTick = true;
     }
 
+    private bool _resumeAfterScrub;
+
+    /// <summary>D085 §5 (the owner on 1.18.0): the playhead dragged on the ruler while playing stays under the pointer — playing
+    /// stops while the drag lasts and goes on from where it was dropped (<see cref="EndScrub"/>). Before the decoder inside the
+    /// app the seeks were slow enough to hold the clock by themselves.</summary>
+    public void BeginScrub()
+    {
+        if (_resumeAfterScrub || _playback.State != PlaybackState.Playing) return;
+        _resumeAfterScrub = true;
+        _playback.Pause();
+        _needsTick = true;
+    }
+
+    /// <summary>The ruler released: playing again if <see cref="BeginScrub"/> stopped it.</summary>
+    public void EndScrub()
+    {
+        if (!_resumeAfterScrub) return;
+        _resumeAfterScrub = false;
+        if (_released || _playback.State == PlaybackState.Playing) return;
+        _playback.Play();
+        _needsTick = true;
+    }
+
     /// <summary>Ctrl+L and the Loop button (PO-H3).</summary>
     [RelayCommand]
     private void ToggleLoop() => IsLooping = !IsLooping;

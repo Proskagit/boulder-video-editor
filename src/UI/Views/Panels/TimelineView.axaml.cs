@@ -82,7 +82,8 @@ public partial class TimelineView : UserControl
 
         Ruler.PointerPressed += OnRulerPressed;
         Ruler.PointerMoved += OnRulerMoved;
-        Ruler.PointerReleased += (_, _) => _scrubbing = false;
+        Ruler.PointerReleased += (_, _) => EndRulerScrub();
+        Ruler.PointerCaptureLost += (_, _) => EndRulerScrub();
 
         TrackRows.PointerPressed += OnTracksPressed;
         TrackRows.PointerMoved += OnTracksMoved;
@@ -247,8 +248,16 @@ public partial class TimelineView : UserControl
         }
         Focus();
         _scrubbing = true;
+        _viewModel?.SetScrubbing(true);   // D085 §5: playing holds while the playhead is dragged
         _viewModel?.SetPlayheadFromX(e.GetPosition(ContentRoot).X);
         e.Handled = true;
+    }
+
+    private void EndRulerScrub()
+    {
+        if (!_scrubbing) return;
+        _scrubbing = false;
+        _viewModel?.SetScrubbing(false);
     }
 
     private void OnRulerMoved(object? sender, PointerEventArgs e)
