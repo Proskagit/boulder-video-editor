@@ -89,7 +89,10 @@ var mainClips = project.Timeline.VideoTracks[0].Clips.OrderBy(c => c.TimelineSta
 var cuts = mainClips.Skip(1).Select(c => c.TimelineStart).ToList();
 var duration = baseSnapshot.Duration;
 // On the project's frame grid, as the timeline's playhead always is (a click snaps to a frame).
-MediaTime RandomTime() => MediaTime.FromFrame(new MediaTime((long)(rng.NextDouble() * (duration.Ticks - TimeSpan.TicksPerSecond))).ToFrameFloor(project.Settings.FrameRate),
+// D085 §6: --range FROM-TO (seconds) keeps the random points inside one stretch of the timeline (one clip).
+var rangeFrom = Opt("--range") is { } rg ? double.Parse(rg.Split('-')[0]) : 0.0;
+var rangeTo = Opt("--range") is { } rg2 ? double.Parse(rg2.Split('-')[1]) : duration.ToTimeSpan().TotalSeconds - 1;
+MediaTime RandomTime() => MediaTime.FromFrame(MediaTime.FromSeconds(rangeFrom + rng.NextDouble() * (rangeTo - rangeFrom)).ToFrameFloor(project.Settings.FrameRate),
     project.Settings.FrameRate);
 
 // --- decoder: one ffmpeg process opened at a random point to its first frame ------------------------------------------------

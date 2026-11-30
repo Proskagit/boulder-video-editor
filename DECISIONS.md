@@ -13341,6 +13341,8 @@ Changed:
   `transpose` / `hflip` / `vflip` (now in `components-decoder.txt`) and the card's turned 8-bit HEVC could not be checked there:
   **a turned video is decoded on the processor inside the app** (byte for byte ffmpeg.exe's, 20 / 20 on 9.0.2's processor path).
 - A drag that holds playing keeps the playing sizes (no 4K rebuild and back).
+**The owner's answer (2026-12-01): where the processor wins, the processor** («это вообще даже бесспорно») — Q5 amended: the card for
+a paused picture, a click and a drag; the processor while playing, for the export's decoding and for turned videos; NVENC encodes.
 The first Play's ≈ 4 s after the start: the bench's first picture in a fresh process is 0.9 s (ffmpeg.exe 1.4 s) — the rest was the
 sound's processes above; not measured in the app itself.
 ### Out of scope
