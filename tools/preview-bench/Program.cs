@@ -1,0 +1,378 @@
+using System.Diagnostics;
+using System.Globalization;
+using AiVideoEditor.Core.Common;
+using AiVideoEditor.Core.Composition;
+using AiVideoEditor.Core.Entities;
+using AiVideoEditor.Core.Playback;
+using AiVideoEditor.Infrastructure;
+using AiVideoEditor.Infrastructure.Configuration;
+using AiVideoEditor.Media.Caching;
+using AiVideoEditor.Project.Persistence;
+using AiVideoEditor.Timeline.Playback;
+using AiVideoEditor.Video;
+using Microsoft.Extensions.Logging.Abstractions;
+
+// The Preview's waits (D084 §2). Usage:
+//   PreviewBench <project folder (a COPY)> [--ffmpeg PATH] [--area 2032x658@1.25] [--seeks 12] [--only open,decoder,seek,play,cuts,edit,load]
+// Every time is wall-clock milliseconds on this machine, through the app's own PlaybackService and FfmpegVideoDecoder.
+CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
+CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+var folder = args[0];
+string? Opt(string name) { var i = Array.IndexOf(args, name); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; }
+var only = Opt("--only")?.Split(',').ToHashSet();
+bool Run(string s) => only is null || only.Contains(s);
+var seeks = int.Parse(Opt("--seeks") ?? "12");
+var areaText = Opt("--area") ?? "2032x658@1.25";
+var aw = double.Parse(areaText.Split('x')[0]);
+var ah = double.Parse(areaText.Split('x')[1].Split('@')[0]);
+var scaling = double.Parse(areaText.Split('@')[1]);
+var rng = new Random(64);
+
+var locator = new FfmpegLocator(Microsoft.Extensions.Options.Options.Create(new FfmpegOptions { FfmpegPath = Opt("--ffmpeg") }),
+    NullLogger<FfmpegLocator>.Instance);
+var ffmpeg = await locator.GetFfmpegPathAsync() ?? throw new InvalidOperationException("ffmpeg not found");
+Console.WriteLine($"ffmpeg: {ffmpeg}");
+var luts = new HdrLutStore(Path.Combine(Path.GetTempPath(), "aive-preview-bench-luts"), NullLogger<HdrLutStore>.Instance);
+var opens = new List<double>();
+var inner = new FfmpegVideoDecoder(locator, NullLogger<FfmpegVideoDecoder>.Instance, luts: luts);
+var decoder = new TimedDecoder(inner, opens);
+
+// --- open: the project file and the snapshot (what the app does before the first decode) -----------------------------------
+var sw = Stopwatch.StartNew();
+var json = await File.ReadAllTextAsync(Path.Combine(folder, "project.json"));
+var project = ProjectSerializer.Deserialize(json, folder, File.Exists);
+var tLoad = sw.Elapsed.TotalMilliseconds;
+sw.Restart();
+var baseSnapshot = PlaybackSnapshotBuilder.Build(project, 1);
+var tSnap = sw.Elapsed.TotalMilliseconds;
+var view = PreviewDecodeSizes.ViewScale(aw, ah, scaling, baseSnapshot.Canvas) ?? 1;
+var followed = project.Timeline.VideoTracks.SelectMany(t => t.Clips).OfType<VideoClip>().Where(c => c.Follow is not null)
+    .Select(c => c.MediaAssetId).ToHashSet();
+Console.WriteLine($"project: {project.MediaAssets.Count} media, {project.Timeline.VideoTracks.Sum(t => t.Clips.Count)} video-track clips, " +
+                  $"duration {baseSnapshot.Duration.ToTimeSpan():mm\\:ss}, canvas {baseSnapshot.Canvas.Width}x{baseSnapshot.Canvas.Height}, " +
+                  $"{baseSnapshot.FrameRate} fps, view {view:0.###} device px per canvas px, followed assets {followed.Count}");
+if (Run("open")) Console.WriteLine($"open: read+deserialize {tLoad:0} ms, snapshot {tSnap:0} ms");
+
+long version = 1;
+// The Preview's bounds (PreviewViewModel.WithPreviewDecoding at «Оригинал», D081 §3 / §5). The Follow camera's crop zoom needs the
+// app's camera-motion tracks: paused, a followed clip is decoded at its source size (as measured in D081 §5).
+PlaybackSnapshot Snapshot(bool playing)
+{
+    var s = PlaybackSnapshotBuilder.Build(project, ++version);
+    var screen = PreviewDecodeSizes.For(s, view, playing);
+    var assets = project.MediaAssets.ToDictionary(a => a.Id);
+    return s.WithAssets(a =>
+    {
+        if (a.Kind != MediaKind.Video || !assets.TryGetValue(a.Id, out var media) || media.Metadata is not { } m) return a;
+        var source = new FrameSize(m.DisplayWidth ?? m.Width ?? 0, m.DisplayHeight ?? m.Height ?? 0);
+        var bound = source;
+        if (screen.TryGetValue(a.Id, out var needed))
+            bound = new FrameSize(Math.Min(source.Width, needed.Width), Math.Min(source.Height, needed.Height));
+        if (!playing && followed.Contains(a.Id)) bound = source;
+        return a with { DecodeBound = bound };
+    });
+}
+var paused = Snapshot(false);
+var playingSnap = Snapshot(true);
+foreach (var a in paused.Assets.Values.Where(a => a.Kind == MediaKind.Video))
+    Console.WriteLine($"  {Path.GetFileName(a.FilePath),-28} {(a.Hdr is null ? "SDR" : "HLG")} paused {a.DecodeBound?.Width}x{a.DecodeBound?.Height}" +
+                      $" playing {playingSnap.Assets[a.Id].DecodeBound?.Width}x{playingSnap.Assets[a.Id].DecodeBound?.Height}" +
+                      (followed.Contains(a.Id) ? " (followed)" : ""));
+
+var mainClips = project.Timeline.VideoTracks[0].Clips.OrderBy(c => c.TimelineStart).ToList();
+var cuts = mainClips.Skip(1).Select(c => c.TimelineStart).ToList();
+var duration = baseSnapshot.Duration;
+// On the project's frame grid, as the timeline's playhead always is (a click snaps to a frame).
+MediaTime RandomTime() => MediaTime.FromFrame(new MediaTime((long)(rng.NextDouble() * (duration.Ticks - TimeSpan.TicksPerSecond))).ToFrameFloor(project.Settings.FrameRate),
+    project.Settings.FrameRate);
+
+// --- decoder: one ffmpeg process opened at a random point to its first frame ------------------------------------------------
+if (Run("decoder"))
+{
+    sw.Restart();
+    using (var p = Process.Start(new ProcessStartInfo(ffmpeg, "-hide_banner -version") { RedirectStandardOutput = true, UseShellExecute = false })!)
+    {
+        await p.StandardOutput.ReadToEndAsync();
+        await p.WaitForExitAsync();
+    }
+    Console.WriteLine($"decoder: ffmpeg -version (process start + exit) {sw.Elapsed.TotalMilliseconds:0} ms");
+    var hlg = paused.Assets.Values.FirstOrDefault(a => a.Hdr is not null && a.Kind == MediaKind.Video);
+    var sdr = paused.Assets.Values.FirstOrDefault(a => a.Hdr is null && a.Kind == MediaKind.Video);
+    foreach (var asset in new[] { hlg, sdr }.OfType<PlaybackAsset>())
+    {
+        var media = project.MediaAssets.First(m => m.Id == asset.Id);
+        var dur = media.Metadata!.Duration;
+        var window = playingSnap.Assets[asset.Id].DecodeBound ?? new FrameSize(3840, 2160);
+        foreach (var (label, bound) in new[] { ("4K", new FrameSize(3840, 2160)), ("window", window) })
+        foreach (var hw in new[] { HardwareDecoding.Auto, HardwareDecoding.Disabled })
+        {
+            var times = new List<double>();
+            var next = new List<double>();
+            for (var i = 0; i < Math.Max(4, seeks / 2); i++)
+            {
+                var at = new MediaTime((long)(rng.NextDouble() * (dur.Ticks - 2 * TimeSpan.TicksPerSecond)));
+                var rate = asset.NominalFrameRate ?? FrameRate.Fps30;
+                var request = new VideoDecodeRequest
+                {
+                    FilePath = asset.FilePath, StartTime = asset.StartTime, NominalFrameRate = asset.NominalFrameRate,
+                    FirstSamplePoint = SourceFrameSelector.SamplePoint(MediaTime.Zero, at, ClipSpeed.Normal, 0, rate, asset.NominalFrameRate),
+                    MaxWidth = bound.Width, MaxHeight = bound.Height, Hardware = hw, Hdr = asset.Hdr,
+                    Transport = (long)bound.Width * bound.Height > 1920L * 1080 ? DecodeTransport.HighThroughput : DecodeTransport.Standard
+                };
+                sw.Restart();
+                await using var stream = await inner.OpenAsync(request);
+                times.Add(sw.Elapsed.TotalMilliseconds);
+                sw.Restart();
+                for (var k = 0; k < 10; k++) await stream.ReadFrameAsync();
+                next.Add(sw.Elapsed.TotalMilliseconds / 10);
+            }
+            Console.WriteLine($"  {(asset.Hdr is null ? "Sony H.264" : "Vivo HEVC HLG"),-14} {label,-6} ({bound.Width}x{bound.Height}) hw={hw,-8}: " +
+                              $"open→1st frame {Stats(times)}; then {Median(next):0.0} ms/frame");
+        }
+    }
+}
+
+IReferenceClock clock = new StopwatchReferenceClock();
+PlaybackService NewService() => new(decoder, clock, NullLogger<PlaybackService>.Instance);
+
+// --- seek: a click on the timeline while paused --------------------------------------------------------------------------------
+if (Run("seek"))
+{
+    foreach (var (label, playing) in new[] { ("paused bounds", false), ("window bounds", true) })
+    {
+        await using var s = NewService();
+        s.UpdateSnapshot(Snapshot(playing));
+        await s.SeekAsync(MediaTime.Zero);
+        await UntilSettled(s);
+        var times = new List<double>();
+        var counts = new List<double>();
+        for (var i = 0; i < seeks; i++)
+        {
+            var at = RandomTime();
+            lock (opens) opens.Clear();
+            var w = Stopwatch.StartNew();
+            await s.SeekAsync(at);
+            await UntilSettled(s);
+            times.Add(w.Elapsed.TotalMilliseconds);
+            lock (opens) counts.Add(opens.Count);
+        }
+        Console.WriteLine($"seek ({label}): {Stats(times)}; decoders opened per seek: median {Median(counts):0}");
+    }
+}
+
+// --- play / pause: Play at a paused position; the Preview then rebuilds for playing (D081 §5) and back on pause ----------------
+if (Run("play"))
+{
+    var playWait = new List<double>();
+    var playKept = new List<double>();
+    var pauseWait = new List<double>();
+    for (var i = 0; i < Math.Max(4, seeks / 2); i++)
+    {
+        var at = RandomTime();
+        await using (var s = NewService())
+        {
+            s.UpdateSnapshot(Snapshot(false));
+            await s.SeekAsync(at);
+            await UntilSettled(s);
+            s.Play();
+            s.UpdateSnapshot(Snapshot(true));            // PreviewViewModel: the transport changed → the playing bounds
+            playWait.Add(await UntilSettled(s));
+            await Task.Delay(1500);
+            s.Pause();
+            s.UpdateSnapshot(Snapshot(false));           // the pause sharpens: the paused bounds
+            pauseWait.Add(await UntilSettled(s));
+        }
+        await using (var s = NewService())
+        {
+            s.UpdateSnapshot(Snapshot(true));            // the same bounds both ways: nothing rebuilt on Play
+            await s.SeekAsync(at);
+            await UntilSettled(s);
+            s.Play();
+            playKept.Add(await UntilSettled(s));
+            s.Pause();
+        }
+    }
+    Console.WriteLine($"play (with the D081 §5 rebuild): {Stats(playWait)}");
+    Console.WriteLine($"play (no rebuild, decoders kept): {Stats(playKept)}");
+    Console.WriteLine($"pause → sharp frame (rebuild): {Stats(pauseWait)}");
+}
+
+// --- trace: what the first 3 s of playing look like (each tick: buffering / stale layers / the shown timeline frame) ---------
+if (Run("trace"))
+{
+    for (var rep = 0; rep < 3; rep++)
+    foreach (var rebuild in new[] { true, false })
+    {
+        var at = RandomTime();
+        await using var s = NewService();
+        s.UpdateSnapshot(Snapshot(!rebuild ? true : false));
+        await s.SeekAsync(at);
+        await UntilSettled(s);
+        lock (opens) opens.Clear();
+        var w = Stopwatch.StartNew();
+        s.Play();
+        if (rebuild) s.UpdateSnapshot(Snapshot(true));
+        var staleBy = new Dictionary<string, int>();
+        double? firstMove = null, firstCurrent = null;
+        long startFrame = -1; int stale1 = 0, n1 = 0, stale2 = 0, n2 = 0, buffering = 0;
+        while (w.Elapsed.TotalSeconds < 3)
+        {
+            var f = s.Update();
+            var ms = w.Elapsed.TotalMilliseconds;
+            var isStale = f.IsBuffering || f.Layers.Any(l => !l.IsCurrent || l.State == LayerPictureState.Pending);
+            if (f.IsBuffering) buffering++;
+            foreach (var l in f.Layers.Where(l => !l.IsCurrent || l.State == LayerPictureState.Pending))
+            {
+                var key = l.Layer is PictureLayer pl ? Path.GetFileName(project.MediaAssets.First(m => m.Id == pl.Span.AssetId).FilePath) + "/" + l.State : l.State.ToString();
+                staleBy[key] = staleBy.GetValueOrDefault(key) + 1;
+            }
+            if (startFrame < 0) startFrame = f.TimelineFrame;
+            if (firstMove is null && f.TimelineFrame != startFrame) firstMove = ms;
+            if (firstCurrent is null && !isStale && f.TimelineFrame != startFrame) firstCurrent = ms;
+            if (ms < 1000) { n1++; if (isStale) stale1++; } else { n2++; if (isStale) stale2++; }
+            await Task.Delay(16);
+        }
+        s.Pause();
+        Console.WriteLine($"trace play ({(rebuild ? "with" : "without")} rebuild): playhead moves after {firstMove:0} ms, first current new frame {firstCurrent:0} ms; " +
+                          $"stale ticks 0–1 s {100.0 * stale1 / Math.Max(1, n1):0} %, 1–3 s {100.0 * stale2 / Math.Max(1, n2):0} %, buffering ticks {buffering}; " +
+                          $"at {at.ToTimeSpan().TotalSeconds:0.0}s, decoders opened {opens.Count} ({string.Join(", ", opens.Select(x => $"{x:0}"))} ms); stale layers: {string.Join("; ", staleBy.Select(kv => $"{kv.Key} {kv.Value}"))}");
+    }
+}
+
+// --- cuts: playing across the main track's cuts in real time — the stale pictures around each cut ----------------------------
+if (Run("cuts"))
+{
+    var stalls = new List<double>();
+    var stale = new List<double>();
+    foreach (var cut in cuts.Where(c => c.Ticks > 3 * TimeSpan.TicksPerSecond && c.Ticks < duration.Ticks - 3 * TimeSpan.TicksPerSecond).Take(seeks))
+    {
+        await using var s = NewService();
+        s.UpdateSnapshot(Snapshot(true));
+        await s.SeekAsync(cut - MediaTime.FromSeconds(2));
+        await UntilSettled(s);
+        s.Play();
+        var w = Stopwatch.StartNew();
+        int ticks = 0, late = 0;
+        double? lateFrom = null;
+        double longest = 0;
+        while (w.Elapsed.TotalSeconds < 4)
+        {
+            var f = s.Update();
+            ticks++;
+            var isLate = f.IsBuffering || f.Layers.Any(l => !l.IsCurrent || l.State == LayerPictureState.Pending);
+            if (isLate) { late++; lateFrom ??= w.Elapsed.TotalMilliseconds; }
+            else if (lateFrom is { } from) { longest = Math.Max(longest, w.Elapsed.TotalMilliseconds - from); lateFrom = null; }
+            await Task.Delay(16);
+        }
+        if (lateFrom is { } open) longest = Math.Max(longest, w.Elapsed.TotalMilliseconds - open);
+        s.Pause();
+        stalls.Add(longest);
+        stale.Add(100.0 * late / ticks);
+    }
+    Console.WriteLine($"cuts (±2 s, playing bounds): longest stale stretch {Stats(stalls)}; stale ticks median {Median(stale):0} %");
+}
+
+// --- edit: a snapshot rebuild after an edit (not presentation only) restarts every decoder ------------------------------------
+if (Run("edit"))
+{
+    var times = new List<double>();
+    await using var s = NewService();
+    s.UpdateSnapshot(Snapshot(false));
+    var last = (MediaBackedClip)mainClips[^1];
+    var frame = MediaTime.FromFrame(1, project.Settings.FrameRate);
+    for (var i = 0; i < Math.Max(4, seeks / 2); i++)
+    {
+        await s.SeekAsync(RandomTime());
+        await UntilSettled(s);
+        // An edit far from the playhead: the last main clip slipped by one frame (a slip the user makes elsewhere).
+        last.SourceIn += frame;     // the last clip's content one frame later: its decoding changes, its timing doesn't
+        last.SourceOut += frame;
+        lock (opens) opens.Clear();
+        var w = Stopwatch.StartNew();
+        s.UpdateSnapshot(Snapshot(false));
+        await UntilSettled(s);
+        times.Add(w.Elapsed.TotalMilliseconds);
+        await Task.Delay(1500);                                   // the restarted decoders open in the background
+        lock (opens) Console.WriteLine($"  edit {i}: {times[^1]:0} ms, decoders reopened within 1.5 s {opens.Count} ({string.Join(", ", opens.Select(x => $"{x:0}"))} ms), readers {s.VideoReaderCountPublic()}");
+        last.SourceIn -= frame;
+        last.SourceOut -= frame;
+        s.UpdateSnapshot(Snapshot(false));                        // back to the original (the next edit differs again)
+    }
+    Console.WriteLine($"edit elsewhere → picture again: {Stats(times)}");
+}
+
+// --- load: seeks while two background decodes run (as the moments' / people's analyses do) -----------------------------------
+if (Run("load"))
+{
+    var files = project.MediaAssets.Where(a => a.Kind == MediaKind.Video).Select(a => a.FilePath).Take(2).ToList();
+    using var cts = new CancellationTokenSource();
+    var background = files.Select(f => Task.Run(async () =>
+    {
+        while (!cts.IsCancellationRequested)
+        {
+            using var p = Process.Start(new ProcessStartInfo(ffmpeg,
+                $"-hide_banner -nostdin -loglevel error -hwaccel auto -i \"{f}\" -vf scale=640:-2,format=bgra -f rawvideo -y NUL")
+                { UseShellExecute = false })!;
+            using var reg = cts.Token.Register(() => { try { p.Kill(); } catch (InvalidOperationException) { } });
+            await p.WaitForExitAsync();
+        }
+    })).ToList();
+    await Task.Delay(1000);
+    await using (var s = NewService())
+    {
+        s.UpdateSnapshot(Snapshot(false));
+        var times = new List<double>();
+        for (var i = 0; i < seeks; i++)
+        {
+            var w = Stopwatch.StartNew();
+            await s.SeekAsync(RandomTime());
+            await UntilSettled(s);
+            times.Add(w.Elapsed.TotalMilliseconds);
+        }
+        Console.WriteLine($"seek (paused bounds) under 2 background decodes: {Stats(times)}");
+    }
+    cts.Cancel();
+    await Task.WhenAll(background.Select(t => t.ContinueWith(_ => { })));
+}
+return 0;
+
+// Pumps Update every few ms (the Preview's tick asks once per frame) until every layer is current; the wait in ms.
+static async Task<double> UntilSettled(PlaybackService s, double timeoutMs = 15000)
+{
+    var w = Stopwatch.StartNew();
+    while (w.Elapsed.TotalMilliseconds < timeoutMs)
+    {
+        var f = s.Update();
+        if (!f.IsBuffering && f.Layers.All(l => l.IsCurrent && l.State != LayerPictureState.Pending)) return w.Elapsed.TotalMilliseconds;
+        await Task.Delay(4);
+    }
+    return double.NaN;
+}
+
+static string Stats(IReadOnlyList<double> v) =>
+    v.Count == 0 ? "-" : $"median {Median(v):0} ms, min {v.Min():0}, max {v.Max():0} (n={v.Count})";
+
+static double Median(IReadOnlyList<double> v)
+{
+    var s = v.Where(x => !double.IsNaN(x)).OrderBy(x => x).ToList();
+    if (s.Count == 0) return double.NaN;
+    return s.Count % 2 == 1 ? s[s.Count / 2] : (s[s.Count / 2 - 1] + s[s.Count / 2]) / 2;
+}
+
+/// <summary>Counts and times every decoder open (to its first frame, which OpenAsync reads).</summary>
+static class Ext
+{
+    public static int VideoReaderCountPublic(this PlaybackService s) =>
+        (int)(typeof(PlaybackService).GetProperty("VideoReaderCount", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(s)!);
+}
+
+sealed class TimedDecoder(IVideoDecoder inner, List<double> log) : IVideoDecoder
+{
+    public async Task<IVideoFrameStream> OpenAsync(VideoDecodeRequest request, CancellationToken ct = default)
+    {
+        var w = Stopwatch.StartNew();
+        var stream = await inner.OpenAsync(request, ct);
+        lock (log) log.Add(w.Elapsed.TotalMilliseconds);
+        return stream;
+    }
+}

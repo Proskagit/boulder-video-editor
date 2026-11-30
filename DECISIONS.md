@@ -13146,3 +13146,16 @@ ROADMAP, progress.
 ### Out of scope (§1)
 
 Other speed / trim rules (a speed set on the linked sound of a main track video keeps D022's rule: faster closes up by the magnet, slower is refused by the next clip); a playhead rule for the moments' edits; the moments' development (FU-HL.1).
+
+### 2. The Preview's speed (FU-PV.1) — measured, options proposed (2026-11-30)
+
+Measured on a copy of «25.11.26» with `tools/preview-bench` (the app's own `PlaybackService` and decoder); the tables and the options
+are in `docs/PREVIEW_SPEED.md`. **The waits:** a paused seek 0.68 s (one new ffmpeg process per visible video: the Sony file's header
+155 ms, a 4K HEVC decoder's start ≈ 230 ms, the rest of the key frame's GOP up to 230 ms; `-hwaccel auto` adds 50–180 ms to it); the
+start of playing 1.0–1.8 s and the pause's sharp frame 0.64 s — D081 §5's rebuild changes the followed clips' sizes and any changed
+size restarts every visible decoder; an edit anywhere restarts them too (0.66 s); a seek under a background analysis 1.24 s; the cuts
+are covered by the prefetch. **Options:** A — keep the decoders (only the changed layers restart, Play / Pause without a restart, the
+seek's first frame in software; 4–6 days, no dependency, the same bytes); A′ — the analyses yield to the Preview (1 day); B — a
+decoder inside the app (an LGPL decode-only FFmpeg build, seek ≈ 0.15–0.3 s; 8–12 days, + 15–20 MB); C — the frame on the GPU
+(15–25 days, + 30–35 MB, the Preview drawn by other code than the export). The recommendation: A + A′ first; B if a seek still feels
+slow; C stays in the backlog. **Waiting for the owner's answers; no product code of §2 before them.**
