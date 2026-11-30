@@ -206,8 +206,9 @@ public sealed class KeptDecodersPlaybackTests : IAsyncLifetime
             new PlaybackSettings { BufferFrames = 4 }, activity: activity);
         Video("a.mp4", 100);
         service.UpdateSnapshot(PlaybackSnapshotBuilder.Build(_f.Project, 1));
-        await service.SeekAsync(MediaTime.FromFrame(20, Rate));
-        Assert.True(activity.IsBusy);                                       // a seek
+        var seek = service.SeekAsync(MediaTime.FromFrame(20, Rate));
+        Assert.True(activity.IsBusy);                                       // a seek (marked as it starts: a slow runner may take longer than the hold)
+        await seek;
 
         service.Play();
         service.Update();

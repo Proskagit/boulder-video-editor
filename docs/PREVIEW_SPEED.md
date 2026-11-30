@@ -214,3 +214,27 @@ decoder that stays open (B) removes it; without B scrubbing stays at 2–3 pictu
 is a coarse stand-in. B with the GPU decoder measured 4–8 times faster clicks and 3–8 times smoother scrubbing with exact frames,
 the same bytes as `ffmpeg.exe` of the same build, ≈ 100 MB of the process's memory per decoder. Its price is native code in the process and a second
 FFmpeg build. If the clicks *while playing* matter (the owner's first remark), it must be Б-full; Б-paused leaves them as they are.
+
+## 7. B in the app (D085 §3–§4) — measured on the app's own path
+
+The same PC and copy of «25.11.26»; `tools/preview-bench` with `--decoder` (the app's `PlaybackService` over `InProcessVideoDecoder`,
+paused pictures on the GPU as the app sets it, the pool of 6 idle decoders) against `ffmpeg.exe`; the release's libraries — FFmpeg
+9.0.2 built by «Minimal FFmpeg» (`aivedecode` API 1 for the click and memory rows; API 2's forward continuation measured with the
+lab's 9.1 build). Raw runs: `C:\BoulderPreviewLab\run-app-*.txt`.
+
+| The whole timeline | Today (`ffmpeg.exe`) | B in the app |
+|---|---|---|
+| A paused click (paused bounds: a followed clip at 4K) | median **566 ms** (412–962) | median **163–236 ms** (33–382) — ≈ 35–45 ms into a file whose decoder is open, ≈ 0.2–0.4 s where it must open first |
+| A paused click at the window's bounds | 478 ms (415–733) | **113–189 ms** (27–326) |
+| Play / Pause / an edit / a cut while playing | 0 (A, Phase 64) | 0 |
+| Scrubbing forward at 1 s/s | ≈ 60 pictures/s (the open decoder reads on); 2.3 when it seeks | **≈ 60** (API 2: a seek within the GOP decodes on, no going back to the key frame) |
+| Scrubbing at 4 s/s (each step past a key frame) | 1.7–3.3 pictures/s, the exact frame 0.42–0.81 s after the stop | **4–7 pictures/s, 0.05–0.25 s** |
+| The process's memory | 0.7 GB | **≈ 4.9–5.6 GB** with 6 idle decoders (≈ 0.2–0.35 GB each for 4K HEVC: the GPU's surfaces and the graph's buffers) + the 1 GB frame cache |
+
+- **Preview = export, on the release build** (`parity-app`): the Vivo HLG and the Sony H.264, at the window's size and at 4K, decoded
+  inside the app in software, on the GPU and as the export — 39 / 39 frames byte-identical to `ffmpeg.exe` (software) of the same
+  build, every case.
+- No leak: the open native decoders are the pool's (6) plus the readers'; the memory grows with the clicks only until the pool and
+  the cache are full (`leak`: one file — only the cache grows; ten files — flat at the pool's size).
+- Scrubbing through the pipeline stays below the prototype's single decoder (14–20 / s at 4 s/s): each step re-anchors every visible
+  layer (two at most places of this project, one a followed clip decoded at 4K while paused).

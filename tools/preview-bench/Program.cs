@@ -39,7 +39,7 @@ var inner = new FfmpegVideoDecoder(locator, NullLogger<FfmpegVideoDecoder>.Insta
 // D085 §3: --decoder <folder of aivedecode.dll> measures the app's decoder inside the process (paused pictures on the GPU, as the app sets it).
 var inProcessFolder = Opt("--decoder");
 using var inProcess = inProcessFolder is null ? null : new AiVideoEditor.Video.InProcess.InProcessVideoDecoder(inner, locator,
-    NullLogger<AiVideoEditor.Video.InProcess.InProcessVideoDecoder>.Instance, new AiVideoEditor.Video.InProcess.InProcessDecoderSettings { Folder = inProcessFolder, MaxIdleDecoders = int.Parse(Opt("--pool") ?? "12") }, luts);
+    NullLogger<AiVideoEditor.Video.InProcess.InProcessVideoDecoder>.Instance, new AiVideoEditor.Video.InProcess.InProcessDecoderSettings { Folder = inProcessFolder, MaxIdleDecoders = int.Parse(Opt("--pool") ?? new AiVideoEditor.Video.InProcess.InProcessDecoderSettings().MaxIdleDecoders.ToString()) }, luts);
 if (inProcess is not null) Console.WriteLine($"decoder inside the process: {(await inProcess.EnsureLoadedAsync() ? "loaded" : "NOT loaded")}");
 var decoder = new TimedDecoder(inProcess is null ? inner : inProcess, opens);
 
@@ -411,6 +411,7 @@ if (only is not null && only.Contains("scrub-app"))
         var shown = 0;
         var lags = new List<double>();
         var previous = start;
+        var created0 = inProcess?.DecoderCounts.Created ?? 0;
         while (dragClock.Elapsed.TotalSeconds < drag)
         {
             var target = Pointer();
@@ -425,7 +426,7 @@ if (only is not null && only.Contains("scrub-app"))
         await s.SeekAsync(Pointer());
         await UntilSettled(s);
         Console.WriteLine($"scrub-app (paused bounds, the whole timeline) {speed} s/s: {shown / drag:0.0} pictures/s, behind the pointer {Median(lags):0} ms, " +
-                          $"exact frame after the stop {stop.Elapsed.TotalMilliseconds:0} ms");
+                          $"exact frame after the stop {stop.Elapsed.TotalMilliseconds:0} ms; native decoders opened {(inProcess?.DecoderCounts.Created ?? 0) - created0}");
     }
 }
 
@@ -493,7 +494,62 @@ if (Opt("--libav") is { } libav && only is not null && only.Any(o => o.StartsWit
         }
     }
 }
-{ var me = Process.GetCurrentProcess(); me.Refresh(); Console.WriteLine($"process before a full GC: private memory {me.PrivateMemorySize64 / 1048576} MB"); GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); me.Refresh(); Console.WriteLine($"managed heap {GC.GetTotalMemory(false) / 1048576} MB; in-process cache {inProcess?.CacheBytesPublic() / 1048576} MB"); Console.WriteLine($"process: private memory {me.PrivateMemorySize64 / 1048576} MB, peak working set {me.PeakWorkingSet64 / 1048576} MB"); }
+// --- D085 §3: a leak check — open / one frame / dispose, on one file and across the files (the pool's eviction) ----------------
+if (only is not null && only.Contains("leak") && inProcess is not null)
+{
+    var me = Process.GetCurrentProcess();
+    var videos = paused.Assets.Values.Where(a => a.Kind == MediaKind.Video).ToList();
+    foreach (var (label, files) in new[] { ("one file", videos.Take(1).ToList()), ("all files", videos) })
+    for (var round = 0; round < 3; round++)
+    {
+        for (var i = 0; i < 30; i++)
+        {
+            var a = files[i % files.Count];
+            var media = project.MediaAssets.First(m => m.Id == a.Id);
+            var at = new MediaTime((long)(rng.NextDouble() * (media.Metadata!.Duration.Ticks - 3 * TimeSpan.TicksPerSecond)));
+            await using var s = await inProcess.OpenAsync(new VideoDecodeRequest
+            {
+                FilePath = a.FilePath, StartTime = a.StartTime, NominalFrameRate = a.NominalFrameRate, Hdr = a.Hdr, Hardware = HardwareDecoding.Auto,
+                FirstSamplePoint = SourceFrameSelector.SamplePoint(MediaTime.Zero, at, ClipSpeed.Normal, 0, a.NominalFrameRate ?? FrameRate.Fps30, a.NominalFrameRate),
+                MaxWidth = 1920, MaxHeight = 1080
+            });
+            await s.ReadFrameAsync();
+        }
+        GC.Collect(); GC.WaitForPendingFinalizers(); me.Refresh();
+        Console.WriteLine($"leak {label} after {(round + 1) * 30} opens: private {me.PrivateMemorySize64 / 1048576} MB, managed {GC.GetTotalMemory(false) / 1048576} MB");
+    }
+}
+// --- D085 §3: the app's decoder inside the process against ffmpeg.exe of the same build, frame by frame (--decoder needed) -------
+if (only is not null && only.Contains("parity-app") && inProcess is not null)
+{
+    foreach (var asset in paused.Assets.Values.Where(a => a.Kind == MediaKind.Video).GroupBy(a => a.Hdr is null).Select(g => g.First()))
+    foreach (var (label, bound) in new[] { ("window", playingSnap.Assets[asset.Id].DecodeBound ?? new FrameSize(1920, 1080)), ("4K", new FrameSize(3840, 2160)) })
+    foreach (var (mode, hw, strict) in new[] { ("preview sw", HardwareDecoding.Disabled, false), ("preview gpu", HardwareDecoding.Auto, false), ("export", HardwareDecoding.Disabled, true) })
+    {
+        var media = project.MediaAssets.First(m => m.Id == asset.Id);
+        var at = new MediaTime((long)(rng.NextDouble() * (media.Metadata!.Duration.Ticks - 3 * TimeSpan.TicksPerSecond)));
+        var request = new VideoDecodeRequest
+        {
+            FilePath = asset.FilePath, StartTime = asset.StartTime, NominalFrameRate = asset.NominalFrameRate, Hdr = asset.Hdr,
+            FirstSamplePoint = SourceFrameSelector.SamplePoint(MediaTime.Zero, at, ClipSpeed.Normal, 0, asset.NominalFrameRate ?? FrameRate.Fps30, asset.NominalFrameRate),
+            MaxWidth = bound.Width, MaxHeight = bound.Height, Hardware = hw, StrictEnd = strict
+        };
+        async Task<List<DecodedFrame>> Read(IVideoDecoder d, VideoDecodeRequest r)
+        {
+            await using var s = await d.OpenAsync(r);
+            var list = new List<DecodedFrame>();
+            while (list.Count < 40 && await s.ReadFrameAsync() is { } f) list.Add(f);
+            return list;
+        }
+        var mine = await Read(inProcess, request);
+        var exe = await Read(inner, request with { Hardware = HardwareDecoding.Disabled });   // ffmpeg.exe in software: the reference
+        var byPts = exe.ToDictionary(f => f.Timestamp.Pts);
+        var common = mine.Where(f => byPts.ContainsKey(f.Timestamp.Pts)).ToList();
+        var same = common.Count(f => f.Pixels.Span.SequenceEqual(byPts[f.Timestamp.Pts].Pixels.Span));
+        Console.WriteLine($"parity-app {(asset.Hdr is null ? "Sony H.264" : "Vivo HEVC HLG"),-14} {label,-6} {mode,-11}: {same}/{common.Count} frames byte-identical to ffmpeg.exe (software)");
+    }
+}
+{ var me = Process.GetCurrentProcess(); me.Refresh(); Console.WriteLine($"process before a full GC: private memory {me.PrivateMemorySize64 / 1048576} MB"); GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); me.Refresh(); Console.WriteLine($"managed heap {GC.GetTotalMemory(false) / 1048576} MB; in-process cache {inProcess?.CacheBytesPublic() / 1048576} MB; native decoders (open, idle) {inProcess?.DecoderCounts}"); Console.WriteLine($"process: private memory {me.PrivateMemorySize64 / 1048576} MB, peak working set {me.PeakWorkingSet64 / 1048576} MB"); }
 return 0;
 
 // Pumps Update every few ms (the Preview's tick asks once per frame) until every layer is current; the wait in ms.

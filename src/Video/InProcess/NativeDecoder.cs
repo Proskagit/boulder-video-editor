@@ -11,7 +11,7 @@ namespace AiVideoEditor.Video.InProcess;
 internal static class NativeDecoderLibrary
 {
     public const string LibraryName = "aivedecode";
-    public const int ApiVersion = 1;
+    public const int ApiVersion = 2;
 
     private static readonly object Gate = new();
     private static IntPtr _handle;
@@ -88,7 +88,7 @@ internal static class NativeDecoderLibrary
         public static extern void aived_info(IntPtr d, out int tbNum, out int tbDen, out long startPts, out int rotation, out int hardware);
 
         [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
-        public static extern int aived_seek(IntPtr d, long seekPts, long targetPts);
+        public static extern int aived_seek(IntPtr d, long seekPts, long targetPts, int allowForward);
 
         [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl)]
         public static extern int aived_read(IntPtr d, out IntPtr data, out int linesize, out long pts, out int width, out int height);
@@ -109,9 +109,20 @@ internal sealed class NativeDecoder : IDisposable
 {
     private IntPtr _handle;
 
+    private static int _live;
+    private static int _created;
+
+    /// <summary>The native decoders opened since the start (diagnostics, the bench).</summary>
+    public static int CreatedCount => Volatile.Read(ref _created);
+
+    /// <summary>The native decoders open now (diagnostics, the bench).</summary>
+    public static int OpenCount => Volatile.Read(ref _live);
+
     private NativeDecoder(IntPtr handle)
     {
         _handle = handle;
+        Interlocked.Increment(ref _live);
+        Interlocked.Increment(ref _created);
         NativeDecoderLibrary.Native.aived_info(handle, out var tbNum, out var tbDen, out var start, out var rotation, out var hardware);
         TimeBaseNumerator = tbNum;
         TimeBaseDenominator = tbDen;
@@ -145,9 +156,11 @@ internal sealed class NativeDecoder : IDisposable
 
     /// <summary>A seek to the key frame at or before <paramref name="seekPts"/> (null: the file's start); the next read returns
     /// the last frame at or before <paramref name="targetPts"/>, or the first frame decoded when none is.</summary>
-    public void Seek(long? seekPts, long targetPts)
+    /// <param name="allowForward">When the key frame before the target is not after the last picture returned, decoding on without
+    /// a seek (a slow drag forward, the next frames).</param>
+    public void Seek(long? seekPts, long targetPts, bool allowForward = false)
     {
-        var r = NativeDecoderLibrary.Native.aived_seek(Live(), seekPts ?? long.MinValue, targetPts);
+        var r = NativeDecoderLibrary.Native.aived_seek(Live(), seekPts ?? long.MinValue, targetPts, allowForward ? 1 : 0);
         if (r < 0) { Broken = true; throw new NativeDecoderException("seek: " + ErrorText(r)); }
     }
 
@@ -185,7 +198,9 @@ internal sealed class NativeDecoder : IDisposable
     public void Dispose()
     {
         var h = Interlocked.Exchange(ref _handle, IntPtr.Zero);
-        if (h != IntPtr.Zero) NativeDecoderLibrary.Native.aived_close(h);
+        if (h == IntPtr.Zero) return;
+        NativeDecoderLibrary.Native.aived_close(h);
+        Interlocked.Decrement(ref _live);
     }
 }
 

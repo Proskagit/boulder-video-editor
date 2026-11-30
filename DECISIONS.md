@@ -13254,8 +13254,9 @@ fails; (c) the export's decoding on the GPU with the same repack, NVENC the defa
 against fmpeg.exe, the bench, the manual plan.
 ### 4. §3 implemented — the decoder inside the app (2026-11-30)
 
-- **The native part** (`tools/ffmpeg-minimal/aivedecode/aivedecode.c`, API 1): open (UTF-8 path, the app's graph, D3D11VA or
-  software), seek (the key frame at or before a position; the next read is the last frame at or before a target), read (a BGRA
+- **The native part** (`tools/ffmpeg-minimal/aivedecode/aivedecode.c`, API 2): open (UTF-8 path, the app's graph, D3D11VA or
+  software), seek (the key frame at or before a position — or, when that key frame is not after the last picture returned, no
+  seek: decoding on, as a slow drag forward needs; the next read is the last frame at or before a target), read (a BGRA
   picture and its pts), trim (an idle decoder gives back its frames), close. One D3D11VA device for every decoder (made once: 50–180
   ms each before). A hardware frame is repacked into the software decoder's format (`sw_pix_fmt`) before the graph. A seek to the
   file's start goes to its first byte where the format seeks by bytes (MPEG-TS: a time search there landed past the first key

@@ -42,7 +42,7 @@ internal sealed class InProcessFrameStream : IVideoFrameStream
         for (var preroll = 0L; ; preroll = preroll == 0 ? prerollUnit : preroll * 4)
         {
             var fromStart = preroll > maxPreroll;
-            _decoder!.Seek(fromStart ? null : target - preroll, target);
+            _decoder!.Seek(fromStart ? null : target - preroll, target, allowForward: preroll == 0);
             _lastPts = null;
             _ended = false;
             var first = Decode();

@@ -34,7 +34,7 @@
 #define EXPORT __attribute__((visibility("default")))
 #endif
 
-#define AIVED_API_VERSION 1
+#define AIVED_API_VERSION 2
 
 typedef struct Dec {
     AVFormatContext *fmt;
@@ -55,7 +55,11 @@ typedef struct Dec {
     int gw, gh, gfmt, gcs, grange, ghw;
     int sent_eof;
     int64_t target;                  /* INT64_MIN: no seek pending */
+    int64_t last_pts;                /* the last picture returned (has_last) */
+    int has_last;
 } Dec;
+
+static int64_t pts_of(const AVFrame *f);
 
 static void set_err(char *err, int len, const char *what, int code)
 {
@@ -177,9 +181,23 @@ EXPORT void aived_info(Dec *d, int *tb_num, int *tb_den, int64_t *start_pts, int
 /* A seek to the key frame at or before `seek_pts` (stream units; INT64_MIN: the file's start): the next read returns the last
  * frame at or before `target_pts`, or the first frame decoded when none is (the caller seeks earlier if that is after the
  * target and the seek was not to the start). */
-EXPORT int aived_seek(Dec *d, int64_t seek_pts, int64_t target_pts)
+EXPORT int aived_seek(Dec *d, int64_t seek_pts, int64_t target_pts, int allow_forward)
 {
-    int r = seek_pts == INT64_MIN ? -1 : av_seek_frame(d->fmt, d->si, seek_pts, AVSEEK_FLAG_BACKWARD);
+    int r;
+    /* Forward within reach (a slow drag, the next frames): when the key frame before the target is not after the last picture
+     * returned, decoding on from here costs less than going back to that key frame — no seek, the decoder's state kept. A frame
+     * decoded already and waiting (pending) must not be past the target: the picture at the target was then returned before. */
+    if (allow_forward && d->has_last && !d->sent_eof && target_pts > d->last_pts && seek_pts != INT64_MIN) {
+        AVStream *st = d->fmt->streams[d->si];
+        const AVIndexEntry *key = avformat_index_get_entry_from_timestamp(st, target_pts, AVSEEK_FLAG_BACKWARD);
+        int pending = d->pending->buf[0] || d->pending->hw_frames_ctx;
+        if (key && key->timestamp <= d->last_pts && (!pending || pts_of(d->pending) <= target_pts)) {
+            av_frame_unref(d->held);
+            d->target = target_pts;
+            return 0;
+        }
+    }
+    r = seek_pts == INT64_MIN ? -1 : av_seek_frame(d->fmt, d->si, seek_pts, AVSEEK_FLAG_BACKWARD);
     if (r < 0) {
         /* The file's start (asked, or before the first key frame): its first byte where the format seeks by bytes (MPEG-TS: a
          * time seek there is a search that can land past the first key frame), else the container's start time. */
@@ -194,6 +212,7 @@ EXPORT int aived_seek(Dec *d, int64_t seek_pts, int64_t target_pts)
     av_frame_unref(d->held);
     av_frame_unref(d->pending);
     d->sent_eof = 0;
+    d->has_last = 0;
     d->target = target_pts;
     return 0;
 }
@@ -262,6 +281,8 @@ static int filter(Dec *d, AVFrame *f, uint8_t **data, int *linesize, int64_t *pt
     int r, from_hw = 0;
     AVFrame *src = f;
     *pts = pts_of(f);
+    d->last_pts = *pts;
+    d->has_last = 1;
     if (f->format == AV_PIX_FMT_D3D11) {
         av_frame_unref(d->sw);
         if ((r = av_hwframe_transfer_data(d->sw, f, 0)) < 0) { av_frame_unref(f); return r; }
@@ -325,8 +346,7 @@ EXPORT int aived_read(Dec *d, uint8_t **data, int *linesize, int64_t *pts, int *
 /* An idle decoder gives back its frames (the graph stays: building it again costs ≈ 0.1 s, mostly loading the LUT). */
 EXPORT void aived_trim(Dec *d)
 {
-    av_frame_unref(d->held);
-    av_frame_unref(d->pending);
+    av_frame_unref(d->held);   /* the pending frame stays: it is the next picture if the next seek continues forward */
     av_frame_unref(d->sw);
     av_frame_unref(d->out);
     av_frame_unref(d->frm);

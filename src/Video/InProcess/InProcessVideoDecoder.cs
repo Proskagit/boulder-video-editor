@@ -94,7 +94,8 @@ public sealed class InProcessVideoDecoder : IVideoDecoder, IDisposable
         if (_settings.Folder is { } configured) folders.Add(configured);
         try
         {
-            if (await _locator.GetFfmpegPathAsync(CancellationToken.None) is { } ffmpeg && Path.GetDirectoryName(ffmpeg) is { } bin)
+            if (await _locator.GetFfmpegPathAsync(CancellationToken.None) is { } found &&
+                Path.GetDirectoryName(Path.IsPathRooted(found) ? found : Path.Combine(AppContext.BaseDirectory, found)) is { } bin)
             {
                 folders.Add(Path.GetFullPath(Path.Combine(bin, "..", "decoder")));
                 folders.Add(bin);
@@ -263,6 +264,9 @@ public sealed class InProcessVideoDecoder : IVideoDecoder, IDisposable
     }
 
     internal FrameCache Cache => _cache;
+
+    /// <summary>Diagnostics (the bench): the native decoders open now and how many of them wait in the pool.</summary>
+    public (int Open, int Idle, int Created) DecoderCounts { get { lock (_gate) return (NativeDecoder.OpenCount, _idle.Count, NativeDecoder.CreatedCount); } }
 
     /// <summary>Closes the idle decoders (tests; the app's end).</summary>
     public void Dispose()
