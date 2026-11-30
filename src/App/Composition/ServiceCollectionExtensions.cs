@@ -58,8 +58,12 @@ public static class ServiceCollectionExtensions
             sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<HdrLutStore>>()));
         services.AddSingleton<IHighlightAnalysisCache>(sp => new HighlightAnalysisCacheStore(AppPaths.HighlightsCacheFolder,
             sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<HighlightAnalysisCacheStore>>()));
-        services.AddSingleton<IVideoDecoder, FfmpegVideoDecoder>();
-        services.AddSingleton<IAudioDecoder, FfmpegAudioDecoder>();
+        // D084 §2 (A′): one Preview activity; the background jobs' decodings wait while the Preview plays or seeks.
+        services.AddSingleton<PreviewActivity>();
+        services.AddSingleton<FfmpegVideoDecoder>();
+        services.AddSingleton<FfmpegAudioDecoder>();
+        services.AddSingleton<IVideoDecoder>(sp => new YieldingVideoDecoder(sp.GetRequiredService<FfmpegVideoDecoder>(), sp.GetRequiredService<PreviewActivity>()));
+        services.AddSingleton<IAudioDecoder>(sp => new YieldingAudioDecoder(sp.GetRequiredService<FfmpegAudioDecoder>(), sp.GetRequiredService<PreviewActivity>()));
         services.AddSingleton<IAudioOutput, WasapiAudioOutput>();
         services.AddSingleton<IReferenceClock, StopwatchReferenceClock>();
         services.AddSingleton<IPlaybackService, PlaybackService>();

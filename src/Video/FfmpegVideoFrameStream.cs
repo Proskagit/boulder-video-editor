@@ -59,7 +59,7 @@ internal sealed class FfmpegVideoFrameStream : IVideoFrameStream
     /// <param name="pipe">The pipe the arguments name as ffmpeg's output (D059 E1), or null for stdout. The stream owns
     /// it from here on, also when the start fails.</param>
     public static FfmpegVideoFrameStream Start(string ffmpegPath, IReadOnlyList<string> arguments, TimeSpan frameTimeout, ILogger logger,
-        bool strictEnd = false, FramePipe? pipe = null)
+        bool strictEnd = false, FramePipe? pipe = null, bool background = false)
     {
         var frames = Channel.CreateUnbounded<ShowInfoFrame>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = true });
         var parser = new ShowInfoParser();
@@ -74,7 +74,7 @@ internal sealed class FfmpegVideoFrameStream : IVideoFrameStream
                     return true;
                 },
                 error => frames.Writer.TryComplete(error),
-                logger);
+                logger, background: background);
         }
         catch (Exception ex)
         {

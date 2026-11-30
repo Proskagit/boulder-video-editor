@@ -19,4 +19,19 @@ public class ChildProcessJobTests
         await using (process)
             Assert.True(ChildProcessJob.Contains(process.Process));
     }
+
+    [FfmpegFact]
+    public async Task A_background_job_s_ffmpeg_runs_below_normal_priority_the_Preview_s_as_the_app()   // D084 §2 (A′)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var arguments = new[] { "-hide_banner", "-f", "lavfi", "-i", "anullsrc=r=48000", "-t", "30", "-f", "null", "-" };
+
+        var background = FfmpegProcess.Start(FfmpegTools.Ffmpeg!, arguments, _ => true, _ => { }, NullLogger.Instance, background: true);
+        await using (background)
+            Assert.Equal(System.Diagnostics.ProcessPriorityClass.BelowNormal, background.Process.PriorityClass);
+
+        var preview = FfmpegProcess.Start(FfmpegTools.Ffmpeg!, arguments, _ => true, _ => { }, NullLogger.Instance);
+        await using (preview)
+            Assert.Equal(System.Diagnostics.Process.GetCurrentProcess().PriorityClass, preview.Process.PriorityClass);   // as the app's own
+    }
 }

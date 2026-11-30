@@ -60,3 +60,17 @@ Pause, after every edit.
 - **The GPU frame (C) is not what makes the Preview slow to respond.** It would make playing with Follow's zoom sharp and light on the
   processor, but it does not make a seek much faster than B, costs the most and weakens «Preview = export». It stays in the backlog
   unless the soft playing of a followed clip bothers you after A / B.
+
+## 5. After A + A′ (the owner's choice, 2026-11-30) — the same copy, the same bench
+
+| Action | Before | After |
+|---|---|---|
+| Start of playing | 1.0 s (0.9–1.8) | **0** — the decoders stay; a clip whose size changes plays on its old decoder until the new one (opened 1.5 s ahead) takes over; a followed 4K HLG clip plays jerkily for ≈ 1.5 s instead of freezing |
+| Pause → the picture | 0.64 s | **0** — the frame shown at once, sharpened when the paused decoder has it |
+| An edit elsewhere | 0.66 s of restarted decoders | **0.01 s** — nothing restarted |
+| A paused seek | 0.68 s | **0.60 s** (software decoding of the first frame: no hardware context to create) |
+| A seek while two analyses decode | 1.24 s (0.85 s on today's code) | **0.63 s** — the analyses wait while the Preview is busy (priority alone: 0.76 s) |
+| A cut while playing | 0 (one of 12: 0.66 s) | unchanged |
+
+What is left is the seek itself (≈ 0.6 s: a new ffmpeg, the Sony file's header, a 4K HEVC decoder's start, the key frame's GOP) —
+option B.

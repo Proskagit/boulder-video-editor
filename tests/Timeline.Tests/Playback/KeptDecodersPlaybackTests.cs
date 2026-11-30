@@ -197,4 +197,47 @@ public sealed class KeptDecodersPlaybackTests : IAsyncLifetime
         Assert.Equal(70, await SettledNumberAsync());
         Assert.Equal(opened + 1, _decoder.Requests.Count);
     }
+
+    [Fact]
+    public async Task The_playback_marks_the_Preview_busy_while_it_plays_or_seeks_and_idle_when_paused()   // D084 §2 (A′)
+    {
+        var activity = new PreviewActivity();
+        await using var service = new PlaybackService(_decoder, _clock, NullLogger<PlaybackService>.Instance,
+            new PlaybackSettings { BufferFrames = 4 }, activity: activity);
+        Video("a.mp4", 100);
+        service.UpdateSnapshot(PlaybackSnapshotBuilder.Build(_f.Project, 1));
+        await service.SeekAsync(MediaTime.FromFrame(20, Rate));
+        Assert.True(activity.IsBusy);                                       // a seek
+
+        service.Play();
+        service.Update();
+        Assert.True(activity.IsBusy);                                       // playing
+        service.Pause();
+        while (service.Update().IsBuffering) await Task.Delay(1);
+        await Task.Delay(PreviewActivity.Hold + TimeSpan.FromMilliseconds(100));
+        service.Update();                                                   // paused, the picture there: idle
+        Assert.False(activity.IsBusy);
+    }
+
+    [Fact]
+    public async Task A_still_image_opened_while_paused_is_kept_by_play_and_by_an_edit_while_playing()   // D084 §2, review finding
+    {
+        var image = _f.Image("logo.png");
+        _decoder.Add(image.FilePath, new FakeSource(Rate, 1));
+        Assert.True(_f.Service.AddClip(image.Id).Success);                 // 5 s
+        Publish(Small);
+        await _service.SeekAsync(MediaTime.FromFrame(20, Rate));
+        Assert.Equal(0, await SettledNumberAsync());
+        var opened = _decoder.OpenCount(image.FilePath);                  // the first snapshot's, the seek's
+
+        _service.Play();
+        Publish(Small);
+        var frame = _service.Update();
+        Assert.False(frame.IsBuffering);
+        await PlayFramesAsync(5);
+        Publish(Small);                                                    // another rebuild while playing
+
+        Assert.False(_service.Update().IsBuffering);
+        Assert.Equal(opened, _decoder.OpenCount(image.FilePath));
+    }
 }

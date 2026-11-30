@@ -133,7 +133,8 @@ if (Run("decoder"))
 }
 
 IReferenceClock clock = new StopwatchReferenceClock();
-PlaybackService NewService() => new(decoder, clock, NullLogger<PlaybackService>.Instance);
+var playbackSettings = new PlaybackSettings { Hardware = Opt("--hw") == "off" ? HardwareDecoding.Disabled : HardwareDecoding.Auto };
+PlaybackService NewService() => new(decoder, clock, NullLogger<PlaybackService>.Instance, playbackSettings);
 
 // --- seek: a click on the timeline while paused --------------------------------------------------------------------------------
 if (Run("seek"))
@@ -177,10 +178,18 @@ if (Run("play"))
             s.Play();
             s.UpdateSnapshot(Snapshot(true));            // PreviewViewModel: the transport changed → the playing bounds
             playWait.Add(await UntilSettled(s));
-            await Task.Delay(1500);
+            var played = Stopwatch.StartNew();
+            while (played.Elapsed.TotalMilliseconds < 1500) { s.Update(); await Task.Delay(16); }   // the Preview's ticks
             s.Pause();
+            lock (opens) opens.Clear();
+            var pw = Stopwatch.StartNew();
             s.UpdateSnapshot(Snapshot(false));           // the pause sharpens: the paused bounds
+            var first = s.Update();
             pauseWait.Add(await UntilSettled(s));
+            var pipe = typeof(PlaybackService).GetProperty("VideoPipelineInstance", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(s)!;
+            var standIns = (System.Collections.ICollection)pipe.GetType().GetProperty("StandInClipIds", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(pipe)!;
+            await Task.Delay(1200);
+            lock (opens) Console.WriteLine($"  pause {i}: settled {pauseWait[^1]:0} ms; first tick layers {string.Join(",", first.Layers.Select(l => $"{l.State}/{(l.IsCurrent ? "cur" : "late")}"))} buffering {first.IsBuffering}; stand-ins {standIns.Count}; opened {opens.Count} ({string.Join(", ", opens.Select(x => $"{x:0}"))} ms)");
         }
         await using (var s = NewService())
         {
@@ -313,6 +322,7 @@ if (Run("load"))
             using var p = Process.Start(new ProcessStartInfo(ffmpeg,
                 $"-hide_banner -nostdin -loglevel error -hwaccel auto -i \"{f}\" -vf scale=640:-2,format=bgra -f rawvideo -y NUL")
                 { UseShellExecute = false })!;
+            if (Opt("--bg-priority") == "below") try { p.PriorityClass = ProcessPriorityClass.BelowNormal; } catch (InvalidOperationException) { }
             using var reg = cts.Token.Register(() => { try { p.Kill(); } catch (InvalidOperationException) { } });
             await p.WaitForExitAsync();
         }
@@ -330,6 +340,47 @@ if (Run("load"))
             times.Add(w.Elapsed.TotalMilliseconds);
         }
         Console.WriteLine($"seek (paused bounds) under 2 background decodes: {Stats(times)}");
+    }
+    cts.Cancel();
+    await Task.WhenAll(background.Select(t => t.ContinueWith(_ => { })));
+}
+// --- yield: the same load as the app's analyses now run it (D084 §2 A′): Background decodings through YieldingVideoDecoder ------
+if (Run("yield"))
+{
+    var activity = new PreviewActivity();
+    var yielding = new YieldingVideoDecoder(inner, activity);
+    var assets = paused.Assets.Values.Where(a => a.Kind == MediaKind.Video).Take(2).ToList();
+    using var cts = new CancellationTokenSource();
+    var background = assets.Select(a => Task.Run(async () =>
+    {
+        while (!cts.IsCancellationRequested)
+        {
+            try
+            {
+                await using var stream = await yielding.OpenAsync(new VideoDecodeRequest
+                {
+                    FilePath = a.FilePath, StartTime = a.StartTime, NominalFrameRate = a.NominalFrameRate, Hdr = a.Hdr,
+                    FirstSamplePoint = new SourceSamplePoint(0, 1), MaxWidth = 640, MaxHeight = 360, Background = true
+                }, cts.Token);
+                while (await stream.ReadFrameAsync(cts.Token) is not null) { }
+            }
+            catch (OperationCanceledException) { return; }
+        }
+    })).ToList();
+    await Task.Delay(1500);
+    await using (var s = new PlaybackService(decoder, clock, NullLogger<PlaybackService>.Instance, playbackSettings, activity: activity))
+    {
+        s.UpdateSnapshot(Snapshot(false));
+        var times = new List<double>();
+        for (var i = 0; i < seeks; i++)
+        {
+            await Task.Delay(1200);                              // idle between clicks: the analyses run again
+            var w = Stopwatch.StartNew();
+            await s.SeekAsync(RandomTime());
+            await UntilSettled(s);
+            times.Add(w.Elapsed.TotalMilliseconds);
+        }
+        Console.WriteLine($"seek (paused bounds) under 2 yielding background decodes: {Stats(times)}");
     }
     cts.Cancel();
     await Task.WhenAll(background.Select(t => t.ContinueWith(_ => { })));

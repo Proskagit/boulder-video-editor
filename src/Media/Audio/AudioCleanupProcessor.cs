@@ -236,7 +236,8 @@ public sealed class AudioCleanupProcessor : IAudioCleanupService
     {
         await using var stream = await _decoder.OpenAsync(new AudioDecodeRequest
         {
-            FilePath = filePath, StartTime = startTime, SourcePosition = MediaTime.Zero, Speed = ClipSpeed.Normal, StrictEnd = true, Filter = filter
+            FilePath = filePath, StartTime = startTime, SourcePosition = MediaTime.Zero, Speed = ClipSpeed.Normal, StrictEnd = true, Filter = filter,
+            Background = true,   // D084 §2 (A′): yields to the Preview
         }, ct).ConfigureAwait(false);
 
         var skip = latency + Math.Max(0, -stream.FirstSampleIndex);               // frames to drop

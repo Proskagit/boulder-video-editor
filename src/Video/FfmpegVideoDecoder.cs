@@ -105,7 +105,7 @@ public sealed class FfmpegVideoDecoder : IVideoDecoder
                 hardware == HardwareDecoding.Auto ? _settings.HardwareAccelerator : null, lut, pipe?.ClientPath ?? StdoutOutput);
             _logger.LogDebug("Decode attempt {Attempt} for '{Path}' at {Point}.", attempt, request.FilePath, point); // command line: FfmpegProcess
 
-            var stream = FfmpegVideoFrameStream.Start(ffmpeg, arguments, _settings.FrameTimeout, _logger, request.StrictEnd, pipe);
+            var stream = FfmpegVideoFrameStream.Start(ffmpeg, arguments, _settings.FrameTimeout, _logger, request.StrictEnd, pipe, request.Background);
             DecodedFrame? first;
             try
             {

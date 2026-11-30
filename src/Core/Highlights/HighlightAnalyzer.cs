@@ -56,6 +56,7 @@ public sealed class HighlightAnalyzer(IVideoDecoder decoder, IAudioDecoder audio
         await using (var stream = await decoder.OpenAsync(new VideoDecodeRequest
         {
             FilePath = source.FilePath,
+            Background = true,   // D084 §2 (A′): yields to the Preview
             StartTime = source.FileStart,
             FirstSamplePoint = new SourceSamplePoint(0, 1),
             NominalFrameRate = source.NominalRate,
@@ -115,6 +116,7 @@ public sealed class HighlightAnalyzer(IVideoDecoder decoder, IAudioDecoder audio
             stream = await audio.OpenAsync(new AudioDecodeRequest
             {
                 FilePath = source.FilePath,
+                Background = true,   // D084 §2 (A′): yields to the Preview
                 StartTime = source.FileStart,
                 SourcePosition = MediaTime.Zero,
                 StrictEnd = true   // a decoder that dies midway fails the analysis (never a silent tail cached for good)

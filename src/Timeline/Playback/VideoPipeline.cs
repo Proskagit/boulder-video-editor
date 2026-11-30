@@ -70,7 +70,8 @@ internal sealed class VideoPipeline : IAsyncDisposable
             .ToImmutableArray();
         foreach (var reader in _startReaders)
             reader.Updated += CheckReady;
-        foreach (var standIn in _standIns.Values)
+        _startStandIns = _standIns.ToImmutableDictionary();
+        foreach (var standIn in _startStandIns.Values)
             standIn.Updated += CheckReady;
         CheckReady();
     }
@@ -102,7 +103,9 @@ internal sealed class VideoPipeline : IAsyncDisposable
                 .ToList();
             var shown = previous._lastFrame.GetValueOrDefault(clipId);
             // Paused, any decoder serves; playing, one opened for the pause hands over to a hardware one (it stands in meanwhile).
-            if (candidates.FirstOrDefault(r => r.Asset == asset && (!Playing || r.Hardware == Hardware)) is { } kept)
+            // A still image is decoded once: its decoder serves whatever it was opened with (review finding: it was reopened on Play).
+            if (candidates.FirstOrDefault(r => r.Asset == asset &&
+                    (!Playing || r.Hardware == Hardware || r.Span.Status == SpanStatus.StillImage)) is { } kept)
             {
                 previous.Surrender(clipId, kept);
                 _readers[clipId] = kept;
@@ -240,12 +243,13 @@ internal sealed class VideoPipeline : IAsyncDisposable
                     return new LayerPicture(layer, LayerPictureState.Frame, standInFrame);
                 }
                 if (stood.Error is not null) RetireStandIn(span.ClipId);
-                if (timelineFrame < reader.FirstFrame)
-                    return _lastFrame.TryGetValue(span.ClipId, out var held)
-                        ? new LayerPicture(layer, LayerPictureState.Frame, held, IsCurrent: false)
-                        : new LayerPicture(layer, LayerPictureState.Pending, IsCurrent: false);
             }
         }
+        // A reader opened ahead (D084 §2) has no frame of its own before its start — the held picture, late, never a later frame.
+        if (span.Status == SpanStatus.Video && timelineFrame < reader.FirstFrame)
+            return _lastFrame.TryGetValue(span.ClipId, out var held)
+                ? new LayerPicture(layer, LayerPictureState.Frame, held, IsCurrent: false)
+                : new LayerPicture(layer, LayerPictureState.Pending, IsCurrent: false);
         var result = reader.TryGet(timelineFrame);
         if (result.Error is { } error)
         {
@@ -328,10 +332,15 @@ internal sealed class VideoPipeline : IAsyncDisposable
         return reader;
     }
 
+    /// <summary>The start readers' stand-ins as the constructor left them: <see cref="CheckReady"/> runs on the decoders' threads
+    /// and never reads <see cref="_standIns"/>, which the service's thread changes.</summary>
+    private readonly ImmutableDictionary<Guid, SpanReader> _startStandIns = ImmutableDictionary<Guid, SpanReader>.Empty;
+
     private void CheckReady()
     {
+        if (_ready.Task.IsCompleted) return;
         foreach (var reader in _startReaders)
-            if (!reader.IsReady(_startFrame) && !(_standIns.TryGetValue(reader.Span.ClipId, out var standIn) && standIn.IsReady(_startFrame)))
+            if (!reader.IsReady(_startFrame) && !(_startStandIns.TryGetValue(reader.Span.ClipId, out var standIn) && standIn.IsReady(_startFrame)))
                 return;
         _ready.TrySetResult(true);
     }

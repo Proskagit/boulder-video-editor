@@ -101,6 +101,7 @@ public sealed class WaveformService : IWaveformService
         await using var stream = await _decoder.OpenAsync(new AudioDecodeRequest
         {
             FilePath = asset.FilePath,
+            Background = true,   // D084 §2 (A′): yields to the Preview
             StartTime = asset.Metadata!.StartTime ?? MediaTime.Zero,
             SourcePosition = MediaTime.Zero,
             Speed = ClipSpeed.Normal,

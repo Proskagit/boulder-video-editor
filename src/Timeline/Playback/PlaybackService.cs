@@ -43,6 +43,7 @@ public sealed class PlaybackService : IPlaybackService
 
     private PlaybackSnapshot? _snapshot;
     private VideoPipeline? _pipeline;
+    private readonly PreviewActivity? _activity;   // D084 §2 (A′): the background jobs wait while it is busy
     private bool _settled; // the topmost picture layer was certain since the last restart
     private long _seekGeneration;
     // Snapshot version the current video pipeline was built from (set where pipelines are made).
@@ -57,8 +58,10 @@ public sealed class PlaybackService : IPlaybackService
     private Task? _release;
 
     public PlaybackService(IVideoDecoder decoder, IReferenceClock referenceClock, ILogger<PlaybackService> logger,
-        PlaybackSettings? settings = null, IAudioDecoder? audioDecoder = null, IAudioOutput? audioOutput = null)
+        PlaybackSettings? settings = null, IAudioDecoder? audioDecoder = null, IAudioOutput? audioOutput = null,
+        PreviewActivity? activity = null)
     {
+        _activity = activity;
         _decoder = decoder;
         _audioDecoder = audioDecoder;
         _audioOutput = audioOutput;
@@ -196,6 +199,7 @@ public sealed class PlaybackService : IPlaybackService
         }
 
         var target = Clamp(position);
+        _activity?.Touch();   // D084 §2 (A′)
 
         // D057 §3.13: while paused, a seek made while the previous one has no picture yet is not started at once — only the
         // newest waits, and it starts once that picture is there (on the next Update, or on the caller's context when that
@@ -362,6 +366,9 @@ public sealed class PlaybackService : IPlaybackService
         var finished = pipeline.IsReady && result.IsTopSettled && IsCurrent(pipeline);
         if (finished) _shown = pipeline;
         var interim = finished && _pendingSeek is not null;
+
+        // D084 §2 (A′): playing, seeking or waiting for a picture — the background jobs wait.
+        if (State == PlaybackState.Playing || !finished || _pendingSeek is not null) _activity?.Touch();
 
         return new PlaybackFrame(position, frame, State, IsBuffering)
         {

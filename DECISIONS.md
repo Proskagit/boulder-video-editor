@@ -13114,8 +13114,7 @@ Phase 63 (D082).
 
 ## D084 — Phase 64: the owner's backlog fixes FU-TL.1; then the Preview's speed (FU-PV.1) after measurements *(set by the owner on 2026-11-30)*
 
-**Status: Step 0 and §1 implemented 2026-11-30; §2 (the Preview's speed) — measurements and options, waiting for the owner's
-answers** on `feat/phase-64-preview-speed` (from `main` `ae37cb1`). **No format change** (`project.json` v30; the user's settings
+**Status: Step 0, §1 and §2 (A + A′, the owner's choice) implemented 2026-11-30; the owner's manual check open** on `feat/phase-64-preview-speed` (from `main` `ae37cb1`). **No format change** (`project.json` v30; the user's settings
 unchanged). Manual plan: `docs/PHASE64_MANUAL_TEST_PLAN.md`.
 
 ### 0. Step 0 — Phase 63 accepted
@@ -13159,3 +13158,36 @@ seek's first frame in software; 4–6 days, no dependency, the same bytes); A′
 decoder inside the app (an LGPL decode-only FFmpeg build, seek ≈ 0.15–0.3 s; 8–12 days, + 15–20 MB); C — the frame on the GPU
 (15–25 days, + 30–35 MB, the Preview drawn by other code than the export). The recommendation: A + A′ first; B if a seek still feels
 slow; C stays in the backlog. **The owner's answers (2026-11-30):** Q1 — A + A′ now, B decided after trying them, C not worth it (stays in the backlog); Q2 — yes, the pause shows the frame at once and sharpens it in the background; Q3 — yes, a followed clip may start playing a little softer or with a few dropped frames while the faster decoder takes over; Q4 — yes, the analyses slow down / wait while the Preview plays or seeks; Q5 — the version stays 1.17 (no GPU renderer, no jump to 2.0).
+
+### 3. §2 implemented — A: the Preview keeps its decoders; A′: the analyses yield (2026-11-30)
+
+- **A rebuilt snapshot takes over the decoders** (`VideoPipeline.TakeOver`, `PlaybackService.RestartLocked`): a rebuild at the same
+  position (an edit, a quality, the Preview's size, the transport of D081 §5) keeps every reader whose clip is decoded alike
+  (`PlaybackSnapshot.DecodesAlike`: the span without its presentation; the same asset — file, HDR conversion, bound — and grid)
+  and has not passed the start frame, with its last picture. Only a seek (and a rebuild that re-anchors) starts afresh. Before,
+  any change of any asset's bound, or any timing change anywhere, restarted every visible decoder.
+- **Stand-ins** (the owner's Q2 / Q3): a clip whose bound or decoding changed gets a new reader, and the old one shows the frames
+  until the new one has its frame. While playing the new reader starts `PlaybackSettings.HandoverLead` (1.5 s) ahead of the
+  playhead, so it is ready when the playhead gets there; the stand-in goes once the new reader's decoder runs there. The pause shows
+  the playing frame at once and sharpens it when the paused decoder has it.
+- **The grid kept on a rebuild:** a pause after playing stands between the project's frames; D057 §3.14's navigation grid (a source
+  rate a little above the project's — the owner's Vivo files report 60.005 fps) is for a seek there, not for the same picture —
+  a rebuild keeps the pipeline's project grid (it restarted every decoder on every pause before).
+- **Paused decoders in software** (`PlaybackSettings.PausedHardware`, default `Disabled`): a hardware decoder's context costs
+  50–180 ms per open; Play hands the paused readers over to hardware ones opened ahead (the software ones stand in). A
+  mid-stream hardware failure still falls back to software (D010). A still image's decoder is kept through Play and every
+  rebuild while playing, whatever decoding it was opened with (it is decoded once).
+- **A′ — the analyses yield** (the owner's Q4): `VideoDecodeRequest.Background` / `AudioDecodeRequest.Background` — the moments, the
+  people, the camera motion, the thumbnails, the waveforms and the sound's clean-up. Their ffmpeg runs below normal priority, and
+  `YieldingVideoDecoder` / `YieldingAudioDecoder` (the app's `IVideoDecoder` / `IAudioDecoder`) make them wait before each read
+  while `PreviewActivity` is busy: the playback marks it while it plays, seeks or waits for a picture, and for 0.5 s after. The
+  Preview, the export, «Автоулучшение» and the hold markup never wait.
+- **Measured** on the copy of «25.11.26» (`tools/preview-bench`, `docs/PREVIEW_SPEED.md` §5): Play 1.0 s → 0 (a followed clip at 4K
+  HLG: a jerky first ≈ 1.5 s instead of a frozen 1–1.8 s); Pause → the frame at once (0.64 s before); an edit elsewhere 0.66 s →
+  0.01 s; a paused seek 0.68 → 0.60 s; a seek while two analyses decode 1.24 → 0.63 s. Preview = export unchanged (the same
+  ffmpeg, the same filters, the same bytes).
+
+### Out of scope (§2)
+
+B (a decoder inside the app) — decided after the owner tries A + A′; C (the frame on the GPU) — backlog; a warm playing-size decoder
+prepared while paused; the analyses' own speed.
