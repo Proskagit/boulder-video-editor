@@ -369,7 +369,7 @@ src/Video/InProcess/InProcessFrameStream.cs	The in-process decoder failed: {ex.M
 src/Video/InProcess/InProcessVideoDecoder.cs	'{request.FilePath}' is HDR, and its HDR → SDR conversion could not be prepared: {ex.Message}
 src/Video/InProcess/InProcessVideoDecoder.cs	'{request.FilePath}' is HDR, but no HDR → SDR conversion is available to decode it.
 src/Video/InProcess/InProcessVideoDecoder.cs	File not found: {request.FilePath}
-src/Video/InProcess/InProcessVideoDecoder.cs	a rotated video ({decoder.Rotation}°) is turned by ffmpeg.exe's -autorotate
+src/Video/InProcess/InProcessVideoDecoder.cs	a rotation of {rotation}° is turned only by ffmpeg.exe
 src/Video/FfmpegVideoFrameStream.cs	The video stream ended early after {_delivered} frames: {failure}
 src/Video/FfmpegVideoFrameStream.cs	Unexpected ffmpeg output: {cause.Message}
 src/Video/FfmpegVideoFrameStream.cs	ffmpeg could not be started.
