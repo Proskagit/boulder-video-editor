@@ -201,6 +201,7 @@ public sealed class FfmpegVideoDecoder : IVideoDecoder
         // Frames come out display-oriented (display matrix / EXIF orientation applied); composition
         // sizes (MediaMetadata.DisplayWidth/Height) rely on it, so it is explicit, not a default.
         args.Add("-autorotate");
+        if (request.KeyframesOnly) args.AddRange(new[] { "-skip_frame", "nokey" });   // D082 §3: the key frames only
         args.AddRange(new[] { "-i", request.FilePath, "-map", "0:v:0", "-an", "-sn", "-dn" });
 
         var w = request.MaxWidth.ToString(CultureInfo.InvariantCulture);

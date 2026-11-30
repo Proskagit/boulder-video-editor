@@ -729,6 +729,9 @@ public partial class TimelineView : UserControl
             if (viewModel.MarkHoldsCommand is { } mark) items.Add(Item("MarkHoldsItem", Strings.Holds_MarkHolds, mark));
             if (viewModel.RecognizeFitClimbsCommand is { } fit && fit.CanExecute(null))
                 items.Add(Item("RecognizeFitItem", Strings.Inspector_RecognizeFitClimbs, fit));
+            // D082 §4: the moments of the clip (the selected clips, else all).
+            items.Add(Item("FindMomentsItem", Strings.Moments_Find, viewModel.FindMomentsCommand));
+            if (clip.HasHighlights) items.Add(Item("KeepMomentsItem", Strings.Moments_Keep, viewModel.KeepOnlyMomentsCommand));
         }
         if (viewModel.CloseGapCommand.CanExecute(null)) items.Add(Item("CloseGapItem", Strings.Timeline_CloseGap, viewModel.CloseGapCommand));
         items.Add(new Separator());

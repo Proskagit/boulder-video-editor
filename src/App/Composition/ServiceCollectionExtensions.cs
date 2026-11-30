@@ -56,6 +56,8 @@ public static class ServiceCollectionExtensions
             sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<PeopleAnalysisCacheStore>>()));
         services.AddSingleton<IHdrLutStore>(sp => new HdrLutStore(AppPaths.ColorLutFolder,
             sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<HdrLutStore>>()));
+        services.AddSingleton<IHighlightAnalysisCache>(sp => new HighlightAnalysisCacheStore(AppPaths.HighlightsCacheFolder,
+            sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<HighlightAnalysisCacheStore>>()));
         services.AddSingleton<IVideoDecoder, FfmpegVideoDecoder>();
         services.AddSingleton<IAudioDecoder, FfmpegAudioDecoder>();
         services.AddSingleton<IAudioOutput, WasapiAudioOutput>();
@@ -172,6 +174,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<AttemptEventsService>();        // D078: the attempt's events refine the FIT's route areas
         services.AddSingleton<ISystemLoadMonitor, AiVideoEditor.Infrastructure.WindowsSystemLoadMonitor>();   // D078 amendment 1
         services.AddSingleton<BackgroundActivityViewModel>();   // D078 amendment 1: the toolbar's load and analyses' badge
+        services.AddSingleton<HighlightsCoordinator>();      // D082: «Найти моменты» — the moments of the clips
         services.AddSingleton<AudioProcessingCoordinator>();  // D064: the clean-ups and the speech of the ducking
         services.AddSingleton<WaveformCoordinator>();
         services.AddSingleton<FilmstripCoordinator>();                         // D068 item 10

@@ -52,6 +52,10 @@ public sealed record VideoDecodeRequest
     /// <summary>How the frames travel from the decoder (D059 E1): the export asks for
     /// <see cref="DecodeTransport.HighThroughput"/>, the Preview keeps <see cref="DecodeTransport.Standard"/>.</summary>
     public DecodeTransport Transport { get; init; } = DecodeTransport.Standard;
+
+    /// <summary>D082 §3: only the key frames are decoded (ffmpeg's <c>-skip_frame nokey</c>) — a sparse, cheap look at a whole file
+    /// (a phone writes about one a second). Their timestamps are exact as always; for analyses only, never for showing a picture.</summary>
+    public bool KeyframesOnly { get; init; }
 }
 
 /// <summary>How a decoder hands its frames to the app (D059 E1). The frames, their order and their timestamps are the same

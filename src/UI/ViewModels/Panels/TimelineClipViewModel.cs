@@ -179,6 +179,13 @@ public sealed partial class TimelineClipViewModel : ViewModelBase
 
     public bool HasFollowStrip => FollowSegments.Count > 0;
 
+    /// <summary>D082 §4: the clip's moments — amber strips along its top, in pixels from its left edge.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasHighlights))]
+    private IReadOnlyList<HighlightStripSegment> _highlightSegments = Array.Empty<HighlightStripSegment>();
+
+    public bool HasHighlights => HighlightSegments.Count > 0;
+
     /// <summary>D063 §2: the clip's keyframe diamonds (its own on the clip, a followed part's on its strip), in pixels from its
     /// left edge.</summary>
     [ObservableProperty]

@@ -562,6 +562,28 @@ TimelineViewModel.Strip: the orange's end sticks to AttemptEventsService.LiftOff
   (`NewRouteTemplate`, `PlaceRouteTemplate`); over none a free template (D056 §5).
 - The rules' accuracy and their origin: `docs/ATTEMPT_EVENTS_RESEARCH.md` (the lab `C:\BoulderHighlightLab`).
 
+## The moments on the timeline (Phase 63, D082)
+
+```
+«Моменты ▾ → Найти моменты» (TimelineViewModel.Highlights: the selected video clips, else all)
+   └─ HighlightsCoordinator (UI: one file at a time, the toolbar's badge, cancel on another project, IHighlightAnalysisCache)
+         └─ HighlightAnalyzer (Core/Highlights): IVideoDecoder (KeyframesOnly, 1024 px, HDR rule) → IPeopleVision.Detect per key frame
+                                                 IAudioDecoder (48 kHz) → SoundActivity (0.25 s: RMS dB, flux ≤ 8 kHz)
+               └─ HighlightFeatures (per second: people, tallest height, loudness, flux) → HighlightScoring (the project's analysed
+                  files together: ranks, σ 2 s, 13-s windows, 1 / 2 per file) → HighlightMoment (source time, score, reasons)
+ClipMoments.Of(project, moments): a clip with FIT route areas → their spans (the gym lens, no analysis); else its file's moments
+   mapped into its source range at its speed → TimelineClipViewModel.HighlightSegments (amber strips along the clip's top)
+MomentEdits: «Оставить только моменты» (Split right to left at the moments' edges, DeleteClips of the pieces outside — one
+   EditAsOneStep), «Удалить клипы без моментов» (only clips looked at)
+```
+
+- **Derived, never stored:** not in `project.json`, never an Undo step themselves; the features are cached in
+  `%LOCALAPPDATA%\BoulderVideoEditor\cache\highlights` (`HighlightAnalysisCacheStore`: the file's content fingerprint, the model, the
+  analysis version; checksummed, atomic, LRU 64 MB) and kept in memory by the file for the session.
+- **Key frames only** (`VideoDecodeRequest.KeyframesOnly` → ffmpeg `-skip_frame nokey`): about one a second on a phone; the whole analysis
+  ≈ 2–2.4 min per hour of 4K on the RTX 4070 SUPER (measured on the owner's trips); GPU or CPU (the people model's own device).
+- The research behind the constants: `docs/HIGHLIGHTS_CONCEPT.md`, the lab `C:\BoulderHighlightLab\universal`.
+
 ## Telemetry — FIT trainings: COROS, Garmin and others (Phase 35, D050, D049; Phase 43, D062)
 
 - **Core `Telemetry/`**: `FitFile` (FIT reader), `FitWorkoutParser` → `ClimbingWorkout` (any maker's activity by the FIT

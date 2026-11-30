@@ -12883,6 +12883,89 @@ with the exe files rebuilt on the DLLs.
 The frame on the GPU (FU-PV.1); hardware decoding in the export; decoding only the visible crop of a source; the transition's motion in
 the Preview's bound; a Preview zoom beyond the window; any change of the export's bytes.
 
+## D082 — Phase 63: the moments on the timeline — the FIT's attempts in the gym, the best pieces of the other clips *(set by the owner on 2026-11-30)*
+
+**Status: the scope set by the product owner on 2026-11-30 (variant Б after the research); implemented 2026-11-30 — waiting for the owner's manual check** on
+`feat/phase-63-highlights` (from `main` `a660e98`, `main` `834526e` merged in). The research (concept, stages 0–2, the competitors, the
+models and their licences): `docs/HIGHLIGHTS_CONCEPT.md` and the lab `C:\BoulderHighlightLab\universal` (`STAGE0.md`–`STAGE2.md`).
+**No format change** (`project.json` v30): the moments are derived from the video and the FIT, never stored, never an Undo step.
+Manual plan: `docs/PHASE63_MANUAL_TEST_PLAN.md`.
+
+### 0. Step 0 and the research (recorded in `docs/HIGHLIGHTS_CONCEPT.md`)
+
+Phase 62 (D081) and v1.15.1 (D083) accepted; v1.15.0 released; the owner's priorities after v1.15.0 (1 this phase, 2 FU-PV.1, 3 Shorts
+— a concept first, 4 comparing attempts; WASTED dropped for good). The truth of the research is what the owner kept on the timeline in
+five finished projects (three gym days, two trips). **Gym:** the brightness of the picture predicts nothing on a new day; the FIT's climbs
+do — 20 % of the footage highlighted catches 48–81 % of what was kept (P@3 min 0.73–0.83 against 0.16–0.23 at random). **Trips:** people
+in the frame + the sound's bursts give the best robust result (P@3 min 0.58–0.59, the clip's best piece inside what was kept in 2 of 3
+clips, against 0.41–0.49 / 0.43–0.54 for «the clip's middle»); only the top ≈ 10 % beats random. YAMNet, SigLIP 2, Whisper keywords and
+the ready-made VideoHighlighter (AGPLv3, the same signals) gave no robust gain — **no new model enters the product**.
+
+### 1. The owner's answers (2026-11-29 / 30)
+
+Q1 В (a strip on the timeline and the moments' list later), Q2 — no automatic assembly: the moments of the videos **already on the
+timeline** are shown as a strip over the clip, the user trims, extends, deletes; Q3 Shorts → backlog; Q4 by a button, for the whole
+timeline or the selected clips; Q5 А (the gym lens by itself where the project has the FIT's areas); Q6 Б (5–20 s; 13 s measured best);
+Q7 А (faces without identity — covered by the people model); Q8 А; Q9 360° → backlog. Variant Б (2026-11-30): the gym by the FIT + one or
+two best pieces of every other clip; «we look at the result, and remove it or teach it more».
+
+### 2. The moments of a video clip
+
+- **The gym lens:** a video clip with the FIT's route areas anchored to it (a «Боулдер» with a FIT climb, D053–D056, refined by D078) —
+  its moments are those areas' spans on the timeline. Nothing is analysed for it.
+- **Every other video clip** (no FIT area anchored): the moments of its video file found by «Найти моменты» (§3) — at most 2 per file
+  (1 for a file of ≤ 60 s, none for one shorter than 5 s), shown where they lie inside the clip's source range.
+- The gym's areas exist without the button; the other moments appear once their files are analysed.
+
+### 3. «Найти моменты» — the analysis of a video file (`Core/Highlights`)
+
+- **The button** «Моменты ▾ → Найти моменты» on the timeline's bar: the selected video clips, else every video clip of the timeline;
+  the clips with FIT areas are skipped (they have their moments). The files are analysed in the background one at a time (the toolbar's
+  badge with its queue, D078 amendment 4), on the graphics card where the people model runs there, else on the processor.
+- **Per file** (decoded once): the **key frames only** (`-skip_frame nokey`; a phone writes one a second) at 1 024 px long side with the
+  asset's HDR rule — the people model of D061 counts the people (score ≥ 0.5, box ≥ 8 % of the frame's height) and the tallest one's
+  height; the **sound** decoded at 48 kHz, mixed to mono, in windows of 0.25 s — the loudness (RMS, dB) and the spectral flux up to 8 kHz.
+  Kept per second; cached between sessions in `%LOCALAPPDATA%\BoulderVideoEditor\cache\highlights` by the file's content fingerprint, the
+  model and the analysis version (the cache rules of D061 / D064).
+- **The score** (the project's analysed files together — «bright relative to this footage»; a file analysed later re-scores the
+  others): per second `people + sound`, where
+  `people` = (someone in frame) × (0.5 + 0.5 × rank of the tallest person's height) and `sound` = 0.5 × rank of the loudness's burst
+  over its 5-s Gaussian mean + 0.5 × rank of the flux (ranks over every second of those files); smoothed (σ = 2 s); the moments are
+  the 13-s windows of the highest mean, not overlapping, by count as §2. The reason shown: «люди в кадре» and / or «звук» — the part that
+  gives the moment most; both when the two are within a fifth of each other.
+
+### 4. On the timeline
+
+- An amber strip along the top of a video clip for each moment inside it (the gym's attempts and the found moments alike), its tooltip:
+  the kind («Попытка» / «Момент»), the timecodes and the reasons. Not draggable.
+- «Моменты ▾» also has: **«Оставить только моменты»** — the selected video clips (else every clip with moments) keep only their moments:
+  each is split at the moments' edges and the pieces outside are deleted (the deletion's rules: a linked sound goes with its video, the
+  magnetic main track closes the gaps, the anchored areas stay with their clips); **«Удалить клипы без моментов»** — among the selected
+  (else all) video clips, those analysed or with FIT areas that have no moment inside are deleted (a clip not analysed is never deleted).
+  Each is one Undo step and reports what it did. The clip's context menu offers «Найти моменты» and, for a clip with moments,
+  «Оставить только моменты» (the selected clips, as the menu does).
+
+### 4a. Refined in the implementation and the review (2026-11-30)
+
+- **The frame grid:** the cuts are the moments' edges snapped to the project's frames (the frame `Split` snaps to); an edge on the
+  clip's edge or two edges on one frame are one cut or none; a clip whose moments cover all its frames is left as it is.
+- **Locked tracks:** a clip on a locked track is left out of both edits (the rest is done; the message says how many were left).
+  A cut inside a dissolve's zone refuses the whole edit (D008: nothing changes, no Undo step; the warning says why).
+  So does a clip whose linked sound is on a locked track (the split's own rule): only the video's track is left out by itself.
+- **The analysis's end:** the sound is decoded with the strict end — a decoder failing midway fails the file's analysis (nothing
+  cached) instead of leaving a silent tail; a file without sound is silent. The batch's message is «Моменты найдены» only when every
+  file was analysed; otherwise the failure (all failed) or «found, but N files failed» with the last reason.
+- **Measured on the product's own path** (the lab tool `tools\ProductMoments` over the app's decoders and people model, the owner's
+  Sochi and Karelia projects): ≈ 2.0–2.4 min per hour of 4K on the RTX 4070 SUPER; the moments cover 18–20 % of the footage, 53–57 %
+  of their seconds inside what the owner kept, P@3 min 0.58–0.66, the clip's best piece inside the kept in 58–65 % of the clips —
+  as the research's stage 1.
+
+### 5. Out of scope
+
+Learning the user's taste; the moments' list window and previews (Q1 В's second part — later if the strip is not enough); marks of the
+moments outside a clip's range; the Shorts (backlog); 360° (backlog); new models (YAMNet, SigLIP 2, Whisper — measured, no gain);
+dragging a moment's edges.
+
 ## D083 — v1.15.1: the owner's three remarks on v1.15.0 — the markers' corner, the sound queue, dragging `T` *(set by the owner on 2026-11-29)*
 
 **Status: implemented 2026-11-29 (§3 after the owner's answers 1 A, 2 A the same day); accepted by the owner on 2026-11-29** (his check of 1.15.3, amendments 1–2 included; CI green; PR #94 merged, `834526e`; recorded in Step 0 of Phase 63). The owner's remarks

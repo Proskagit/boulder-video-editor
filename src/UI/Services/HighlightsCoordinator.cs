@@ -1,0 +1,262 @@
+using System.Collections.Immutable;
+using System.Globalization;
+using AiVideoEditor.Core.Color;
+using AiVideoEditor.Core.Common;
+using AiVideoEditor.Core.Entities;
+using AiVideoEditor.Core.Highlights;
+using AiVideoEditor.Core.Interfaces;
+using AiVideoEditor.Core.Localization;
+using AiVideoEditor.Core.Playback;
+using AiVideoEditor.UI.Localization;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace AiVideoEditor.UI.Services;
+
+/// <summary>
+/// D082 §3: «Найти моменты» — the video files of the asked clips (the gym's clips skipped: their FIT areas are their moments) are
+/// analysed in the background one at a time (<see cref="HighlightAnalyzer"/>; cached between sessions), and the moments of the
+/// project's analysed files are scored together (<see cref="HighlightScoring"/>). The features are kept in memory by the file (its
+/// path, size, last write time) for the session, so a project opened again shows its moments at once. Runs on the UI context.
+/// </summary>
+public sealed class HighlightsCoordinator : IDisposable
+{
+    private readonly IProjectService _projects;
+    private readonly IVideoDecoder _decoder;
+    private readonly IAudioDecoder _audio;
+    private readonly IPeopleVision? _vision;
+    private readonly IHighlightAnalysisCache? _cache;
+    private readonly StatusService _status;
+    private readonly ILogger _logger;
+    private readonly Dictionary<FileKey, HighlightFeatures> _features = new();
+    private readonly List<FileKey> _queue = new();
+    private (FileKey File, double Fraction, CancellationTokenSource Cancel)? _running;
+    private Task? _worker;
+    private bool _disposed;
+    private int _failed;
+    private int _done;
+    private string? _lastFailure;
+
+    public HighlightsCoordinator(IProjectService projects, IVideoDecoder decoder, IAudioDecoder audio, StatusService status,
+        IPeopleVision? vision = null, IHighlightAnalysisCache? cache = null, ILogger<HighlightsCoordinator>? logger = null)
+    {
+        _projects = projects;
+        _decoder = decoder;
+        _audio = audio;
+        _vision = vision;
+        _cache = cache;
+        _status = status;
+        _logger = (ILogger?)logger ?? NullLogger.Instance;
+        projects.ProjectChanged += (_, _) =>
+        {
+            _queue.Clear();
+            _running?.Cancel.Cancel();
+            Recompute();
+        };
+        projects.MediaAssetsChanged += (_, _) => Recompute();
+    }
+
+    /// <summary>The moments of the current project's analysed video files (by asset), scored together.</summary>
+    public IReadOnlyDictionary<Guid, ImmutableArray<HighlightMoment>> Moments { get; private set; } =
+        new Dictionary<Guid, ImmutableArray<HighlightMoment>>();
+
+    /// <summary>The moments changed (a file analysed, another project).</summary>
+    public event EventHandler? MomentsChanged;
+
+    /// <summary>The queue or the running analysis changed.</summary>
+    public event EventHandler? StatusChanged;
+
+    /// <summary>Whether <paramref name="assetId"/>'s file is analysed (its moments, if any, are in <see cref="Moments"/>).</summary>
+    public bool IsAnalysed(Guid assetId) => KeyOf(assetId) is { } key && _features.ContainsKey(key);
+
+    /// <summary>Whether something is analysed now or waits.</summary>
+    public bool IsBusy => _running is not null || _queue.Count > 0;
+
+    /// <summary>The toolbar's badge (D078 amendment 4): the running file with its share, then the waiting ones.</summary>
+    public IReadOnlyList<BackgroundActivity> ActivityQueue
+    {
+        get
+        {
+            var queue = new List<BackgroundActivity>();
+            if (_running is { } r) queue.Add(new BackgroundActivity(Strings.Activity_Moments, r.Fraction, 1, Path.GetFileName(r.File.FilePath)));
+            queue.AddRange(_queue.Select(k => new BackgroundActivity(Strings.Activity_Moments, 0, 1, Path.GetFileName(k.FilePath), Running: false)));
+            return queue;
+        }
+    }
+
+    /// <summary>
+    /// Asks for the moments of <paramref name="clipIds"/>' video files (none: every video clip of the timeline). The gym's clips are
+    /// skipped; files analysed already or in the queue are not asked again. Returns the number of files queued and of clips skipped
+    /// because their moments are the FIT's areas.
+    /// </summary>
+    public (int Queued, int Gym, int Analysed) Find(IReadOnlyCollection<Guid>? clipIds)
+    {
+        var project = _projects.Current;
+        var gym = ClipMoments.GymClips(project);
+        var clips = project.Timeline.VideoTracks.SelectMany(t => t.Clips).OfType<VideoClip>()
+            .Where(c => clipIds is not { Count: > 0 } || clipIds.Contains(c.Id)).ToList();
+        int queued = 0, gymCount = 0, analysed = 0;
+        foreach (var clip in clips)
+        {
+            if (gym.Contains(clip.Id))
+            {
+                gymCount++;
+                continue;
+            }
+            if (KeyOf(clip.MediaAssetId) is not { } key) continue;
+            if (_features.ContainsKey(key))
+            {
+                analysed++;
+                continue;
+            }
+            if (_queue.Contains(key) || _running?.File == key) continue;
+            _queue.Add(key);
+            queued++;
+        }
+        if (_running is null && queued > 0) _failed = _done = 0;   // a new batch: its own summary
+        StatusChanged?.Invoke(this, EventArgs.Empty);
+        StartWorker();
+        return (queued, gymCount, analysed);
+    }
+
+    /// <summary>Stops the running analysis and empties the queue (what is done stays).</summary>
+    public void Cancel()
+    {
+        _queue.Clear();
+        _running?.Cancel.Cancel();
+        StatusChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>The background work now (completed when idle) — for the tests and a clean shutdown.</summary>
+    public Task Idle => _worker ?? Task.CompletedTask;
+
+    private void StartWorker()
+    {
+        if (_worker is { IsCompleted: false } || _disposed || _queue.Count == 0) return;
+        _worker = RunAsync();
+    }
+
+    private async Task RunAsync()
+    {
+        await Task.Yield();   // the caller has set _worker before this runs on (and the finally clears it after)
+        try
+        {
+            while (!_disposed && _queue.Count > 0)
+            {
+                var file = _queue[0];
+                _queue.RemoveAt(0);
+                using var cancel = new CancellationTokenSource();
+                _running = (file, 0, cancel);
+                StatusChanged?.Invoke(this, EventArgs.Empty);
+                var progress = new Progress<double>(p =>
+                {
+                    if (_running is not { } r || r.File != file || (p - r.Fraction < 0.01 && p < 1)) return;
+                    _running = r with { Fraction = p };
+                    StatusChanged?.Invoke(this, EventArgs.Empty);
+                });
+                HighlightFeatures? features = null;
+                try
+                {
+                    features = await Task.Run(() => AnalyseAsync(file, progress, cancel.Token), cancel.Token);
+                }
+                catch (OperationCanceledException) when (cancel.IsCancellationRequested)
+                {
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Moments: the analysis of {File} failed.", file.FilePath);
+                    _failed++;
+                    _lastFailure = string.Format(CultureInfo.CurrentCulture, Strings.Moments_Failed, Path.GetFileName(file.FilePath),
+                        ex is PeopleModelException ? ex.Message : Strings.Moments_ReadError);
+                }
+                _running = null;
+                if (features is not null)
+                {
+                    _done++;
+                    _features[file] = features;
+                    Recompute();
+                }
+                StatusChanged?.Invoke(this, EventArgs.Empty);
+                if (_queue.Count == 0 && !cancel.IsCancellationRequested) ReportEnd();
+            }
+        }
+        catch (Exception ex)
+        {
+            // Never leave the worker stuck: the next «Найти моменты» starts a new one.
+            _logger.LogError(ex, "Moments: the background work stopped.");
+            _running = null;
+            _queue.Clear();
+            StatusChanged?.Invoke(this, EventArgs.Empty);
+        }
+        finally
+        {
+            _worker = null;
+        }
+    }
+
+    /// <summary>The batch's summary: found; found but some files failed; or only the failure (never «found» when nothing was).</summary>
+    private void ReportEnd()
+    {
+        if (_failed == 0) _status.Report(Strings.Moments_Done);
+        else if (_done == 0) _status.ReportWarning(_lastFailure ?? Strings.Moments_ReadError);
+        else _status.ReportWarning(string.Format(CultureInfo.CurrentCulture, Strings.Moments_DonePartly, _failed, _lastFailure));
+        _failed = _done = 0;
+    }
+
+    private async Task<HighlightFeatures> AnalyseAsync(FileKey file, IProgress<double> progress, CancellationToken cancellationToken)
+    {
+        if (_vision is null) throw new PeopleModelException(string.Format(Messages.People_ModelLoadFailed, nameof(IPeopleVision)));
+        var fingerprint = _cache?.Fingerprint(file.FilePath);
+        var key = fingerprint is null ? null : file.CacheKey(fingerprint, _vision.ModelId);
+        if (key is not null && _cache!.TryLoad(key) is { IsConsistent: true } cached) return cached;
+        var features = await new HighlightAnalyzer(_decoder, _audio, _vision).AnalyzeAsync(file.Source, progress, cancellationToken);
+        if (key is not null) _cache!.Save(key, features);
+        return features;
+    }
+
+    /// <summary>The moments of the current project's analysed files, scored together.</summary>
+    private void Recompute()
+    {
+        var files = new Dictionary<Guid, HighlightFeatures>();
+        foreach (var asset in _projects.Current.MediaAssets)
+            if (KeyOf(asset.Id) is { } key && _features.TryGetValue(key, out var f)) files[asset.Id] = f;
+        Moments = HighlightScoring.Moments(files);
+        MomentsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private FileKey? KeyOf(Guid assetId)
+    {
+        var asset = _projects.Current.MediaAssets.FirstOrDefault(a => a.Id == assetId);
+        if (asset is null || asset.IsMissing || asset.Kind != MediaKind.Video || asset.Metadata is not { } metadata) return null;
+        long length = 0, written = 0;
+        try
+        {
+            var info = new FileInfo(asset.FilePath);
+            if (info.Exists) (length, written) = (info.Length, info.LastWriteTimeUtc.Ticks);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
+        return new FileKey(asset.FilePath, length, written, metadata.StartTime ?? MediaTime.Zero,
+            HdrColor.Classify(asset.Kind, metadata).Conversion, SourceFrameSelector.NominalRate(metadata), metadata.Duration);
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        _queue.Clear();
+        _running?.Cancel.Cancel();
+    }
+
+    /// <summary>A video file: its path, size, last write time, start, HDR rule, nominal rate and duration.</summary>
+    private sealed record FileKey(string FilePath, long FileLength, long FileWriteTicks, MediaTime FileStart, HdrConversion? Hdr,
+        FrameRate? NominalRate, MediaTime Duration)
+    {
+        public HighlightAnalyzer.Source Source => new(FilePath, FileStart, Hdr, NominalRate, Duration);
+
+        /// <summary>The key between sessions: the file's content instead of its path, the model, the analysis.</summary>
+        public string CacheKey(string fingerprint, string modelId) => string.Join('|',
+            $"highlights-v{HighlightFeatures.AnalysisVersion}", modelId, fingerprint, FileStart.Ticks.ToString(CultureInfo.InvariantCulture),
+            Hdr?.ToString() ?? "sdr", HighlightAnalyzer.AnalysisLongSide.ToString(CultureInfo.InvariantCulture));
+    }
+}

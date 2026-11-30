@@ -4359,4 +4359,79 @@
   <data name="Color_ResetChannelTip" xml:space="preserve">
     <value>Сбросить: к значению «Автоулучшения», если оно было, иначе к 0</value>
   </data>
+  <data name="Activity_Moments" xml:space="preserve">
+    <value>Поиск моментов</value>
+  </data>
+  <data name="Moments_Failed" xml:space="preserve">
+    <value>Моменты в {0} не найдены: {1}</value>
+  </data>
+  <data name="Moments_Done" xml:space="preserve">
+    <value>Моменты найдены — жёлтые полоски над клипами</value>
+  </data>
+  <data name="Moments_Attempt" xml:space="preserve">
+    <value>Попытка (FIT)</value>
+  </data>
+  <data name="Moments_Moment" xml:space="preserve">
+    <value>Момент</value>
+  </data>
+  <data name="Moments_ReasonPeople" xml:space="preserve">
+    <value>люди в кадре</value>
+  </data>
+  <data name="Moments_ReasonSound" xml:space="preserve">
+    <value>звук</value>
+  </data>
+  <data name="Moments_Queued" xml:space="preserve">
+    <value>Ищу моменты в видео: {0} — в фоне…</value>
+  </data>
+  <data name="Moments_AlreadyThere" xml:space="preserve">
+    <value>Моменты этих клипов уже показаны</value>
+  </data>
+  <data name="Moments_NoVideo" xml:space="preserve">
+    <value>Нет видеоклипов для поиска</value>
+  </data>
+  <data name="Moments_NothingToKeep" xml:space="preserve">
+    <value>Нет клипов с моментами, которые можно обрезать</value>
+  </data>
+  <data name="Moments_Kept" xml:space="preserve">
+    <value>Оставлены только моменты в клипах: {0}</value>
+  </data>
+  <data name="Moments_NothingToDelete" xml:space="preserve">
+    <value>Нет клипов без моментов (непроверенные клипы не удаляются)</value>
+  </data>
+  <data name="Moments_Deleted" xml:space="preserve">
+    <value>Удалено клипов без моментов: {0}</value>
+  </data>
+  <data name="Moments_Find" xml:space="preserve">
+    <value>Найти моменты</value>
+  </data>
+  <data name="Moments_Find_Desc" xml:space="preserve">
+    <value>Выделенные видеоклипы, иначе все: люди в кадре и звук; скалодром — по FIT</value>
+  </data>
+  <data name="Moments_Keep" xml:space="preserve">
+    <value>Оставить только моменты</value>
+  </data>
+  <data name="Moments_Keep_Desc" xml:space="preserve">
+    <value>Обрезать клипы по моментам, остальное удалить (одна отмена)</value>
+  </data>
+  <data name="Moments_DeleteEmpty" xml:space="preserve">
+    <value>Удалить клипы без моментов</value>
+  </data>
+  <data name="Moments_DeleteEmpty_Desc" xml:space="preserve">
+    <value>Только проверенные клипы (одна отмена)</value>
+  </data>
+  <data name="Timeline_MomentsTip" xml:space="preserve">
+    <value>Моменты: яркие места клипов — попытки из часов на скалодроме, лучшие куски вне его</value>
+  </data>
+  <data name="Timeline_Moments" xml:space="preserve">
+    <value>Моменты</value>
+  </data>
+  <data name="Moments_ReadError" xml:space="preserve">
+    <value>файл не удалось прочитать</value>
+  </data>
+  <data name="Moments_DonePartly" xml:space="preserve">
+    <value>Моменты найдены, но с ошибкой файлов: {0} — последняя: {1}</value>
+  </data>
+  <data name="Moments_LockedSkipped" xml:space="preserve">
+    <value>(на заблокированных дорожках пропущено клипов: {0})</value>
+  </data>
 </root>

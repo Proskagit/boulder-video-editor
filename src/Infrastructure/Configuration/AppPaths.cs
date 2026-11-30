@@ -60,6 +60,9 @@ public static class AppPaths
     /// <summary>D061: the people analyses (tracks, masks) kept between sessions, keyed by the video's content.</summary>
     public static string PeopleCacheFolder => Path.Combine(AppDataRoot, "cache", "people");
 
+    /// <summary>D082 §3: the moments' features of video files (people on key frames, the sound), keyed by the video's content.</summary>
+    public static string HighlightsCacheFolder => Path.Combine(AppDataRoot, "cache", "highlights");
+
     /// <summary>D071 amendment 3: the proxies the test builds 1.4.0 / 1.4.1 made — no longer used; removed at startup.</summary>
     public static string RetiredProxyCacheFolder => Path.Combine(AppDataRoot, "cache", "proxies");
 

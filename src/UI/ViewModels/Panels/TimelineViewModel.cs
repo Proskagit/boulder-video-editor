@@ -72,7 +72,8 @@ public sealed partial class TimelineViewModel : ViewModelBase
         IUserSettingsService? userSettings = null,
         AudioProcessingCoordinator? audio = null,
         FilmstripCoordinator? filmstrips = null,
-        AttemptEventsService? attemptEvents = null)
+        AttemptEventsService? attemptEvents = null,
+        HighlightsCoordinator? highlights = null)
     {
         _attemptEvents = attemptEvents;   // D078: the lift-offs' magnet for the orange's end
         _audio = audio;                   // D083 amendment 1: the clean-up badges show the jobs' states
@@ -108,6 +109,8 @@ public sealed partial class TimelineViewModel : ViewModelBase
         if (waveforms is not null)
             waveforms.WaveformReady += (_, _) => RefreshWaveforms();
 
+        _highlights = highlights;   // D082: the moments' strip and menu
+        if (highlights is not null) highlights.MomentsChanged += OnMomentsChanged;
         _pixelsPerSecond = Sequence.ZoomPixelsPerSecond;
         Refresh();
         _hadClips = HasClips();     // an opened project keeps its saved zoom

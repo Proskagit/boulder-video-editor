@@ -116,6 +116,8 @@ public sealed partial class TimelineViewModel
         ToggleTrackLockCommand.NotifyCanExecuteChanged();
         AddMarkerCommand.NotifyCanExecuteChanged();
         RemoveMarkerCommand.NotifyCanExecuteChanged();
+        KeepOnlyMomentsCommand.NotifyCanExecuteChanged();
+        DeleteClipsWithoutMomentsCommand.NotifyCanExecuteChanged();
         NotifySourceCommands();
     }
 
