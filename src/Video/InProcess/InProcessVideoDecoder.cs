@@ -17,8 +17,7 @@ public sealed class InProcessDecoderSettings
 
     /// <summary>Open decoders kept for the next seek when no stream uses them: a click into a file whose decoder is open costs
     /// tens of milliseconds, into one whose decoder must open first ≈ 0.1–0.3 s (its header, the decoder's start). A decoder of
-    /// the graphics card holds ≈ 0.15–0.25 GB of the process's memory (measured on 4K HEVC: 4 idle → 3.5 GB in all, 6 → 3.9 GB,
-    /// 12 → 4.8 GB with the 1 GB cache; D085 §3).</summary>
+    /// the graphics card holds ≈ 0.15–0.25 GB of the process's memory (measured on the app's path with 4K HEVC: ≈ 4.9–5.6 GB in all with 6 and the 1 GB cache; D085 §4).</summary>
     public int MaxIdleDecoders { get; init; } = 6;
 
     /// <summary>D085 §3 (the owner's Q5): the export's pictures decoded by the graphics card here too — its repacked frames are the
@@ -56,6 +55,7 @@ public sealed class InProcessVideoDecoder : IVideoDecoder, IDisposable
     private readonly object _gate = new();
     private readonly LinkedList<(string Key, NativeDecoder Decoder)> _idle = new();
     private readonly HashSet<string> _refused = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _softwareFiles = new(StringComparer.OrdinalIgnoreCase);   // the card did not take them
     private Task<bool>? _loaded;
     private bool _disposed;
 
@@ -136,7 +136,9 @@ public sealed class InProcessVideoDecoder : IVideoDecoder, IDisposable
             filters = FfmpegVideoDecoder.FilterGraph(request, null);
         }
 
-        var hardware = request.Hardware == HardwareDecoding.Auto || (request.StrictEnd && _settings.GraphicsCardForExport);
+        bool softwareFile;
+        lock (_gate) softwareFile = _softwareFiles.Contains(request.FilePath);
+        var hardware = !softwareFile && (request.Hardware == HardwareDecoding.Auto || (request.StrictEnd && _settings.GraphicsCardForExport));
         try
         {
             try
@@ -188,6 +190,15 @@ public sealed class InProcessVideoDecoder : IVideoDecoder, IDisposable
             var stream = new InProcessFrameStream(this, key, cacheKey, Acquire, decoder, timeBase, null);
             var second = (long)Math.Max(1, Math.Round((double)decoder.TimeBaseDenominator / decoder.TimeBaseNumerator));
             stream.SeekAndReadFirst(request.FilePath, target, second, 10 * second);
+            if (hardware && !decoder.Hardware)
+            {
+                // The card did not take this stream (or there is no device): this file in software from now on, by a decoder
+                // with its threads — not this single-threaded one (D085 §4, the review's finding).
+                decoder.Dispose();
+                lock (_gate) _softwareFiles.Add(request.FilePath);
+                _logger.LogInformation("The graphics card does not decode '{Path}'; the in-process decoder decodes it in software.", request.FilePath);
+                return Open(request, filters, hardware: false, ct);
+            }
             return stream;
         }
         catch
@@ -205,8 +216,7 @@ public sealed class InProcessVideoDecoder : IVideoDecoder, IDisposable
             decoder.Dispose();
             throw new NativeDecoderException($"a rotated video ({decoder.Rotation}°) is turned by ffmpeg.exe's -autorotate");
         }
-        if (hardware && !decoder.Hardware)
-            _logger.LogInformation("The graphics card cannot decode '{Path}' here; the in-process decoder decodes it in software.", request.FilePath);
+        _logger.LogInformation("The in-process decoder opened '{Path}' ({Decoding}).", request.FilePath, hardware ? "on the graphics card" : "in software");
         return decoder;
     }
 

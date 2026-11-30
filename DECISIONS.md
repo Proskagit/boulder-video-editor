@@ -13194,7 +13194,7 @@ prepared while paused; the analyses' own speed.
 
 ## D085 — Phase 65: variant B researched (a decoder inside the app); the timeline panned by the middle button *(set by the owner on 2026-11-30)*
 
-**Status: Step 0 done; §1 researched 2026-11-30 — the owner chose Б-full the same day (§3), its implementation in progress; §2 implemented
+**Status: Step 0 done; §1 researched 2026-11-30 — the owner chose Б-full the same day (§3); §3 implemented 2026-11-30 (§4); §2 implemented
 2026-11-30, the owner's manual check open** on `feat/phase-65-inproc-decoder` (from `main` `dccbcea`). **No format change**
 (`project.json` v30; the user's settings unchanged). Manual plan: `docs/PHASE65_MANUAL_TEST_PLAN.md`.
 
@@ -13246,15 +13246,18 @@ yuv420p10le) before the graph — Vivo HLG 1080 / 4K and Sony 1080 / 4K all 15 /
 differ (the BGRA conversion takes another path from NV12) — today's Preview (hardware while playing) and export (software) already
 differ there. So the GPU can decode for both without breaking «Preview = export».
 
-The plan: (a) an LGPL decode-only FFmpeg shared build + our C shim ivedec built in the «Minimal FFmpeg» workflow from the same
-sources as fmpeg.exe, shipped beside it; (b) InProcessVideoDecoder behind IVideoDecoder for the Preview — native decoders kept
-open in a pool (per file, graph and decoding), a seek on an open one, the frames before the point decoded and not filtered, the
-GOP cache, D3D11VA with the repack, software as the fallback, today's FfmpegVideoDecoder whenever the native one is missing or
-fails; (c) the export's decoding on the GPU with the same repack, NVENC the default encoder where available; (d) parity tests
-against fmpeg.exe, the bench, the manual plan.
+The plan: (a) an LGPL decode-only FFmpeg shared build + our C shim `aivedecode` built in the «Minimal FFmpeg» workflow from
+the same sources as `ffmpeg.exe`, shipped beside it; (b) `InProcessVideoDecoder` behind `IVideoDecoder` for the Preview —
+native decoders kept open in a pool (per file, graph and decoding), a seek on an open one, the frames before the point decoded
+and not filtered, the GOP cache, D3D11VA with the repack, software as the fallback, today's `FfmpegVideoDecoder` whenever the
+native one is missing or fails; (c) the export's decoding on the GPU with the same repack, NVENC the default encoder where
+available; (d) parity tests against `ffmpeg.exe`, the bench, the manual plan.
+
 ### 4. §3 implemented — the decoder inside the app (2026-11-30)
 
-- **The native part** (`tools/ffmpeg-minimal/aivedecode/aivedecode.c`, API 2): open (UTF-8 path, the app's graph, D3D11VA or
+- **The native part** (`tools/ffmpeg-minimal/aivedecode/aivedecode.c`, API 2; after the review the frame waiting in a decoder
+  goes through the same «last frame at or before the target» choice on a forward continuation, and a decoder whose card did not
+  take the stream marks itself software — the app then decodes that file in software with its threads): open (UTF-8 path, the app's graph, D3D11VA or
   software), seek (the key frame at or before a position — or, when that key frame is not after the last picture returned, no
   seek: decoding on, as a slow drag forward needs; the next read is the last frame at or before a target), read (a BGRA
   picture and its pts), trim (an idle decoder gives back its frames), close. One D3D11VA device for every decoder (made once: 50–180
@@ -13270,13 +13273,16 @@ against fmpeg.exe, the bench, the manual plan.
   offer, the components, the texts) and `decoder-configuration.txt`; the Windows check runs `Video.Tests`' in-process tests
   against it.
 - **The app** (`src/Video/InProcess`): `InProcessVideoDecoder` behind `IVideoDecoder` (`Yielding` → `InProcess` →
-  `FfmpegVideoDecoder`). It takes the Preview's and the export's requests (not `Background`, not `KeyframesOnly`); loads
+  `FfmpegVideoDecoder`). It takes every request but `Background` and `KeyframesOnly`: the Preview's, the export's and the
+  other full-picture readers' (the hold markup, the frame samplers — `StrictEnd` decodes there on the GPU too, the same bytes); loads
   `aivedecode` from `decoder\` beside ffmpeg's `bin\` (`AIVE_DECODER_DIR` for development); keeps up to 6 idle native decoders
   (per file, graph, decoding); a first frame after the target is sought again earlier (1 s, ×4 up to 10 s, then the start) — the
   preroll of `FfmpegVideoDecoder`; the GPU's failure on a file → the same decoder in software; a file it cannot open → that file
   through `ffmpeg.exe` from then on; the library missing → everything through `ffmpeg.exe`, the export's requests in software
   there as before. **The cache** (`FrameCache`, 1 GB): every picture decoded, with the timestamp of the one decoded after it; a
   stream starting where a cached picture is known to be the last at or before the point serves the cached run, then decodes on.
+- **CI**: `ci.yml` has no DLLs — the in-process tests skip there with their reason (allowed by `Assert-TestResults.ps1`); the
+  «Minimal FFmpeg» workflow runs them on Windows against the built `decoder\`.
 - **The GPU by default** (Q5): `PlaybackSettings.PausedHardware` = `Auto` when the library is loaded (D084 §2's software-while-
   paused was for the per-process GPU context); the export's pictures decoded by the GPU inside the app too
   (`InProcessDecoderSettings.GraphicsCardForExport`: its export request still asks for software — D023 — and gets the same bytes
@@ -13284,5 +13290,5 @@ against fmpeg.exe, the bench, the manual plan.
   export settings keeps D076 Q7's meaning (libx264).
 ### Out of scope
 
-B in the product (after the owner's answers); the browser's auto-scroll (a speed by the pointer's distance) — not chosen; the
-middle button in the other panels.
+The GPU frame (FU-PV.1 C) — backlog; the browser's auto-scroll (a speed by the pointer's distance) — not chosen; the
+middle button in the other panels; MPEG-TS in the decoder (not in the minimal build's demuxers either).

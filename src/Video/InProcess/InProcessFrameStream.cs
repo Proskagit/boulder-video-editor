@@ -59,7 +59,12 @@ internal sealed class InProcessFrameStream : IVideoFrameStream
         }
     }
 
-    public ValueTask<DecodedFrame?> ReadFrameAsync(CancellationToken ct = default)
+    /// <summary>The next picture. Decoding is synchronous native work: called on a UI thread (the hold markup's frame) it runs on
+    /// the thread pool instead, so the window never waits for a 4K frame.</summary>
+    public ValueTask<DecodedFrame?> ReadFrameAsync(CancellationToken ct = default) =>
+        SynchronizationContext.Current is null ? Read(ct) : new ValueTask<DecodedFrame?>(Task.Run(() => Read(ct).AsTask(), ct));
+
+    private ValueTask<DecodedFrame?> Read(CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         if (_pushedBack is { } first)

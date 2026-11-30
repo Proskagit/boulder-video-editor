@@ -128,7 +128,6 @@ internal sealed class NativeDecoder : IDisposable
         TimeBaseDenominator = tbDen;
         StartPts = start == long.MinValue ? null : start;
         Rotation = rotation;
-        Hardware = hardware != 0;
     }
 
     public int TimeBaseNumerator { get; }
@@ -138,8 +137,16 @@ internal sealed class NativeDecoder : IDisposable
     /// <summary>The display matrix's rotation in degrees (0: none).</summary>
     public int Rotation { get; }
 
-    /// <summary>Whether the graphics card decodes (D3D11VA).</summary>
-    public bool Hardware { get; }
+    /// <summary>Whether the graphics card decodes (D3D11VA): false without a device, and once a decoded frame came out in software
+    /// (the card does not take this stream's profile).</summary>
+    public bool Hardware
+    {
+        get
+        {
+            NativeDecoderLibrary.Native.aived_info(Live(), out _, out _, out _, out _, out var hardware);
+            return hardware != 0;
+        }
+    }
 
     /// <summary>Set after a failed read: the decoder is not returned to the pool.</summary>
     public bool Broken { get; private set; }

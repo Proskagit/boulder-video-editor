@@ -157,6 +157,33 @@ public class InProcessVideoDecoderIntegrationTests
     }
 
     [InProcessFact]
+    public async Task A_click_forward_within_the_GOP_continues_without_skipping_and_the_cache_stays_true()
+    {
+        // The review's finding (D085 §4): after a click that read one picture, the decoder waits in the pool with the next frame
+        // decoded; a click a few frames further continues without seeking (API 2). That waiting frame must go through the same
+        // choice — the first picture is the frame at the point, nothing is skipped, and the cache never links over a gap.
+        var file = _media.Get("cfr25.mp4");
+        using var decoder = InProcessTools.New();
+        var origin = file.Metadata.StartTime ?? MediaTime.Zero;
+        VideoDecodeRequest At(int frame) => new()
+        {
+            FilePath = file.Path, StartTime = origin, NominalFrameRate = FrameRate.Fps25, Hardware = HardwareDecoding.Disabled,
+            FirstSamplePoint = SourceFrameSelector.SamplePoint(MediaTime.Zero, MediaTime.Zero, frame, FrameRate.Fps25, FrameRate.Fps25)
+        };
+        async Task<List<long>> Numbers(int frame, int count)
+        {
+            await using var s = await decoder.OpenAsync(At(frame));
+            var list = new List<long>();
+            for (var i = 0; i < count; i++) list.Add(FfmpegVideoDecoderIntegrationTests.ReadNumber((await s.ReadFrameAsync())!));
+            return list;
+        }
+
+        Assert.Equal(new long[] { 100 }, await Numbers(100, 1));                       // a click: one picture
+        Assert.Equal(new long[] { 105, 106, 107 }, await Numbers(105, 3));             // forward in the GOP: 105 first, in order
+        Assert.Equal(new long[] { 101 }, await Numbers(101, 1));                       // back into the gap: 101, not 100 or 105
+        Assert.Equal(new long[] { 103, 104, 105, 106 }, await Numbers(103, 4));        // and from the middle of it, in order
+    }
+    [InProcessFact]
     public async Task The_cache_stays_within_its_bound()
     {
         var file = _media.Get("cfr25.mp4");

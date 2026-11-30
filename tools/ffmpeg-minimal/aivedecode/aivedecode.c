@@ -222,7 +222,11 @@ static int decode_next(Dec *d)
 {
     for (;;) {
         int r = avcodec_receive_frame(d->dec, d->frm);
-        if (r == 0) return 1;
+        if (r == 0) {
+            /* The device is there but the graphics card did not take this stream (a profile it lacks): software from here. */
+            if (d->hw && d->frm->format != AV_PIX_FMT_D3D11) d->hw = 0;
+            return 1;
+        }
         if (r == AVERROR_EOF) return 0;
         if (r != AVERROR(EAGAIN)) return r;
         if (d->sent_eof) return 0;
@@ -238,6 +242,16 @@ static int decode_next(Dec *d)
         av_packet_unref(d->pkt);
         if (r < 0 && r != AVERROR(EAGAIN) && r != AVERROR_INVALIDDATA) return r;
     }
+}
+
+/* The next frame into d->frm: the frame waiting (pending) first, else the next decoded one. 1, 0 at the end, < 0 an error. */
+static int next_frame(Dec *d)
+{
+    if (d->pending->buf[0] || d->pending->hw_frames_ctx) {
+        av_frame_move_ref(d->frm, d->pending);
+        return 1;
+    }
+    return decode_next(d);
 }
 
 static int64_t pts_of(const AVFrame *f) { return f->best_effort_timestamp != AV_NOPTS_VALUE ? f->best_effort_timestamp : f->pts; }
@@ -310,18 +324,15 @@ static int filter(Dec *d, AVFrame *f, uint8_t **data, int *linesize, int64_t *pt
 EXPORT int aived_read(Dec *d, uint8_t **data, int *linesize, int64_t *pts, int *width, int *height)
 {
     int r;
-    if (d->pending->buf[0] || d->pending->hw_frames_ctx) {
-        av_frame_move_ref(d->frm, d->pending);
-        return filter(d, d->frm, data, linesize, pts, width, height);
-    }
     if (d->target == INT64_MIN) {
-        r = decode_next(d);
+        r = next_frame(d);
         if (r <= 0) return r;
         return filter(d, d->frm, data, linesize, pts, width, height);
     }
-    /* After a seek: decode on, keeping the last frame at or before the target. */
+    /* After a seek (or a forward continuation): the waiting frame and then the decoded ones, keeping the last frame at or before
+     * the target — every frame goes through this choice, so none is returned out of turn and none is skipped. */
     for (;;) {
-        r = decode_next(d);
+        r = next_frame(d);
         if (r < 0) return r;
         if (r == 0) {                                     /* the end: the last frame at or before the target, if any */
             d->target = INT64_MIN;
