@@ -19,6 +19,7 @@ public sealed partial class BackgroundActivityViewModel : ObservableObject, IDis
     private readonly PeopleAnalysisCoordinator? _people;
     private readonly CameraMotionCoordinator? _cameraMotion;
     private readonly AudioProcessingCoordinator? _audio;
+    private readonly HighlightsCoordinator? _highlights;
     private readonly ISystemLoadMonitor? _load;
     private readonly CancellationTokenSource _stop = new();
 
@@ -30,15 +31,17 @@ public sealed partial class BackgroundActivityViewModel : ObservableObject, IDis
     [ObservableProperty] private string _loadText = "";
 
     public BackgroundActivityViewModel(PeopleAnalysisCoordinator? people = null, CameraMotionCoordinator? cameraMotion = null,
-        AudioProcessingCoordinator? audio = null, ISystemLoadMonitor? load = null)
+        AudioProcessingCoordinator? audio = null, ISystemLoadMonitor? load = null, HighlightsCoordinator? highlights = null)
     {
         _people = people;
         _cameraMotion = cameraMotion;
         _audio = audio;
+        _highlights = highlights;
         _load = load;
         if (people is not null) people.StatusChanged += (_, _) => Refresh();
         if (cameraMotion is not null) cameraMotion.StatusChanged += (_, _) => Refresh();
         if (audio is not null) audio.StatusChanged += (_, _) => Refresh();
+        if (highlights is not null) highlights.StatusChanged += (_, _) => Refresh();
         Refresh();
         HasLoad = load is not null;
         if (load is not null) _ = PollLoadAsync(load, _stop.Token);
@@ -52,7 +55,7 @@ public sealed partial class BackgroundActivityViewModel : ObservableObject, IDis
     /// shows the first with its own share and «+N» for the rest; the tooltip lists the whole queue, a line each.</summary>
     public void Refresh()
     {
-        var queue = new[] { _people?.ActivityQueue, _cameraMotion?.ActivityQueue, _audio?.ActivityQueue }
+        var queue = new[] { _people?.ActivityQueue, _cameraMotion?.ActivityQueue, _audio?.ActivityQueue, _highlights?.ActivityQueue }
             .Where(q => q is not null).SelectMany(q => q!).OrderByDescending(a => a.Running).ToList();
         IsBusy = queue.Count > 0;
         if (!IsBusy)

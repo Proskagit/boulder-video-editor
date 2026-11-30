@@ -54,7 +54,7 @@ public sealed class IconViewTests
         Assert.Equal(new[] { "−", "+" }, glyphs.Select(b => (string)b.Attribute("Content")!));
 
         var labelled = buttons.Where(b => b.Elements().SingleOrDefault()?.Name == ui + "StackPanel").ToList();
-        Assert.Equal(new[] { "Timeline_AddText", "Timeline_Template", "Timeline_Keyframe", "Timeline_Mixer", "Timeline_Transition" },   // D069 am. 1
+        Assert.Equal(new[] { "Timeline_AddText", "Timeline_Template", "Timeline_Keyframe", "Timeline_Mixer", "Timeline_Moments", "Timeline_Transition" },   // D069 am. 1, D082
             labelled.Select(b => ((string)b.Elements().Single().Elements().Last().Attribute("Text")!).Replace("{x:Static l:Strings.", "").TrimEnd('}')));
 
         var icons = buttons.Except(glyphs).Except(labelled).ToList();

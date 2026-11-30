@@ -284,6 +284,7 @@ public sealed partial class TimelineViewModel
         RefreshStrips();
         RefreshRouteStartMarks();
         RefreshFollowStrips();
+        RefreshHighlightStrips();
         RefreshKeyframeMarkers();
     }
 

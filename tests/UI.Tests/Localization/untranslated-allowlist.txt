@@ -121,6 +121,8 @@ src/Timeline/TimelineEditService.OverlayStrip.cs	Edit Route Overlay
 src/Timeline/TimelineEditService.OverlayStrip.cs	Delete Hold Markup
 src/Timeline/TimelineEditService.RouteStartDrag.cs	Move Route Start
 src/Timeline/TimelineEditService.RouteStartDrag.cs	Move FIT Mark
+src/UI/Services/MomentEdits.cs	Keep Only Moments
+src/UI/Services/MomentEdits.cs	Delete Clips Without Moments
 src/UI/ViewModels/Panels/InspectorViewModel.TextStyle.cs	Change Appearance
 src/UI/ViewModels/Panels/InspectorViewModel.TextStyle.cs	Change Bold
 src/UI/ViewModels/Panels/InspectorViewModel.TextStyle.cs	Change Disappearance
