@@ -39,7 +39,7 @@ var inner = new FfmpegVideoDecoder(locator, NullLogger<FfmpegVideoDecoder>.Insta
 // D085 §3: --decoder <folder of aivedecode.dll> measures the app's decoder inside the process (paused pictures on the GPU, as the app sets it).
 var inProcessFolder = Opt("--decoder");
 using var inProcess = inProcessFolder is null ? null : new AiVideoEditor.Video.InProcess.InProcessVideoDecoder(inner, locator,
-    NullLogger<AiVideoEditor.Video.InProcess.InProcessVideoDecoder>.Instance, new AiVideoEditor.Video.InProcess.InProcessDecoderSettings { Folder = inProcessFolder, MaxIdleDecoders = int.Parse(Opt("--pool") ?? new AiVideoEditor.Video.InProcess.InProcessDecoderSettings().MaxIdleDecoders.ToString()) }, luts);
+    Opt("--verbose") is not null ? new ConsoleLogger<AiVideoEditor.Video.InProcess.InProcessVideoDecoder>() : NullLogger<AiVideoEditor.Video.InProcess.InProcessVideoDecoder>.Instance, new AiVideoEditor.Video.InProcess.InProcessDecoderSettings { Folder = inProcessFolder, MaxIdleDecoders = int.Parse(Opt("--pool") ?? new AiVideoEditor.Video.InProcess.InProcessDecoderSettings().MaxIdleDecoders.ToString()) }, luts);
 if (inProcess is not null) Console.WriteLine($"decoder inside the process: {(await inProcess.EnsureLoadedAsync() ? "loaded" : "NOT loaded")}");
 var decoder = new TimedDecoder(inProcess is null ? inner : inProcess, opens);
 

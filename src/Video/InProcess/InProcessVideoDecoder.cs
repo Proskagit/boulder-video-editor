@@ -168,7 +168,13 @@ public sealed class InProcessVideoDecoder : IVideoDecoder, IDisposable
         var hardware = !softwareFile && (request.Hardware == HardwareDecoding.Auto || (request.StrictEnd && _settings.GraphicsCardForExport));
         int rotation;
         lock (_gate) rotation = _rotations.GetValueOrDefault(request.FilePath);
-        if (rotation != 0) filters = RotationFilters(rotation) + "," + filters;
+        if (rotation != 0)
+        {
+            filters = RotationFilters(rotation) + "," + filters;
+            // A turned picture from the card differed from ffmpeg.exe's on FFmpeg 9.0.2 (8-bit HEVC at full size; equal on 9.1):
+            // turned videos are decoded on the processor inside the app — byte for byte ffmpeg.exe's (D085 §6).
+            hardware = false;
+        }
         try
         {
             try
@@ -179,7 +185,7 @@ public sealed class InProcessVideoDecoder : IVideoDecoder, IDisposable
             {
                 lock (_gate) rotation = _rotations.GetValueOrDefault(request.FilePath);
                 var turned = RotationFilters(rotation) + "," + filters;
-                return await Task.Run(() => Open(request, turned, hardware, ct), ct);
+                return await Task.Run(() => Open(request, turned, hardware: false, ct), ct);
             }
             catch (NativeDecoderException ex) when (hardware)
             {

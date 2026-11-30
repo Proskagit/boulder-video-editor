@@ -43,6 +43,10 @@ filter format
 filter zscale
 filter lut3d
 filter null
+# D085 §6: a phone's rotated video turned as ffmpeg.exe's -autorotate turns it.
+filter transpose
+filter hflip
+filter vflip
 
 protocol file
 

@@ -13337,7 +13337,9 @@ Changed:
   (90° `transpose=clock`, 180° `hflip,vflip`, 270° `transpose=cclock`); the card's frame gets the software decoder's chroma siting
   (`chroma_sample_location`) — without it 8-bit HEVC turned at full size differed by up to 13 levels. Measured on four of his
   rotated files (90°, −90°, 180°; HLG and 8-bit), the window's size and full size, the card and the processor: 17 / 17 frames
-  byte-identical to ffmpeg.exe of the same build each.
+  byte-identical to ffmpeg.exe of the same build each. On the release build (FFmpeg 9.0.2) the decoder's DLLs lacked
+  `transpose` / `hflip` / `vflip` (now in `components-decoder.txt`) and the card's turned 8-bit HEVC could not be checked there:
+  **a turned video is decoded on the processor inside the app** (byte for byte ffmpeg.exe's, 20 / 20 on 9.0.2's processor path).
 - A drag that holds playing keeps the playing sizes (no 4K rebuild and back).
 The first Play's ≈ 4 s after the start: the bench's first picture in a fresh process is 0.9 s (ffmpeg.exe 1.4 s) — the rest was the
 sound's processes above; not measured in the app itself.
