@@ -10,6 +10,7 @@ using AiVideoEditor.Media.Caching;
 using AiVideoEditor.Project.Persistence;
 using AiVideoEditor.Timeline.Playback;
 using AiVideoEditor.Video;
+using AiVideoEditor.PreviewBench;
 using Microsoft.Extensions.Logging.Abstractions;
 
 // The Preview's waits (D084 §2). Usage:
@@ -384,6 +385,107 @@ if (Run("yield"))
     }
     cts.Cancel();
     await Task.WhenAll(background.Select(t => t.ContinueWith(_ => { })));
+}
+
+// --- Phase 65 / D085 §1: scrubbing on today's path — the playhead dragged, each new position a seek (one ffmpeg per video) --------
+if (only is not null && only.Contains("scrub-app"))
+{
+    foreach (var speed in new[] { 1.0, 1.0, 1.0, 4.0, 4.0, 4.0 })
+    {
+        await using var s = NewService();
+        s.UpdateSnapshot(Snapshot(false));
+        const double dragSpan = 3;
+        var start = MediaTime.FromFrame(new MediaTime((long)(rng.NextDouble() * (duration.Ticks - (dragSpan * speed + 2) * TimeSpan.TicksPerSecond))).ToFrameFloor(project.Settings.FrameRate), project.Settings.FrameRate);
+        await s.SeekAsync(start);
+        await UntilSettled(s);
+        var dragClock = Stopwatch.StartNew();
+        const double drag = 3;
+        MediaTime Pointer() => MediaTime.FromFrame(
+            (start + MediaTime.FromSeconds(Math.Min(dragClock.Elapsed.TotalSeconds, drag) * speed)).ToFrameFloor(project.Settings.FrameRate), project.Settings.FrameRate);
+        var shown = 0;
+        var lags = new List<double>();
+        var previous = start;
+        while (dragClock.Elapsed.TotalSeconds < drag)
+        {
+            var target = Pointer();
+            if (target == previous) { await Task.Delay(1); continue; }
+            previous = target;
+            await s.SeekAsync(target);
+            await UntilSettled(s);
+            shown++;
+            lags.Add((Pointer() - target).ToTimeSpan().TotalMilliseconds / speed);
+        }
+        var stop = Stopwatch.StartNew();
+        await s.SeekAsync(Pointer());
+        await UntilSettled(s);
+        Console.WriteLine($"scrub-app (paused bounds, the whole timeline) {speed} s/s: {shown / drag:0.0} pictures/s, behind the pointer {Median(lags):0} ms, " +
+                          $"exact frame after the stop {stop.Elapsed.TotalMilliseconds:0} ms");
+    }
+}
+
+// --- Phase 65 / D085 §1: variant B's prototype — a decoder inside the process (--libav <FFmpeg shared bin with aivedec.dll>) -------
+if (Opt("--libav") is { } libav && only is not null && only.Any(o => o.StartsWith("inproc")))
+{
+    InprocDecoder.Load(libav);
+    var sources = new List<(BenchSource Source, VideoDecodeRequest Request, string? Lut)>();
+    foreach (var asset in new[]
+             {
+                 paused.Assets.Values.FirstOrDefault(a => a.Hdr is not null && a.Kind == MediaKind.Video),
+                 paused.Assets.Values.FirstOrDefault(a => a.Hdr is null && a.Kind == MediaKind.Video)
+             }.OfType<PlaybackAsset>())
+    {
+        var media = project.MediaAssets.First(m => m.Id == asset.Id);
+        var window = playingSnap.Assets[asset.Id].DecodeBound ?? new FrameSize(3840, 2160);
+        var lut = asset.Hdr is { } hdr ? await luts.GetLutPathAsync(hdr) : null;
+        foreach (var (label, bound) in new[] { ("window", window), ("4K", new FrameSize(3840, 2160)), ("small", new FrameSize(640, 360)) })
+        {
+            var request = new VideoDecodeRequest
+            {
+                FilePath = asset.FilePath, StartTime = asset.StartTime, NominalFrameRate = asset.NominalFrameRate,
+                FirstSamplePoint = new SourceSamplePoint(0, 1), MaxWidth = bound.Width, MaxHeight = bound.Height, Hdr = asset.Hdr
+            };
+            var name = $"{(asset.Hdr is null ? "Sony H.264" : "Vivo HEVC HLG")} {label}";
+            sources.Add((new BenchSource(name, asset, bound, InprocBench.AppFilters(request, lut), media.Metadata!.Duration.ToTimeSpan().TotalSeconds), request, lut));
+            Console.WriteLine($"  {name}: {bound.Width}x{bound.Height}, -vf {sources[^1].Source.Filters}");
+        }
+    }
+    var big = sources.Where(x => !x.Source.Label.EndsWith("small")).ToList();
+    BenchSource SmallOf(BenchSource b) => sources.First(x => x.Source.File == b.File && x.Source.Label.EndsWith("small")).Source;
+    var modes = (Opt("--modes")?.Split(',').Select(int.Parse).Select(i => InprocBench.Modes[i]) ?? InprocBench.Modes).ToList();
+
+    if (only.Contains("inproc-seek"))
+        foreach (var (src, _, _) in big) foreach (var m in modes) InprocBench.Seeks(src, m, seeks, rng);
+    if (only.Contains("inproc-play"))
+        foreach (var (src, _, _) in big.Where(b => b.Source.Label.EndsWith("window"))) foreach (var m in modes)
+            InprocBench.SeekWhilePlaying(src, m, Math.Max(4, seeks / 2), rng, src.Asset.NominalFrameRate?.ToDouble() ?? 60);
+    if (only.Contains("inproc-scrub"))
+        foreach (var (src, _, _) in big) foreach (var m in modes) foreach (var strategy in new[] { "exact", "key", "small" })
+        foreach (var speed in new[] { 1.0, 4.0 })
+            InprocBench.Scrub(src, SmallOf(src), m, strategy, speed, 3, rng.NextDouble() * (src.DurationSeconds - 15));
+    if (only.Contains("inproc-step"))
+        foreach (var (src, _, _) in big) foreach (var m in modes)
+            InprocBench.Steps(src, m, 5 + rng.NextDouble() * (src.DurationSeconds - 10), 4L << 30);
+    if (only.Contains("inproc-parity"))
+    {
+        var exes = new List<(string Label, string Exe)> { ("same libraries' ffmpeg.exe", Path.Combine(libav, "ffmpeg.exe")), ("the app's ffmpeg", ffmpeg) };
+        foreach (var (src, request, lut) in big) foreach (var (label, exe) in exes) foreach (var m in modes)
+            await InprocBench.Parity(src, request, lut, exe, $"{src.Label} vs {label}", m, 3 + rng.NextDouble() * (src.DurationSeconds - 6), 5);
+    }
+    if (only.Contains("inproc-memory"))
+    {
+        var p = Process.GetCurrentProcess();
+        foreach (var (src, _, _) in big) foreach (var m in modes)
+        {
+            GC.Collect();
+            p.Refresh();
+            var before = p.PrivateMemorySize64;
+            using var d = new InprocDecoder(src.File, src.Filters, m.Hw, m.Threads, m.SliceOnly);
+            d.Read();
+            for (var k = 0; k < 30; k++) d.Read();
+            p.Refresh();
+            Console.WriteLine($"  memory {src.Label,-22} {m.Name,-17} one open decoder + graph: +{(p.PrivateMemorySize64 - before) / 1048576.0:0} MB private; a picture {d.FrameBytes / 1048576.0:0.0} MB");
+        }
+    }
 }
 return 0;
 

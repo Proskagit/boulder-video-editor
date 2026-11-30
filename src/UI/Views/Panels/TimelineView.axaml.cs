@@ -102,6 +102,57 @@ public partial class TimelineView : UserControl
 
         // Tunnel so Ctrl+wheel zooms instead of letting the ScrollViewer scroll first.
         ContentScroll.AddHandler(PointerWheelChangedEvent, OnWheel, RoutingStrategies.Tunnel);
+
+        // D085 §2: the middle button held drags the timeline like a canvas (tunnel: before the ruler's and the tracks' own handlers).
+        ContentScroll.AddHandler(PointerPressedEvent, OnPanPressed, RoutingStrategies.Tunnel);
+        ContentScroll.AddHandler(PointerMovedEvent, OnPanMoved, RoutingStrategies.Tunnel);
+        ContentScroll.AddHandler(PointerReleasedEvent, OnPanReleased, RoutingStrategies.Tunnel);
+        ContentScroll.PointerCaptureLost += (_, _) => EndPan();
+    }
+
+    // --- D085 §2: the middle-button pan ------------------------------------------------------------------------------------
+
+    private static readonly Cursor PanCursor = new(StandardCursorType.SizeAll);
+    /// <summary>The pointer's last place while panning (viewport coordinates); null when not panning.</summary>
+    private Point? _panPointer;
+
+    private void OnPanPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (_viewModel is null || _panPointer is not null || !TimelinePan.Starts(e.GetCurrentPoint(ContentScroll).Properties)) return;
+        // (A left- or right-button gesture still held makes Starts false: the button is pressed with it.)
+        _panPointer = e.GetPosition(ContentScroll);
+        _viewModel.SuspendFollowing();                // D058 §1: the user moves the view while playing
+        TrackRows.Cursor = null;
+        ContentScroll.Cursor = PanCursor;
+        e.Pointer.Capture(ContentScroll);
+        e.Handled = true;
+    }
+
+    private void OnPanMoved(object? sender, PointerEventArgs e)
+    {
+        if (_panPointer is not { } last) return;
+        // A release that never arrived (the capture taken away without its event): the pan ends with the button up.
+        if (!e.GetCurrentPoint(ContentScroll).Properties.IsMiddleButtonPressed) { EndPan(); return; }
+        var pointer = e.GetPosition(ContentScroll);
+        // From the pointer's last place and the current offset: a zoom or a scroll during the drag is kept, not undone.
+        ContentScroll.Offset = TimelinePan.Offset(ContentScroll.Offset, last, pointer, ContentScroll.Extent, ContentScroll.Viewport);
+        _panPointer = pointer;
+        e.Handled = true;
+    }
+
+    private void OnPanReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (_panPointer is null || e.InitialPressMouseButton != MouseButton.Middle) return;
+        e.Handled = true;
+        e.Pointer.Capture(null);   // → PointerCaptureLost → EndPan
+        EndPan();
+    }
+
+    private void EndPan()
+    {
+        if (_panPointer is null) return;
+        _panPointer = null;
+        ContentScroll.Cursor = null;
     }
 
     protected override void OnDataContextChanged(EventArgs e)

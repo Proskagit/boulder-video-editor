@@ -24,6 +24,22 @@ Sections (`--only`):
 - `edit` — the snapshot rebuilt after an edit elsewhere (the last clip one frame shorter): until the picture is current again.
 - `load` — seeks while two background ffmpeg decodes run (as the analyses do).
 
+Phase 65 (D085 §1) — only when named in `--only`:
+
+- `scrub-app` — dragging the playhead on today's path: a 3-s drag at 1 and 4 timeline s/s, each new position a `SeekAsync`
+  (pictures a second, the lag, the exact frame after the stop).
+- `inproc-seek`, `inproc-play`, `inproc-scrub`, `inproc-step`, `inproc-parity`, `inproc-memory` — variant B's prototype, a decoder
+  inside the process (`native/aivedec.c`, `Inproc.cs`; NOT product code): clicks with the decoder open, a click while playing,
+  scrubbing (exact frames / key frames / a small picture while dragging), frame steps with and without the GOP cache, the bytes
+  against `ffmpeg.exe` with the app's own arguments, memory. Needs `--libav <bin of an FFmpeg shared build>` with `aivedec.dll`
+  built into it by `native/build-native.ps1` (MSVC); `--modes 0,2` picks software frame threads (0), slice threads (1), D3D11VA (2),
+  CUDA (3).
+
+```powershell
+pwsh tools/preview-bench/native/build-native.ps1 -FfmpegShared C:\BoulderPreviewLab\ffmpeg-lgpl\ffmpeg-n9.1-latest-win64-lgpl-shared-9.1
+& $bench C:\path\to\project-copy --libav C:\BoulderPreviewLab\ffmpeg-lgpl\ffmpeg-n9.1-latest-win64-lgpl-shared-9.1\bin --only inproc-seek,inproc-scrub --modes 0,2
+```
+
 `--area WxH@scaling` is the Preview's composition area in DIPs and the monitor's scaling (default: the owner's 2032 × 658 at
 125 %). The Follow camera's crop zoom needs the app's camera-motion tracks, which the bench does not load: paused, a followed
 clip is decoded at its source size, as measured in the app in D081 §5.

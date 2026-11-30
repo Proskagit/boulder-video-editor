@@ -13114,7 +13114,7 @@ Phase 63 (D082).
 
 ## D084 — Phase 64: the owner's backlog fixes FU-TL.1; then the Preview's speed (FU-PV.1) after measurements *(set by the owner on 2026-11-30)*
 
-**Status: Step 0, §1 and §2 (A + A′, the owner's choice) implemented 2026-11-30; the owner's manual check open** on `feat/phase-64-preview-speed` (from `main` `ae37cb1`). **No format change** (`project.json` v30; the user's settings
+**Status: Step 0, §1 and §2 (A + A′, the owner's choice) implemented 2026-11-30; accepted by the owner on 2026-11-30** (his check of the portable 1.17.0; PR #96 merged, `dccbcea`; recorded in Step 0 of Phase 65) on `feat/phase-64-preview-speed` (from `main` `ae37cb1`). **No format change** (`project.json` v30; the user's settings
 unchanged). Manual plan: `docs/PHASE64_MANUAL_TEST_PLAN.md`.
 
 ### 0. Step 0 — Phase 63 accepted
@@ -13191,3 +13191,50 @@ slow; C stays in the backlog. **The owner's answers (2026-11-30):** Q1 — A + A
 
 B (a decoder inside the app) — decided after the owner tries A + A′; C (the frame on the GPU) — backlog; a warm playing-size decoder
 prepared while paused; the analyses' own speed.
+
+## D085 — Phase 65: variant B researched (a decoder inside the app); the timeline panned by the middle button *(set by the owner on 2026-11-30)*
+
+**Status: Step 0 done; §1 researched 2026-11-30 — the owner's decision on B open (no product code of B until then); §2 implemented
+2026-11-30, the owner's manual check open** on `feat/phase-65-inproc-decoder` (from `main` `dccbcea`). **No format change**
+(`project.json` v30; the user's settings unchanged). Manual plan: `docs/PHASE65_MANUAL_TEST_PLAN.md`.
+
+### 0. Step 0 — Phase 64 accepted
+
+The owner accepted Phase 64 (D084, his check of the portable 1.17.0) and merged PR #96 (`dccbcea`) on 2026-11-30 — D084's status,
+DEVELOPMENT_PLAN, ROADMAP, progress. His remarks on 1.17.0: Play, Pause and edits are instant, 2–4K with the crop on the canvas look
+fine; a click to another place takes 0.5–1 s (worse while playing) and the picture does not keep up with a dragged playhead.
+
+### 1. Variant B researched (FU-PV.1, D084 §2 — «decided after trying A + A′»)
+
+A prototype outside the product — `tools/preview-bench/native/aivedec.c` (a C shim over FFmpeg's libraries, an LGPL shared build
+of FFmpeg 9.1 downloaded on the owner's word into the lab `C:\BoulderPreviewLab`) and `tools/preview-bench/Inproc.cs` (the bench's
+P/Invoke; the app's own filter graph through `FfmpegVideoDecoder.BuildArguments`) — measured on a copy of «25.11.26»; the tables,
+the other editors, the licences, the build and the options are in `docs/PREVIEW_SPEED.md` §6. In short, with the GPU decoder
+(D3D11VA): a paused click 0.62 s → ≈ 0.07–0.16 s, a click while playing ≈ 0.06–0.13 s, scrubbing 2–3 → 8–20 exact pictures a
+second with the picture right 30–250 ms after the stop, a step back ≈ 50 ms (instant with the decoded GOP kept, 0.3–1 GB); ≈ 100 MB
+per open GPU decoder (software frame threads 0.4–0.8 GB); **byte-identical to `ffmpeg.exe` of the same libraries** (HLG and H.264,
+software and D3D11VA, 1080p and 4K) — the product's DLLs must be built from the same sources as its `ffmpeg.exe`. Key frames while
+dragging or a small picture while dragging gain little (one picture per GOP; decoding is the cost). Without B scrubbing stays at
+2–3 pictures a second (each picture a new process); a background strip of key frames is the only cheap stand-in. Options: Б-full
+(11–15 days), Б-paused (7–9), + the GOP cache (+1–2), the key-frame strip (3–4); + ≈ 12–18 MB (an LGPL decode-only DLL build in
+the «Minimal FFmpeg» workflow; to be confirmed by CI); the binding — our own C shim (recommended) or FFmpeg.AutoGen (MIT since 8.x).
+**The owner's questions (open):** Q1 — B or not, and which: Б-full (the Preview's decoders in the app, playing too — the clicks
+while playing too), Б-paused (paused clicks, scrubbing, steps only), the key-frame strip only, or nothing; Q2 — while scrubbing,
+exact frames always (8–20 a second) or key frames on a fast drag and the exact frame after the stop; Q3 — the GOP cache for
+steps back and a second pass, and how much memory it may take (0.3–1 GB); Q4 — + ≈ 12–18 MB to the portable build; Q5 — the GPU
+decoder (D3D11VA, any graphics card) for the Preview by default, software as the fallback.
+
+### 2. The middle button pans the timeline (the owner's choice: «тянуть за холст»)
+
+Before: the middle button did nothing anywhere in the app (the ruler's and the tracks' handlers took the left / right button
+only). Now, over the timeline's ruler and tracks (`ContentScroll`), the middle button held drags the content like a canvas: the
+cursor is the four-way cross (`SizeAll`), the content follows the pointer one to one — along the time and across the tracks — inside
+the scrollable range (`TimelinePan.Offset`, applied move by move, so a Ctrl+wheel zoom during the drag is kept), until the button is released (the pointer captured; a lost capture ends it too). The
+press is handled before the ruler's and the tracks' own handlers (tunnel), so it never moves the playhead, selects or drags a clip;
+with the left or right button held with it nothing starts. While playing it pauses the following like the wheel (D058 §1). The track
+headers follow the vertical offset as with the scroll bar (D083 §1).
+
+### Out of scope
+
+B in the product (after the owner's answers); the browser's auto-scroll (a speed by the pointer's distance) — not chosen; the
+middle button in the other panels.
