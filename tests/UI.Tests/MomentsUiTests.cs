@@ -145,6 +145,27 @@ public sealed class MomentsUiTests
     }
 
     [Fact]
+    public async Task Each_find_item_picks_its_moments_at_once()   // D084 §1 (d), backlog FU-TL.1 (d)
+    {
+        var asset = AddAsset("climb.mp4", 20);
+        Assert.True(_edit.AddClip(asset.Id).Success);
+        var highlights = new HighlightsCoordinator(_projects, new HighlightsCoordinatorTests.Decoder(), new HighlightsCoordinatorTests.NoSound(),
+            _status, new HighlightsCoordinatorTests.Vision(), new HighlightsCoordinatorTests.Cache());
+        var timeline = new TimelineViewModel(_projects, _edit, _status, NullLogger<TimelineViewModel>.Instance, highlights: highlights);
+        _projects.NotifyTimelineChanged();
+        TimelineClipViewModel Vm() => timeline.Tracks.SelectMany(t => t.Clips).Single(c => c.Clip is VideoClip);
+
+        timeline.FindMomentsCommand.Execute(TimelineViewModel.MomentsGym);       // no FIT: the gym item alone switches the mode
+        Assert.True(timeline.IsGymMomentsMode);
+        await highlights.Idle;
+        Assert.True(Assert.Single(Vm().HighlightSegments).IsClimbing);
+
+        timeline.FindMomentsCommand.Execute(TimelineViewModel.MomentsNormal);    // analysed already: the best pieces at once
+        Assert.False(timeline.IsGymMomentsMode);
+        Assert.False(Assert.Single(Vm().HighlightSegments).IsClimbing);
+    }
+
+    [Fact]
     public async Task The_FIT_areas_stay_with_their_pieces_when_a_gym_clip_is_cut()
     {
         var asset = AddAsset("climb.mp4", 120);
@@ -383,7 +404,8 @@ public sealed class MomentsMenuTests
         var timeline = await new MomentsUiTests().GymTimeline();
         var vm = timeline.Tracks.SelectMany(t => t.Clips).Single(c => c.Clip is VideoClip);
         var menu = AiVideoEditor.UI.Views.Panels.TimelineView.ClipMenu(timeline, vm).ItemsSource!.Cast<object>().ToList();
-        Assert.Contains(menu, i => i is Avalonia.Controls.MenuItem { Name: "FindMomentsItem" });
+        Assert.Contains(menu, i => i is Avalonia.Controls.MenuItem { Name: "FindMomentsItem", CommandParameter: TimelineViewModel.MomentsNormal });
+        Assert.Contains(menu, i => i is Avalonia.Controls.MenuItem { Name: "FindGymMomentsItem", CommandParameter: TimelineViewModel.MomentsGym });
         Assert.Contains(menu, i => i is Avalonia.Controls.MenuItem { Name: "KeepMomentsItem" });
     }
 }

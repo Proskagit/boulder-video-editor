@@ -33,6 +33,11 @@ public sealed record VideoDecodeRequest
 
     public HardwareDecoding Hardware { get; init; } = HardwareDecoding.Auto;
 
+    /// <summary>D084 §2 (A′): a background job's decoding (an analysis, a thumbnail, a waveform, a clean-up): its ffmpeg runs below
+    /// normal priority, and through <see cref="YieldingDecoders"/> it waits while the Preview plays or seeks. The Preview and the
+    /// export never set it.</summary>
+    public bool Background { get; init; }
+
     /// <summary>
     /// The HDR → SDR conversion of D033 §3 for an HDR asset (<see cref="Color.HdrColor.Classify"/>); null decodes by the
     /// SDR path, exactly as before Phase 18. A conversion that can't be set up fails the open (a

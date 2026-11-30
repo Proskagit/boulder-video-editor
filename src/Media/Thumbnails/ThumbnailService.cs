@@ -119,6 +119,7 @@ public sealed class ThumbnailService : IThumbnailService
         await using var stream = await _decoder.OpenAsync(new VideoDecodeRequest
         {
             FilePath = asset.FilePath,
+            Background = true,   // D084 §2 (A′): yields to the Preview
             StartTime = startTime,
             FirstSamplePoint = point,
             NominalFrameRate = SourceFrameSelector.NominalRate(metadata),

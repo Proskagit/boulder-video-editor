@@ -79,6 +79,11 @@ public sealed record AudioDecodeRequest
     /// stay exact) and before any tempo change — the noise reduction of a clean-up; null — none. It must keep the sample count
     /// and the alignment (<c>highpass</c>, <c>afftdn</c> do).</summary>
     public string? Filter { get; init; }
+
+    /// <summary>D084 §2 (A′): a background job's decoding (an analysis, a thumbnail, a waveform, a clean-up): its ffmpeg runs below
+    /// normal priority, and through <see cref="YieldingDecoders"/> it waits while the Preview plays or seeks. The Preview and the
+    /// export never set it.</summary>
+    public bool Background { get; init; }
 }
 
 /// <summary>Decodes source audio into <see cref="AudioFormat"/> with an exact sample position.</summary>

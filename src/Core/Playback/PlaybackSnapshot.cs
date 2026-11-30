@@ -675,6 +675,19 @@ public sealed class PlaybackSnapshot
     /// their version.
     /// Playback can then keep every decoder.
     /// </summary>
+    /// <summary>D084 §2 (A): whether two spans of a clip are decoded alike — the same frames of the same source on the same grid
+    /// (only the picture's presentation may differ). A decoder running for one serves the other.</summary>
+    public static bool DecodesAlike(PictureSpan a, PictureSpan b) => WithoutPresentation(a) == WithoutPresentation(b);
+
+    /// <summary>D084 §2 (A): the span of <paramref name="clipId"/> on a video track, or null.</summary>
+    public PictureSpan? SpanOf(Guid clipId)
+    {
+        foreach (var layer in VideoLayers)
+            foreach (var span in layer.Spans)
+                if (span.ClipId == clipId) return span;
+        return null;
+    }
+
     public bool DiffersOnlyInPresentation(PlaybackSnapshot other)
     {
         if (FrameRate != other.FrameRate || Duration != other.Duration) return false;
@@ -708,13 +721,14 @@ public sealed class PlaybackSnapshot
             Gain = 0, IsMuted = false, FadeInFrames = 0, FadeOutFrames = 0, TrackGain = 1, Volumes = null, SoundFadeInFrames = 0,
             SoundFadeOutFrames = 0, Ducking = null, Cleanup = null
         };
-        static PictureSpan WithoutPresentation(PictureSpan span) =>
-            span with { Visual = VisualProperties.Default, SourceSize = null, FadeInFrames = 0, FadeOutFrames = 0, Outline = null, HeartRate = null,
-                Background = Entities.ClipBackground.Black, Follow = null, PeopleMasks = null, Keyframes = null };
         static (Guid, MediaTime, MediaTime) TextTiming(TextSpan span) => (span.ClipId, span.TimelineStart, span.TimelineEnd);
         static (Guid, MediaTime, MediaTime) TemplateTiming(TemplateSpan span) => (span.ClipId, span.TimelineStart, span.TimelineEnd);
         static DissolveZone Placement(DissolveZone zone) => zone with { TypeId = TransitionRules.CrossDissolve, Direction = null };
     }
+
+    private static PictureSpan WithoutPresentation(PictureSpan span) =>
+        span with { Visual = VisualProperties.Default, SourceSize = null, FadeInFrames = 0, FadeOutFrames = 0, Outline = null, HeartRate = null,
+            Background = Entities.ClipBackground.Black, Follow = null, PeopleMasks = null, Keyframes = null };
 
     private static TemplateSpan? FindTemplate(ImmutableArray<TemplateSpan> spans, MediaTime time)
     {

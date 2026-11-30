@@ -4402,10 +4402,10 @@
     <value>Удалено клипов без моментов: {0}</value>
   </data>
   <data name="Moments_Find" xml:space="preserve">
-    <value>Найти моменты</value>
+    <value>Найти моменты (обычное видео)</value>
   </data>
   <data name="Moments_Find_Desc" xml:space="preserve">
-    <value>Выделенные видеоклипы, иначе все: на тренировке (с FIT) — лазание в центре кадра, иначе — люди в кадре и звук</value>
+    <value>Выделенные видеоклипы, иначе все: лучшие куски — люди в кадре и звук</value>
   </data>
   <data name="Moments_Keep" xml:space="preserve">
     <value>Оставить только моменты</value>
@@ -4434,10 +4434,10 @@
   <data name="Moments_LockedSkipped" xml:space="preserve">
     <value>(на заблокированных дорожках пропущено клипов: {0})</value>
   </data>
-  <data name="Moments_GymMode" xml:space="preserve">
-    <value>Скалодром: лазание в центре кадра</value>
+  <data name="Moments_FindGym" xml:space="preserve">
+    <value>Найти моменты на скалодроме (лазание в центре кадра)</value>
   </data>
-  <data name="Moments_GymMode_Desc" xml:space="preserve">
-    <value>Включается само, если есть FIT; включите для тренировки без часов</value>
+  <data name="Moments_FindGym_Desc" xml:space="preserve">
+    <value>Выделенные видеоклипы, иначе все: каждый отрезок, где кто-то лезет в центре кадра</value>
   </data>
 </root>

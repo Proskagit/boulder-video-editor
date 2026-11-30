@@ -208,6 +208,103 @@ public class MagneticMainTrackTests
         f.AssertValid();
     }
 
+    private static ClipSpeed X(decimal value) => ClipSpeed.TryFromDecimal(value, out var s) ? s : throw new ArgumentException($"{value}");
+
+    [Fact]
+    public void A_faster_clip_pulls_the_clips_after_it_in_one_step()   // D084 §1 (a), FU-TL.1 (a)
+    {
+        var (f, c) = Layout(true, (0, 10), (10, 20), (20, 30));
+        var before = f.Snapshot();
+
+        Ok(f.Service.SetClipSpeed(c[0].Id, X(2m)));
+
+        Assert.Equal((0L, 5L), Span(c[0]));
+        Assert.Equal((5L, 15L), Span(c[1]));
+        Assert.Equal((15L, 25L), Span(c[2]));
+        f.AssertValid();
+        AssertOneStep(f, before);
+    }
+
+    [Fact]
+    public void A_slower_clip_pushes_the_clips_after_it_in_one_step()   // D084 §1 (a)
+    {
+        var (f, c) = Layout(true, (0, 10), (10, 20), (20, 30));
+        var before = f.Snapshot();
+
+        Ok(f.Service.SetClipSpeed(c[1].Id, X(0.5m)));
+
+        Assert.Equal((0L, 10L), Span(c[0]));
+        Assert.Equal((10L, 30L), Span(c[1]));
+        Assert.Equal((30L, 40L), Span(c[2]));
+        f.AssertValid();
+        AssertOneStep(f, before);
+    }
+
+    [Fact]
+    public void Speed_steps_merged_into_one_undo_restore_every_clip()   // D084 §1 (a): the speed field's steps merge
+    {
+        var (f, c) = Layout(true, (0, 10), (10, 20), (20, 30));
+        var before = f.Snapshot();
+
+        Ok(f.Service.SetClipSpeed(c[0].Id, X(2m)));
+        Ok(f.Service.SetClipSpeed(c[0].Id, X(0.5m)));
+
+        Assert.Equal((0L, 20L), Span(c[0]));
+        Assert.Equal((20L, 30L), Span(c[1]));
+        Assert.Equal((30L, 40L), Span(c[2]));
+        f.UndoRedo.Undo();
+        Assert.Equal(before, f.Snapshot());
+    }
+
+    [Fact]
+    public void A_speed_change_after_a_gap_the_magnet_closes_leaves_no_overlap()   // D084 §1 (a), review finding 1
+    {
+        var (f, c) = Layout(false, (0, 10), (20, 30), (30, 40));
+        f.Project.Timeline.MagneticMainTrack = true;                     // gaps kept (as with a locked V1 when it was switched on)
+        var before = f.Snapshot();
+
+        Ok(f.Service.SetClipSpeed(c[1].Id, X(2m)));
+
+        Assert.Equal((0L, 10L), Span(c[0]));
+        Assert.Equal((10L, 15L), Span(c[1]));
+        Assert.Equal((15L, 25L), Span(c[2]));
+        f.AssertValid();
+        AssertOneStep(f, before);
+    }
+
+    [Fact]
+    public void Without_the_magnet_a_faster_clip_leaves_the_gap()
+    {
+        var (f, c) = Layout(false, (0, 10), (10, 20));
+
+        Ok(f.Service.SetClipSpeed(c[0].Id, X(2m)));
+
+        Assert.Equal((0L, 5L), Span(c[0]));
+        Assert.Equal((10L, 20L), Span(c[1]));
+    }
+
+    [Fact]
+    public void The_linked_sound_of_a_clip_after_a_faster_one_follows_it()   // D084 §1 (a)
+    {
+        var f = new TimelineFixture();
+        f.Settings.FrameRate = Rate;
+        f.Settings.IsFrameRateLocked = true;
+        var a = f.Place<VideoClip>(f.V1, f.Video(60, Rate, "a.mp4"), F(0).Ticks, F(10).Ticks);
+        var b = f.Place<VideoClip>(f.V1, f.VideoWithSound(60, Rate, "b.mp4"), F(10).Ticks, F(20).Ticks);
+        Ok(f.Service.UnlinkAudio(b.Id));
+        var sound = f.A1.Clips.OfType<AudioClip>().Single();
+        Ok(f.Service.LinkClips(new[] { b.Id, sound.Id }));
+        f.Project.Timeline.MagneticMainTrack = true;
+        var before = f.Snapshot();
+
+        Ok(f.Service.SetClipSpeed(a.Id, X(2m)));
+
+        Assert.Equal((5L, 15L), Span(b));
+        Assert.Equal((5L, 15L), Span(sound));
+        f.AssertValid();
+        AssertOneStep(f, before);
+    }
+
     [Fact]
     public void The_linked_sound_of_a_moved_clip_follows_it()
     {

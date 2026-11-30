@@ -453,6 +453,7 @@ public sealed class PeopleAnalyzer(IVideoDecoder decoder, IPeopleVision vision)
         await using var stream = await decoder.OpenAsync(new VideoDecodeRequest
         {
             FilePath = source.FilePath,
+            Background = true,   // D084 §2 (A′): yields to the Preview
             StartTime = source.FileStart,
             FirstSamplePoint = new SourceSamplePoint(Math.Max(0, from.Ticks), 1),
             NominalFrameRate = source.NominalRate,

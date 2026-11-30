@@ -42,8 +42,8 @@ public sealed partial class TimelineViewModel
         OnPropertyChanged(nameof(IsGymMomentsMode));
     }
 
-    /// <summary>D082 amendment 2: «Скалодром: лазание в центре кадра» in the «Моменты» menu — on by itself with a FIT, the user may
-    /// switch it (the session's choice).</summary>
+    /// <summary>D082 amendment 2: the gym mode — on by itself with a FIT; D084 §1 (d): the «Моменты» menu's item the user picked
+    /// switches it (the session's choice).</summary>
     public bool IsGymMomentsMode
     {
         get => _highlights?.IsGymMode ?? ClipMoments.IsGym(_projectService.Current);
@@ -98,11 +98,18 @@ public sealed partial class TimelineViewModel
 
     private bool CanFindMoments() => _highlights is not null;
 
-    /// <summary>«Найти моменты» (D082 §3): the files of the target clips are analysed in the background.</summary>
+    /// <summary>The «Моменты» menu's two items (D084 §1 (d)): «Найти моменты (обычное видео)» — <see cref="MomentsNormal"/>, and
+    /// «Найти моменты на скалодроме» — <see cref="MomentsGym"/>.</summary>
+    public const string MomentsNormal = "Normal", MomentsGym = "Gym";
+
+    /// <summary>«Найти моменты» (D082 §3): the files of the target clips are analysed in the background. D084 §1 (d): the item says
+    /// which moments — <see cref="MomentsGym"/> the climbing in the centre of the frame, <see cref="MomentsNormal"/> the best pieces
+    /// (the session's choice, as the check item of D082 amendment 2 was); null keeps the mode shown.</summary>
     [RelayCommand(CanExecute = nameof(CanFindMoments))]
-    private void FindMoments()
+    private void FindMoments(string? kind)
     {
         if (_highlights is null) return;
+        if (kind is MomentsGym or MomentsNormal) IsGymMomentsMode = kind == MomentsGym;
         var (queued, analysed) = _highlights.Find(MomentTargets());
         _status.Report(queued > 0
             ? string.Format(CultureInfo.CurrentCulture, Strings.Moments_Queued, queued)

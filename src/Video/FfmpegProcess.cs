@@ -61,7 +61,7 @@ internal sealed class FfmpegProcess : IAsyncDisposable
     /// <paramref name="onStderrEnd"/> runs once when stderr closes (with the failure, if any).
     /// Throws the underlying exception if the process cannot be started.</summary>
     public static FfmpegProcess Start(string ffmpegPath, IReadOnlyList<string> arguments,
-        Func<string, bool> onLine, Action<Exception?> onStderrEnd, ILogger logger, bool redirectStdin = false)
+        Func<string, bool> onLine, Action<Exception?> onStderrEnd, ILogger logger, bool redirectStdin = false, bool background = false)
     {
         var process = new Process
         {
@@ -88,6 +88,19 @@ internal sealed class FfmpegProcess : IAsyncDisposable
             logger.LogWarning(ex, "ffmpeg could not be started: {CommandLine}", commandLine);
             process.Dispose();
             throw;
+        }
+
+        // D084 §2 (A′): a background job's ffmpeg yields the processor to the Preview's.
+        if (background)
+        {
+            try
+            {
+                process.PriorityClass = ProcessPriorityClass.BelowNormal;
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or PlatformNotSupportedException)
+            {
+                logger.LogDebug(ex, "The priority of ffmpeg (process {ProcessId}) could not be lowered.", process.Id);
+            }
         }
 
         // D060 §5: ended with the app's process however it ends — never an ffmpeg left behind.

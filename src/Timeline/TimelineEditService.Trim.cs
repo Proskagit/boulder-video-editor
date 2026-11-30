@@ -214,6 +214,22 @@ public sealed partial class TimelineEditService
         return ApplySpeed(clipId, speed);
     }
 
+    /// <summary>D084 §1 (a): plans every main track clip that starts at or after <paramref name="clip"/>'s current end moved by
+    /// <paramref name="frameDelta"/> frames. Null when planned, otherwise the refusal.</summary>
+    private string? RippleAfterSpeed(EditPlan plan, Clip clip, long frameDelta)
+    {
+        if (frameDelta == 0) return null;
+        var rate = plan.Rate;
+        var end = clip.TimelineEnd.ToNearestFrame(rate);
+        foreach (var next in plan.TrackOf(clip).Clips.Where(c => c != clip && c.TimelineStart.ToNearestFrame(rate) >= end).ToList())
+        {
+            var (state, error) = ShiftedState(next, frameDelta, rate);
+            if (error is not null) return error;
+            plan.Update(next, plan.TrackOf(next), state);
+        }
+        return null;
+    }
+
     /// <summary>Whether <paramref name="clip"/> or its linked partner carries D048 overlays: an anchored template or a
     /// Duration-mode hold animation.</summary>
     private static bool HasLinkedOverlays(EditPlan plan, Clip clip)
@@ -242,6 +258,11 @@ public sealed partial class TimelineEditService
         var after = ClipState.FromFrames(startFrame, startFrame + frames, clip.SourceIn, clip.SourceOut, speed, rate);
         plan.Update(clip, plan.TrackOf(clip), after);
 
+        // D084 §1 (a): on the magnetic main track the clips after it follow its new end — closer when it got shorter, further
+        // when longer (their sound, the other tracks' clips and the templates follow by the magnet's rules in Validate).
+        if (IsMagneticMain(plan.TrackOf(clip)) && RippleAfterSpeed(plan, clip, startFrame + frames - clip.TimelineEnd.ToNearestFrame(rate)) is { } rippleError)
+            return TimelineEditResult.Fail(string.Format(Messages.Edit_CantChangeSpeed, rippleError));
+
         // AQ6: the partner takes the same speed by the same rule (its own source range gives its frame count).
         var (partner, partnerError) = FollowingPartner(plan, clip);
         if (partnerError is not null) return TimelineEditResult.Fail(partnerError);
@@ -259,14 +280,23 @@ public sealed partial class TimelineEditService
         if (Validate(plan) is { } error)
             return TimelineEditResult.Fail(string.Format(Messages.Edit_CantChangeSpeed, error));
 
+        // D084 §1 (a): the magnet may move the clip itself and its partner (a gap before it closed): the step holds their final
+        // states, the ones Validate checked.
+        after = plan.PlannedState(clip) ?? after;
+        if (partnerChange is not null && plan.PlannedState(partnerChange.Clip) is { } partnerFinal)
+            partnerChange = partnerChange with { After = partnerFinal };
+        else if (partnerChange is null && partner is not null && plan.PlannedState(partner) is { } shifted)
+            partnerChange = new ClipChange(partner, plan.TrackOf(partner), ClipState.Capture(partner), plan.TrackOf(partner), shifted);
+
         // A speed change of A moves its end: its dissolve goes (D025 §5), and fades longer than the shorter clip are cut
         // (§2), in the same step — which still merges with the next speed changes of the clip, so one Undo restores the
         // speed, the fades and the dissolve together.
         var changes = plan.BuildPropertyCommands();
         changes.AddRange(plan.BuildTransitionCommands());
         if (partnerChange is not null) changes.Insert(0, new UpdateClipsCommand("Change Speed", new[] { partnerChange }));
-        // D048 §3.8: the anchored templates and the Duration animation scale in the same step.
-        var carried = plan.Updates.Where(u => plan.Carried.Contains(u.Clip))
+        // D048 §3.8: the anchored templates and the Duration animation scale in the same step; D084 §1 (a): so do the clips the
+        // magnet moves (the main track's next clips, their sound, the other video tracks' clips).
+        var carried = plan.Updates.Where(u => u.Clip != clip && u.Clip != partnerChange?.Clip)
             .Select(u => new ClipChange(u.Clip, plan.TrackOf(u.Clip), ClipState.Capture(u.Clip), u.To, u.After)).ToList();
         if (carried.Count > 0) changes.Add(new UpdateClipsCommand("Change Speed", carried));
         changes.AddRange(plan.BuildOverlayCommands());
@@ -437,6 +467,7 @@ public sealed partial class TimelineEditService
         if (CheckEditable(plan, eligible) is { } editError) return TimelineEditResult.Fail(editError);
 
         var trimmed = new List<Clip>();
+        var trimmedStarts = new Dictionary<Clip, long>();   // D084 §1 (b): where a plain trim of the start put each clip
         var keptAtCut = 0;      // plain trims not made: the trimmed edge is a dissolve's cut (Q4)
         var stopped = 0;        // trims stopped where a dissolve needs the clip's frames (Q4 / Q6)
         string? keptType = null, stoppedType = null;   // the types the notes name (D044)
@@ -482,6 +513,7 @@ public sealed partial class TimelineEditService
 
             // The edge trim's own rule (source mapping, speed — D022) to the allowed frame; inward, so no neighbour limits it.
             plan.Update(clip, track, TrimmedState(clip, track, edge, edge == ClipEdge.Start ? start + allowed : end - allowed, 1, rate));
+            trimmedStarts[clip] = start + allowed;
             trimmed.Add(clip);
         }
 
@@ -495,6 +527,16 @@ public sealed partial class TimelineEditService
         if (trimmed.Count == 0) return TimelineEditResult.Fail(notes!);
 
         if (Validate(plan) is { } error) return TimelineEditResult.Fail(string.Format(Messages.Edit_CantTrim, error));
+
+        // D084 §1 (b): a plain trim of the start that the magnetic main track closes up moves the clip back to where its old
+        // start was — the playhead goes there with it, to the cut (else it would stand inside the content further on).
+        // Only the magnet's move counts — a trim a dissolve stopped short of the playhead leaves the playhead where it stands.
+        if (!ripple && edge == ClipEdge.Start)
+            foreach (var clip in trimmed)
+                if (IsMagneticMain(plan.TrackOf(clip)) && plan.PlannedState(clip) is { } planned &&
+                    planned.Start.ToNearestFrame(rate) is var plannedStart && trimmedStarts.TryGetValue(clip, out var trimmedStart) &&
+                    plannedStart != trimmedStart)
+                    playheadAfter = Math.Min(playheadAfter ?? long.MaxValue, plannedStart);
 
         if (!Commit(plan, (ripple, edge) switch
         {

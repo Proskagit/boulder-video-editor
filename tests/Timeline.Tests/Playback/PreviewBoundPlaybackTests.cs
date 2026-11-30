@@ -96,7 +96,10 @@ public sealed class PreviewBoundPlaybackTests : IAsyncLifetime
         Assert.Equal(20, await SettledNumberAsync());
 
         Publish(a => a with { DecodeBound = new FrameSize(1280, 720) });          // «Минимум» chosen: on the fly
-        Assert.Equal(20, await SettledNumberAsync());
+        Assert.Equal(20, await SettledNumberAsync());                            // at once: the old decoder stands in (D084 §2)
+        var watch = Stopwatch.StartNew();
+        while (!_decoder.Requests.Any(r => (r.MaxWidth, r.MaxHeight) == (1280, 720)) && watch.Elapsed < TimeSpan.FromSeconds(5))
+            await Task.Delay(1);
         Assert.Equal((1280, 720), (_decoder.Requests.Last().MaxWidth, _decoder.Requests.Last().MaxHeight));
         Assert.Equal(MediaTime.FromFrame(20, Rate), _service.Position);
     }

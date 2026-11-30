@@ -348,6 +348,7 @@ public sealed class CameraMotionCoordinator : IDisposable
     private static VideoDecodeRequest Decode(Request request, MediaTime at) => new()
     {
         FilePath = request.FilePath,
+        Background = true,   // D084 §2 (A′): yields to the Preview
         StartTime = request.FileStart,
         FirstSamplePoint = new SourceSamplePoint(at.Ticks, 1),
         NominalFrameRate = request.NominalRate,

@@ -39,7 +39,7 @@ public sealed class InspectorVisualTests : IAsyncLifetime
     {
         _projects = new ProjectService(_undo, NullLogger<ProjectService>.Instance);
         _edit = new TimelineEditService(_projects, _undo, NullLogger<TimelineEditService>.Instance);
-        _playback = new PlaybackService(_decoder, _clock, NullLogger<PlaybackService>.Instance, new PlaybackSettings { BufferFrames = 4 });
+        _playback = new PlaybackService(_decoder, _clock, NullLogger<PlaybackService>.Instance, new PlaybackSettings { BufferFrames = 4, PausedHardware = HardwareDecoding.Auto });   // one decoder paused and playing: the hand-over is Timeline.Tests' (D084 §2)
         var analysis = new MediaAnalysisCoordinator(new NoAnalysis(), _projects, NullLogger<MediaAnalysisCoordinator>.Instance);
         var import = new MediaImportWorkflow(new ScriptedPicker(), new NoImport(), _projects, analysis, _status, NullLogger<MediaImportWorkflow>.Instance);
         var files = new ProjectFileWorkflow(_projects, analysis, new NullAutosave(), new ScriptedDialogs(), new ScriptedPicker(), _status, NullLogger<ProjectFileWorkflow>.Instance);

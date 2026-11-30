@@ -12885,7 +12885,7 @@ the Preview's bound; a Preview zoom beyond the window; any change of the export'
 
 ## D082 — Phase 63: the moments on the timeline — the FIT's attempts in the gym, the best pieces of the other clips *(set by the owner on 2026-11-30)*
 
-**Status: the scope set by the product owner on 2026-11-30 (variant Б after the research); implemented 2026-11-30 with amendments 1–2; closed for now by the owner on 2026-11-30 (its development: backlog FU-HL.1) — waiting for the owner's merge** on
+**Status: the scope set by the product owner on 2026-11-30 (variant Б after the research); implemented 2026-11-30 with amendments 1–2; closed for now by the owner on 2026-11-30 (its development: backlog FU-HL.1); accepted by the owner on 2026-11-30** (PR #95 merged, `ae37cb1`; recorded in Step 0 of Phase 64) on
 `feat/phase-63-highlights` (from `main` `a660e98`, `main` `834526e` merged in). The research (concept, stages 0–2, the competitors, the
 models and their licences): `docs/HIGHLIGHTS_CONCEPT.md` and the lab `C:\BoulderHighlightLab\universal` (`STAGE0.md`–`STAGE2.md`).
 **No format change** (`project.json` v30): the moments are derived from the video and the FIT, never stored, never an Undo step.
@@ -13111,3 +13111,83 @@ change by hand. So:
 
 A pop-up of the markers' buttons, other changes of the headers; pruning the in-memory results of unused sound settings; anything of
 Phase 63 (D082).
+
+## D084 — Phase 64: the owner's backlog fixes FU-TL.1; then the Preview's speed (FU-PV.1) after measurements *(set by the owner on 2026-11-30)*
+
+**Status: Step 0, §1 and §2 (A + A′, the owner's choice) implemented 2026-11-30; the owner's manual check open** on `feat/phase-64-preview-speed` (from `main` `ae37cb1`). **No format change** (`project.json` v30; the user's settings
+unchanged). Manual plan: `docs/PHASE64_MANUAL_TEST_PLAN.md`.
+
+### 0. Step 0 — Phase 63 accepted
+
+The owner closed Phase 63 (D082 with amendments 1–2) and merged PR #95 (`ae37cb1`) on 2026-11-30 — D082's status, DEVELOPMENT_PLAN,
+ROADMAP, progress.
+
+### 1. The backlog fixes FU-TL.1 (a)–(d) (the owner's remarks on v1.15.x)
+
+- **(a) A clip's speed on the magnetic main track** (D022, D069 §6). The speed change planned the magnet's moves of the clips after it
+  but built its Undo step from the clip alone — the other clips stayed and the gap remained. Now on the magnetic main track every clip
+  that starts at or after the changed clip's end moves by the change of its length — closer when it got faster, further when slower
+  (the clips after it never stop a slower clip any more there); their linked sound, the other video tracks' clips starting inside them
+  and the anchored templates follow by the magnet's rules (a gap the magnet still had before the clip closes with it; the step holds every clip's final place); everything in one Undo step, merged with the speed field's next steps as
+  before. Without the magnet nothing changes (a faster clip leaves its gap; a slower one is refused by its neighbour).
+- **(b) The playhead after a cut.** «Обрезать слева» (Q) on the magnetic main track: the magnet moves the trimmed clip back to its old
+  start, so the playhead goes there (the frame that was under it; only when the magnet moved it, then to the new cut even if a dissolve stopped the trim short; off the magnetic main track a stopped trim leaves the playhead) — with a seek; elsewhere a plain Q leaves the playhead where it
+  stands (it already is the cut). Delete and Ripple Delete of clips: the playhead goes to where the deleted clips began (the earliest
+  one). Session state, not part of the Undo step; a refused edit leaves the playhead. Shift+Q keeps D030 §5 Q5.
+- **(c) The Media Browser's scroll bar** started the rubber band (D067 §1): its thumb and track lie inside the list and were taken for a
+  blank place. A press inside a `ScrollBar` is now the bar's.
+- **(d) «Моменты ▾»**: the check item «Скалодром: лазание в центре кадра» (D082 amendment 2) is replaced by two items that act at once —
+  «Найти моменты (обычное видео)» (the best pieces) and «Найти моменты на скалодроме (лазание в центре кадра)»; each sets the mode and
+  starts the search (a file analysed already shows its strips at once — the analysis is shared). The clip's context menu has both. The
+  default when a project opens is kept: a FIT attached — the gym's moments, else the best pieces; the item the user picks holds for the
+  session (not stored in the project; another project starts by its FIT again).
+
+### Out of scope (§1)
+
+Other speed / trim rules (a speed set on the linked sound of a main track video keeps D022's rule: faster closes up by the magnet, slower is refused by the next clip); a playhead rule for the moments' edits; the moments' development (FU-HL.1).
+
+### 2. The Preview's speed (FU-PV.1) — measured, options proposed (2026-11-30)
+
+Measured on a copy of «25.11.26» with `tools/preview-bench` (the app's own `PlaybackService` and decoder); the tables and the options
+are in `docs/PREVIEW_SPEED.md`. **The waits:** a paused seek 0.68 s (one new ffmpeg process per visible video: the Sony file's header
+155 ms, a 4K HEVC decoder's start ≈ 230 ms, the rest of the key frame's GOP up to 230 ms; `-hwaccel auto` adds 50–180 ms to it); the
+start of playing 1.0–1.8 s and the pause's sharp frame 0.64 s — D081 §5's rebuild changes the followed clips' sizes and any changed
+size restarts every visible decoder; an edit anywhere restarts them too (0.66 s); a seek under a background analysis 1.24 s; the cuts
+are covered by the prefetch. **Options:** A — keep the decoders (only the changed layers restart, Play / Pause without a restart, the
+seek's first frame in software; 4–6 days, no dependency, the same bytes); A′ — the analyses yield to the Preview (1 day); B — a
+decoder inside the app (an LGPL decode-only FFmpeg build, seek ≈ 0.15–0.3 s; 8–12 days, + 15–20 MB); C — the frame on the GPU
+(15–25 days, + 30–35 MB, the Preview drawn by other code than the export). The recommendation: A + A′ first; B if a seek still feels
+slow; C stays in the backlog. **The owner's answers (2026-11-30):** Q1 — A + A′ now, B decided after trying them, C not worth it (stays in the backlog); Q2 — yes, the pause shows the frame at once and sharpens it in the background; Q3 — yes, a followed clip may start playing a little softer or with a few dropped frames while the faster decoder takes over; Q4 — yes, the analyses slow down / wait while the Preview plays or seeks; Q5 — the version stays 1.17 (no GPU renderer, no jump to 2.0).
+
+### 3. §2 implemented — A: the Preview keeps its decoders; A′: the analyses yield (2026-11-30)
+
+- **A rebuilt snapshot takes over the decoders** (`VideoPipeline.TakeOver`, `PlaybackService.RestartLocked`): a rebuild at the same
+  position (an edit, a quality, the Preview's size, the transport of D081 §5) keeps every reader whose clip is decoded alike
+  (`PlaybackSnapshot.DecodesAlike`: the span without its presentation; the same asset — file, HDR conversion, bound — and grid)
+  and has not passed the start frame, with its last picture. Only a seek (and a rebuild that re-anchors) starts afresh. Before,
+  any change of any asset's bound, or any timing change anywhere, restarted every visible decoder.
+- **Stand-ins** (the owner's Q2 / Q3): a clip whose bound or decoding changed gets a new reader, and the old one shows the frames
+  until the new one has its frame. While playing the new reader starts `PlaybackSettings.HandoverLead` (1.5 s) ahead of the
+  playhead, so it is ready when the playhead gets there; the stand-in goes once the new reader's decoder runs there. The pause shows
+  the playing frame at once and sharpens it when the paused decoder has it.
+- **The grid kept on a rebuild:** a pause after playing stands between the project's frames; D057 §3.14's navigation grid (a source
+  rate a little above the project's — the owner's Vivo files report 60.005 fps) is for a seek there, not for the same picture —
+  a rebuild keeps the pipeline's project grid (it restarted every decoder on every pause before).
+- **Paused decoders in software** (`PlaybackSettings.PausedHardware`, default `Disabled`): a hardware decoder's context costs
+  50–180 ms per open; Play hands the paused readers over to hardware ones opened ahead (the software ones stand in). A
+  mid-stream hardware failure still falls back to software (D010). A still image's decoder is kept through Play and every
+  rebuild while playing, whatever decoding it was opened with (it is decoded once).
+- **A′ — the analyses yield** (the owner's Q4): `VideoDecodeRequest.Background` / `AudioDecodeRequest.Background` — the moments, the
+  people, the camera motion, the thumbnails, the waveforms and the sound's clean-up. Their ffmpeg runs below normal priority, and
+  `YieldingVideoDecoder` / `YieldingAudioDecoder` (the app's `IVideoDecoder` / `IAudioDecoder`) make them wait before each read
+  while `PreviewActivity` is busy: the playback marks it while it plays, seeks or waits for a picture, and for 0.5 s after. The
+  Preview, the export, «Автоулучшение» and the hold markup never wait.
+- **Measured** on the copy of «25.11.26» (`tools/preview-bench`, `docs/PREVIEW_SPEED.md` §5): Play 1.0 s → 0 (a followed clip at 4K
+  HLG: a jerky first ≈ 1.5 s instead of a frozen 1–1.8 s); Pause → the frame at once (0.64 s before); an edit elsewhere 0.66 s →
+  0.01 s; a paused seek 0.68 → 0.60 s; a seek while two analyses decode 1.24 → 0.63 s. Preview = export unchanged (the same
+  ffmpeg, the same filters, the same bytes).
+
+### Out of scope (§2)
+
+B (a decoder inside the app) — decided after the owner tries A + A′; C (the frame on the GPU) — backlog; a warm playing-size decoder
+prepared while paused; the analyses' own speed.

@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The Preview's waits (D084 §2): a console program outside the solution (like tools/export-bench), built and run by hand on
+       the target machine. It drives the app's own PlaybackService and FfmpegVideoDecoder on a COPY of a real project and times
+       the seeks, the start of playing, the pause, the cuts and the rebuild after an edit. See README.md. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>AiVideoEditor.PreviewBench</RootNamespace>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Core\Core.csproj" />
+    <ProjectReference Include="..\..\src\Infrastructure\Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Video\Video.csproj" />
+    <ProjectReference Include="..\..\src\Media\Media.csproj" />
+    <ProjectReference Include="..\..\src\Project\Project.csproj" />
+    <ProjectReference Include="..\..\src\Timeline\Timeline.csproj" />
+  </ItemGroup>
+
+</Project>

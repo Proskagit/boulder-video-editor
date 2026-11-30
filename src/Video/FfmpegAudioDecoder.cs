@@ -87,7 +87,7 @@ public sealed partial class FfmpegAudioDecoder : IAudioDecoder
             var seekTicks = request.SourcePosition.Ticks - preroll;
             var fromStart = seekTicks <= 0;
             var arguments = BuildArguments(request.FilePath, fromStart ? null : seekTicks, request.Speed, request.Filter);
-            var stream = await StartAsync(ffmpeg, arguments, originSamples - latency, requestedSample, request.StrictEnd, ct);
+            var stream = await StartAsync(ffmpeg, arguments, originSamples - latency, requestedSample, request.StrictEnd, ct, request.Background);
 
             if (fromStart || stream.FirstSampleIndex <= requestedSample || preroll >= _settings.MaxPreroll.Ticks)
             {
@@ -103,7 +103,7 @@ public sealed partial class FfmpegAudioDecoder : IAudioDecoder
     }
 
     private async Task<FfmpegAudioStream> StartAsync(string ffmpeg, List<string> arguments, long originSamples,
-        long requestedSample, bool strictEnd, CancellationToken ct)
+        long requestedSample, bool strictEnd, CancellationToken ct, bool background = false)
     {
         var firstPts = new TaskCompletionSource<long?>(TaskCreationOptions.RunContinuationsAsynchronously);
         FfmpegProcess process;
@@ -123,7 +123,7 @@ public sealed partial class FfmpegAudioDecoder : IAudioDecoder
                     if (error is not null) firstPts.TrySetException(error);
                     else firstPts.TrySetResult(null);
                 },
-                _logger);
+                _logger, background: background);
         }
         catch (Exception ex)
         {

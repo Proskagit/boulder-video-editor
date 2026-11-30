@@ -43,6 +43,7 @@ public sealed class PlaybackService : IPlaybackService
 
     private PlaybackSnapshot? _snapshot;
     private VideoPipeline? _pipeline;
+    private readonly PreviewActivity? _activity;   // D084 §2 (A′): the background jobs wait while it is busy
     private bool _settled; // the topmost picture layer was certain since the last restart
     private long _seekGeneration;
     // Snapshot version the current video pipeline was built from (set where pipelines are made).
@@ -57,8 +58,10 @@ public sealed class PlaybackService : IPlaybackService
     private Task? _release;
 
     public PlaybackService(IVideoDecoder decoder, IReferenceClock referenceClock, ILogger<PlaybackService> logger,
-        PlaybackSettings? settings = null, IAudioDecoder? audioDecoder = null, IAudioOutput? audioOutput = null)
+        PlaybackSettings? settings = null, IAudioDecoder? audioDecoder = null, IAudioOutput? audioOutput = null,
+        PreviewActivity? activity = null)
     {
+        _activity = activity;
         _decoder = decoder;
         _audioDecoder = audioDecoder;
         _audioOutput = audioOutput;
@@ -162,6 +165,12 @@ public sealed class PlaybackService : IPlaybackService
         StartAudio();
         _clock.Start();
         SetState(PlaybackState.Playing);
+        if (_pipeline is { } pipeline)
+        {
+            pipeline.Playing = true;   // D084 §2: its next readers decode as playing
+            // The paused readers (software) hand over to playing ones opened ahead; they show the frames until then.
+            if (pipeline.NeedsPlayingDecoders && _pendingSeek is null) Restart(Position, reanchor: false);
+        }
     }
 
     public void Pause()
@@ -170,6 +179,7 @@ public sealed class PlaybackService : IPlaybackService
         StopAudio();
         _clock.Pause();          // the last position the device reported as played
         SetState(PlaybackState.Paused);
+        if (_pipeline is { } pipeline) pipeline.Playing = false;
         RestartAudio(Position, reuse: false);
     }
 
@@ -189,6 +199,7 @@ public sealed class PlaybackService : IPlaybackService
         }
 
         var target = Clamp(position);
+        _activity?.Touch();   // D084 §2 (A′)
 
         // D057 §3.13: while paused, a seek made while the previous one has no picture yet is not started at once — only the
         // newest waits, and it starts once that picture is there (on the next Update, or on the caller's context when that
@@ -356,6 +367,9 @@ public sealed class PlaybackService : IPlaybackService
         if (finished) _shown = pipeline;
         var interim = finished && _pendingSeek is not null;
 
+        // D084 §2 (A′): playing, seeking or waiting for a picture — the background jobs wait.
+        if (State == PlaybackState.Playing || !finished || _pendingSeek is not null) _activity?.Touch();
+
         return new PlaybackFrame(position, frame, State, IsBuffering)
         {
             Layers = IsCurrent(pipeline) ? result.Layers : ImmutableArray<LayerPicture>.Empty,
@@ -410,10 +424,17 @@ public sealed class PlaybackService : IPlaybackService
 
         var old = _pipeline;
         Volatile.Write(ref _pictureSnapshotVersion, snapshot.SnapshotVersion);
-        var rate = GridFor(snapshot, position);
+        // D084 §2 (A): a rebuild at the same position keeps the grid it runs on — the pause after playing stands between the project's
+        // frames, and D057 §3.14's navigation grid (for a seek there) would restart every decoder for the same picture.
+        var grid = GridFor(snapshot, position);
+        var rate = !reanchor && old is not null && old.Rate == snapshot.FrameRate ? old.Rate : grid;
         var startFrame = Math.Max(0, Math.Min(position.ToFrameFloor(rate),
             FrameMath.CeilingFrame(snapshot.Duration, rate) - 1));
-        _pipeline = new VideoPipeline(snapshot, generation, startFrame, _decoder, _settings, _logger, rate);
+        // D084 §2 (A): a rebuild at the same position (no re-anchoring: an edit, the Preview's size, the transport) keeps the decoders
+        // that still decode the same frames; a seek starts afresh.
+        var lead = State == PlaybackState.Playing ? MediaTime.FromTimeSpan(_settings.HandoverLead).ToFrameFloor(rate) : 0;
+        _pipeline = new VideoPipeline(snapshot, generation, startFrame, _decoder, _settings, _logger, rate, reanchor ? null : old, lead,
+            State == PlaybackState.Playing);
         _settled = false;
         if (old is not null) Retire(old);
 
