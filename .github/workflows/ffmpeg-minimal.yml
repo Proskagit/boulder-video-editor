@@ -10,6 +10,7 @@ on:
     paths:
       - 'tools/ffmpeg-minimal/**'
       - '.github/workflows/ffmpeg-minimal.yml'
+      - 'src/Video/InProcess/**'
 
 concurrency:
   group: ffmpeg-minimal-${{ github.ref }}
@@ -56,8 +57,8 @@ jobs:
           docker run --rm --network=none -e TOOLCHAIN_IMAGE="$(cat "$RUNNER_TEMP/image-id.txt")" \
             -v "$PWD/tools/ffmpeg-minimal:/recipe:ro" -v "$RUNNER_TEMP/sources:/sources:ro" -v "$RUNNER_TEMP/out-b:/out" \
             aive-ffmpeg-toolchain bash /recipe/build.sh
-          (cd "$RUNNER_TEMP/out-a/bin" && sha256sum *.exe) > a.sums
-          (cd "$RUNNER_TEMP/out-b/bin" && sha256sum *.exe) > b.sums
+          (cd "$RUNNER_TEMP/out-a" && sha256sum bin/*.exe decoder/*.dll) > a.sums
+          (cd "$RUNNER_TEMP/out-b" && sha256sum bin/*.exe decoder/*.dll) > b.sums
           cat a.sums
           diff a.sums b.sums || { echo "::error::The two builds differ: the build is not reproducible"; exit 1; }
 
@@ -72,8 +73,8 @@ jobs:
           cp "$RUNNER_TEMP/image-id.txt" "$RUNNER_TEMP/sources-bundle/recipe/"
           tar --sort=name --owner=0 --group=0 --numeric-owner --mtime=@1789692057 \
             -C "$RUNNER_TEMP/sources-bundle" -cf "$pkg/aive-ffmpeg-minimal-9.0.2-sources.tar" .
-          (cd "$out" && zip -X -r "$pkg/aive-ffmpeg-minimal-9.0.2-win64.zip" bin licenses THIRD-PARTY-NOTICES.txt manifest.json MANIFEST.md \
-            ffmpeg-configuration.txt enabled-config.txt)
+          (cd "$out" && zip -X -r "$pkg/aive-ffmpeg-minimal-9.0.2-win64.zip" bin decoder licenses THIRD-PARTY-NOTICES.txt manifest.json MANIFEST.md \
+            ffmpeg-configuration.txt enabled-config.txt decoder-configuration.txt)
           (cd "$pkg" && sha256sum * > SHA256SUMS && cat SHA256SUMS && ls -l)
 
       - uses: actions/upload-artifact@v7
@@ -142,6 +143,19 @@ jobs:
             -EnabledConfig (Join-Path $d 'enabled-config.txt') `
             -Out (Join-Path $env:RUNNER_TEMP 'verify')
 
+      # D085 §3: the decoder inside the app against the application's own decoding tests (the reference ffmpeg makes the fixtures
+      # and is the comparison; the candidate's decoder\ is loaded through AIVE_DECODER_DIR).
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Check the decoder inside the app (Video.Tests, InProcess)
+        run: |
+          $env:PATH = (Join-Path $env:RUNNER_TEMP "ffmpeg-ref\ffmpeg-$env:FFMPEG_REF_VERSION-essentials_build\bin") + ';' + $env:PATH
+          $env:AIVE_DECODER_DIR = Join-Path $env:RUNNER_TEMP 'ffmpeg-minimal\unpacked\decoder'
+          Get-ChildItem $env:AIVE_DECODER_DIR | Format-Table Name, Length
+          dotnet test tests/Video.Tests/Video.Tests.csproj -c Release --filter "FullyQualifiedName~InProcess" --logger "console;verbosity=normal"
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::The decoder inside the app failed its tests"; exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v7
         if: always()
         with:

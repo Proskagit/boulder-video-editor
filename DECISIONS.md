@@ -13194,7 +13194,7 @@ prepared while paused; the analyses' own speed.
 
 ## D085 — Phase 65: variant B researched (a decoder inside the app); the timeline panned by the middle button *(set by the owner on 2026-11-30)*
 
-**Status: Step 0 done; §1 researched 2026-11-30 — the owner's decision on B open (no product code of B until then); §2 implemented
+**Status: Step 0 done; §1 researched 2026-11-30 — the owner chose Б-full the same day (§3), its implementation in progress; §2 implemented
 2026-11-30, the owner's manual check open** on `feat/phase-65-inproc-decoder` (from `main` `dccbcea`). **No format change**
 (`project.json` v30; the user's settings unchanged). Manual plan: `docs/PHASE65_MANUAL_TEST_PLAN.md`.
 
@@ -13234,6 +13234,53 @@ press is handled before the ruler's and the tracks' own handlers (tunnel), so it
 with the left or right button held with it nothing starts. While playing it pauses the following like the wheel (D058 §1). The track
 headers follow the vertical offset as with the scroll bar (D083 §1).
 
+### 3. The owner's answers (2026-11-30) and the plan of B
+
+**Q1 — Б-full.** **Q2 — always the exact frames** while scrubbing. **Q3 — yes**, the decoded GOP kept in memory, up to ≈ 1 GB.
+**Q4 — yes** (+ ≈ 20 MB). **Q5 — the graphics card by default for the Preview and for the export** wherever a working one is found
+(decoding, and the export's encoder — NVENC where the check confirms it); the processor only where there is none.
+
+Measured before the plan (2026-11-30, FFmpeg 9.1, the app's own graphs, 15 frames each): **D3D11VA decoding gives the same bytes as
+software decoding once its frame is repacked losslessly into the software decoder's pixel format** (NV12 → yuv420p, P010 →
+yuv420p10le) before the graph — Vivo HLG 1080 / 4K and Sony 1080 / 4K all 15 / 15 identical; without the repack the Sony 4K frames
+differ (the BGRA conversion takes another path from NV12) — today's Preview (hardware while playing) and export (software) already
+differ there. So the GPU can decode for both without breaking «Preview = export».
+
+The plan: (a) an LGPL decode-only FFmpeg shared build + our C shim ivedec built in the «Minimal FFmpeg» workflow from the same
+sources as fmpeg.exe, shipped beside it; (b) InProcessVideoDecoder behind IVideoDecoder for the Preview — native decoders kept
+open in a pool (per file, graph and decoding), a seek on an open one, the frames before the point decoded and not filtered, the
+GOP cache, D3D11VA with the repack, software as the fallback, today's FfmpegVideoDecoder whenever the native one is missing or
+fails; (c) the export's decoding on the GPU with the same repack, NVENC the default encoder where available; (d) parity tests
+against fmpeg.exe, the bench, the manual plan.
+### 4. §3 implemented — the decoder inside the app (2026-11-30)
+
+- **The native part** (`tools/ffmpeg-minimal/aivedecode/aivedecode.c`, API 1): open (UTF-8 path, the app's graph, D3D11VA or
+  software), seek (the key frame at or before a position; the next read is the last frame at or before a target), read (a BGRA
+  picture and its pts), trim (an idle decoder gives back its frames), close. One D3D11VA device for every decoder (made once: 50–180
+  ms each before). A hardware frame is repacked into the software decoder's format (`sw_pix_fmt`) before the graph. A seek to the
+  file's start goes to its first byte where the format seeks by bytes (MPEG-TS: a time search there landed past the first key
+  frame). Rotated videos are left to `ffmpeg.exe` (`-autorotate`).
+- **The build** (`tools/ffmpeg-minimal`, «Minimal FFmpeg»): `build.sh` configures the same FFmpeg 9.0.2 tarball a second time —
+  no `--enable-gpl`, `--enable-shared`, `components-decoder.txt` only (decoders, demuxers, parsers, `buffer` / `buffersink`
+  / `scale` / `format` / `zscale` / `lut3d` / `null`, `file`, the D3D11VA hwaccels), zlib / zimg / dav1d and the toolchain
+  runtime linked into the DLLs; fails if the result is GPL, has an encoder, lacks a component or a DLL imports anything but Windows
+  and its siblings; builds `aivedecode.dll` with mingw against them; the two reproducible builds compare the DLLs too. The
+  package gets `decoder\` (the DLLs, `THIRD-PARTY-NOTICES.txt` of `make-decoder-notices.py`: the LGPL statement, the source
+  offer, the components, the texts) and `decoder-configuration.txt`; the Windows check runs `Video.Tests`' in-process tests
+  against it.
+- **The app** (`src/Video/InProcess`): `InProcessVideoDecoder` behind `IVideoDecoder` (`Yielding` → `InProcess` →
+  `FfmpegVideoDecoder`). It takes the Preview's and the export's requests (not `Background`, not `KeyframesOnly`); loads
+  `aivedecode` from `decoder\` beside ffmpeg's `bin\` (`AIVE_DECODER_DIR` for development); keeps up to 6 idle native decoders
+  (per file, graph, decoding); a first frame after the target is sought again earlier (1 s, ×4 up to 10 s, then the start) — the
+  preroll of `FfmpegVideoDecoder`; the GPU's failure on a file → the same decoder in software; a file it cannot open → that file
+  through `ffmpeg.exe` from then on; the library missing → everything through `ffmpeg.exe`, the export's requests in software
+  there as before. **The cache** (`FrameCache`, 1 GB): every picture decoded, with the timestamp of the one decoded after it; a
+  stream starting where a cached picture is known to be the last at or before the point serves the cached run, then decodes on.
+- **The GPU by default** (Q5): `PlaybackSettings.PausedHardware` = `Auto` when the library is loaded (D084 §2's software-while-
+  paused was for the per-process GPU context); the export's pictures decoded by the GPU inside the app too
+  (`InProcessDecoderSettings.GraphicsCardForExport`: its export request still asks for software — D023 — and gets the same bytes
+  from the repacked GPU frames; on `ffmpeg.exe` it stays software). The export's encoder was already NVENC in new projects and in the owner's project (D074 §6); a project file without
+  export settings keeps D076 Q7's meaning (libx264).
 ### Out of scope
 
 B in the product (after the owner's answers); the browser's auto-scroll (a speed by the pointer's distance) — not chosen; the

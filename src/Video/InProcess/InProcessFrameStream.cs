@@ -1,0 +1,119 @@
+using AiVideoEditor.Core.Common;
+using AiVideoEditor.Core.Playback;
+
+namespace AiVideoEditor.Video.InProcess;
+
+/// <summary>
+/// D085 §3: a stream of <see cref="InProcessVideoDecoder"/> — cached pictures while they follow each other, then the native
+/// decoder (taken from the pool, positioned after the last cached one). Every picture it decodes goes into the cache with its
+/// predecessor. Disposing returns the decoder to the pool.
+/// </summary>
+internal sealed class InProcessFrameStream : IVideoFrameStream
+{
+    private readonly InProcessVideoDecoder _owner;
+    private readonly string _key;
+    private readonly string _cacheKey;
+    private readonly Func<NativeDecoder> _acquire;
+    private readonly TimeBase _timeBase;
+    private NativeDecoder? _decoder;
+    private FrameCache.Entry? _cached;       // the next cached picture to return
+    private DecodedFrame? _pushedBack;
+    private long? _lastPts;                  // the last picture returned (decoded or cached)
+    private bool _ended;
+
+    public InProcessFrameStream(InProcessVideoDecoder owner, string key, string cacheKey, Func<NativeDecoder> acquire, NativeDecoder? decoder,
+        TimeBase timeBase, FrameCache.Entry? cached)
+    {
+        _owner = owner;
+        _key = key;
+        _cacheKey = cacheKey;
+        _acquire = acquire;
+        _decoder = decoder;
+        _timeBase = timeBase;
+        _cached = cached;
+    }
+
+    /// <summary>Positions the decoder on the last frame at or before <paramref name="target"/> and reads it (the open's check, as
+    /// FfmpegVideoDecoder's preroll does); it is returned first. A seek that lands after the target (a key frame index that is
+    /// not exact, as in MPEG-TS) is repeated earlier — 1 s, then ×4 up to <paramref name="maxPreroll"/> — then from the start.</summary>
+    /// <exception cref="NativeDecoderException">The decoder failed.</exception>
+    public void SeekAndReadFirst(string path, long target, long prerollUnit, long maxPreroll)
+    {
+        for (var preroll = 0L; ; preroll = preroll == 0 ? prerollUnit : preroll * 4)
+        {
+            var fromStart = preroll > maxPreroll;
+            _decoder!.Seek(fromStart ? null : target - preroll, target);
+            _lastPts = null;
+            _ended = false;
+            var first = Decode();
+            if (first is null)
+            {
+                if (fromStart) throw new VideoDecodeException(VideoDecodeError.NoVideo, $"'{path}' has no decodable video frames.");
+                continue;
+            }
+            if (fromStart || first.Timestamp.Pts <= target)
+            {
+                _pushedBack = first;
+                return;
+            }
+        }
+    }
+
+    public ValueTask<DecodedFrame?> ReadFrameAsync(CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (_pushedBack is { } first)
+        {
+            _pushedBack = null;
+            return ValueTask.FromResult<DecodedFrame?>(first);
+        }
+        if (_ended) return ValueTask.FromResult<DecodedFrame?>(null);
+
+        if (_cached is { } entry)
+        {
+            _lastPts = entry.Pts;
+            _cached = _owner.Cache.Following(_cacheKey, entry);
+            return ValueTask.FromResult<DecodedFrame?>(entry.Frame);
+        }
+
+        try
+        {
+            if (_decoder is null)
+            {
+                // The cached run ended: a decoder positioned after its last picture (the seek returns that picture again).
+                _decoder = _acquire();
+                if (_lastPts is { } last)
+                {
+                    _decoder.Seek(last, last);
+                    var again = Decode();
+                    if (again is null || again.Timestamp.Pts > last) return ValueTask.FromResult(again);
+                }
+            }
+            return ValueTask.FromResult(Decode());
+        }
+        catch (NativeDecoderException ex)
+        {
+            throw new VideoDecodeException(VideoDecodeError.DecoderFailed, $"The in-process decoder failed: {ex.Message}");
+        }
+    }
+
+    private DecodedFrame? Decode()
+    {
+        var picture = _decoder!.Read();
+        if (picture is not { } p)
+        {
+            _ended = true;
+            return null;
+        }
+        var frame = new DecodedFrame(p.Width, p.Height, p.Width * DecodedFrame.BytesPerPixel, p.Pixels, new SourceTimestamp(p.Pts, _timeBase));
+        _owner.Cache.Add(_cacheKey, frame, _lastPts);
+        _lastPts = p.Pts;
+        return frame;
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        if (Interlocked.Exchange(ref _decoder, null) is { } decoder) _owner.Return(_key, decoder);
+        return ValueTask.CompletedTask;
+    }
+}

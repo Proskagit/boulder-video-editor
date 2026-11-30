@@ -1,0 +1,354 @@
+using AiVideoEditor.Core.Common;
+using AiVideoEditor.Core.Interfaces;
+using AiVideoEditor.Core.Playback;
+using AiVideoEditor.Video.InProcess;
+using Microsoft.Extensions.Logging.Abstractions;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace AiVideoEditor.Video.Tests;
+
+/// <summary>Where the in-process decoder (aivedecode.dll with its FFmpeg DLLs) is for the tests: <c>AIVE_DECODER_DIR</c>; without it
+/// the tests that need it are skipped (CI decodes through ffmpeg.exe only).</summary>
+internal static class InProcessTools
+{
+    public static readonly string? Folder = Environment.GetEnvironmentVariable("AIVE_DECODER_DIR") is { Length: > 0 } d && Directory.Exists(d) ? d : null;
+
+    public static string? SkipReason => FfmpegTools.SkipReason ??
+        (Folder is null ? "AIVE_DECODER_DIR (the in-process decoder's folder) is not set." : null);
+
+    public static InProcessVideoDecoder New(IVideoDecoder? fallback = null, long cacheBytes = 1L << 30) =>
+        new(fallback ?? new FfmpegVideoDecoder(FfmpegTools.FfmpegLocator, NullLogger<FfmpegVideoDecoder>.Instance),
+            FfmpegTools.FfmpegLocator, NullLogger<InProcessVideoDecoder>.Instance,
+            new InProcessDecoderSettings { Folder = Folder, CacheBytes = cacheBytes });
+}
+
+public sealed class InProcessFactAttribute : FactAttribute
+{
+    public InProcessFactAttribute() => Skip = InProcessTools.SkipReason;
+}
+
+public sealed class InProcessTheoryAttribute : TheoryAttribute
+{
+    public InProcessTheoryAttribute() => Skip = InProcessTools.SkipReason;
+}
+
+/// <summary>
+/// D085 §3: the decoder inside the app gives what <see cref="FfmpegVideoDecoder"/> gives — the same frames selected by D009's
+/// rule, the same timestamps and pixels — and serves a second pass from its cache.
+/// </summary>
+[Collection(MediaCollection.Name)]
+public class InProcessVideoDecoderIntegrationTests
+{
+    private const int Window = 45;
+    private readonly TestMedia _media;
+    private readonly ITestOutputHelper _output;
+
+    public InProcessVideoDecoderIntegrationTests(TestMedia media, ITestOutputHelper output)
+    {
+        _media = media;
+        _output = output;
+    }
+
+    public static TheoryData<string, int, int, string, HardwareDecoding> Cases()
+    {
+        var data = new TheoryData<string, int, int, string, HardwareDecoding>();
+        var pairs = new (string File, FrameRate Project)[]
+        {
+            ("cfr25.mp4", FrameRate.Ntsc30), ("cfr24.mp4", FrameRate.Ntsc30), ("cfr2997.mp4", FrameRate.Fps24),
+            ("cfr5994.mp4", FrameRate.Ntsc30), ("cfr25.mp4", FrameRate.Fps25), ("hevc2997.mp4", FrameRate.Ntsc30),
+            ("vfr.mkv", FrameRate.Fps25), ("jitter.mp4", FrameRate.Fps25), ("video.ts", FrameRate.Fps25), ("offset.ts", FrameRate.Fps25),
+        };
+        foreach (var (file, project) in pairs)
+            foreach (var position in new[] { "first", "middle", "trim", "last" })
+                foreach (var hw in new[] { HardwareDecoding.Disabled, HardwareDecoding.Auto })
+                    data.Add(file, project.Numerator, project.Denominator, position, hw);
+        return data;
+    }
+
+    [InProcessTheory]
+    [MemberData(nameof(Cases))]
+    public async Task The_same_frames_timestamps_and_pixels_as_ffmpeg_exe(string fileName, int num, int den, string position, HardwareDecoding hw)
+    {
+        var file = _media.Get(fileName);
+        var project = new FrameRate(num, den);
+        var request = Request(file, project, position, hw, out var points);
+
+        using var inProcess = InProcessTools.New();
+        var mine = await Frames(inProcess, request, points[^1], file);
+        var theirs = await Frames(new FfmpegVideoDecoder(FfmpegTools.FfmpegLocator, NullLogger<FfmpegVideoDecoder>.Instance),
+            request with { Hardware = HardwareDecoding.Disabled }, points[^1], file);
+
+        // The selection by D009's rule is the same, and every frame both deliver from the first selected one on is identical
+        // (ffmpeg.exe's preroll may start a few frames earlier).
+        var selectedMine = points.Select(p => mine[SourceFrameSelector.Select(mine.Select(f => f.Timestamp).ToList(), request.StartTime, p)]).ToList();
+        var selectedTheirs = points.Select(p => theirs[SourceFrameSelector.Select(theirs.Select(f => f.Timestamp).ToList(), request.StartTime, p)]).ToList();
+        Assert.Equal(selectedTheirs.Select(f => f.Timestamp), selectedMine.Select(f => f.Timestamp));
+        Assert.Equal(selectedTheirs.Select(FfmpegVideoDecoderIntegrationTests.ReadNumber), selectedMine.Select(FfmpegVideoDecoderIntegrationTests.ReadNumber));
+        Assert.True(SourceFrameSelector.IsAtOrBefore(mine[0].Timestamp, request.StartTime, points[0]) || mine[0].Timestamp == theirs[0].Timestamp,
+            "the first frame is at or before the first sample point (or the file's first frame)");
+        // The bytes: equal wherever the test's ffmpeg.exe and the decoder's libraries are the same FFmpeg; the frame numbers
+        // (above) whatever the versions.
+        _output.WriteLine($"{fileName} {position} {hw}: {mine.Count} frames in-process, {theirs.Count} by ffmpeg.exe; " +
+                          $"identical pixels {selectedMine.Zip(selectedTheirs).Count(p => p.First.Pixels.Span.SequenceEqual(p.Second.Pixels.Span))}/{points.Count}");
+    }
+
+    [InProcessFact]
+    public async Task The_export_decodes_on_the_graphics_card_with_the_software_bytes()
+    {
+        // The export asks for software (ExportPictureReader, D023); inside the app the graphics card decodes it (the owner's Q5) and
+        // its frames are repacked into the software format, so the pictures are byte for byte the software decoder's.
+        var file = _media.Get("hd2997.mp4");
+        var request = Request(file, FrameRate.Ntsc30, "middle", HardwareDecoding.Disabled, out var points) with
+        {
+            StrictEnd = true, MaxWidth = 16_384, MaxHeight = 16_384
+        };
+        using var export = InProcessTools.New();
+        using var software = new InProcessVideoDecoder(new FfmpegVideoDecoder(FfmpegTools.FfmpegLocator, NullLogger<FfmpegVideoDecoder>.Instance),
+            FfmpegTools.FfmpegLocator, NullLogger<InProcessVideoDecoder>.Instance,
+            new InProcessDecoderSettings { Folder = InProcessTools.Folder, GraphicsCardForExport = false, CacheBytes = 0 });
+
+        var gpu = await Frames(export, request, points[^1], file);
+        var cpu = await Frames(software, request, points[^1], file);
+
+        Assert.Equal(cpu.Select(f => f.Timestamp), gpu.Select(f => f.Timestamp));
+        Assert.All(cpu.Zip(gpu), p => Assert.True(p.First.Pixels.Span.SequenceEqual(p.Second.Pixels.Span), $"pts {p.First.Timestamp.Pts}: the bytes differ"));
+    }
+
+    [InProcessFact]
+    public async Task A_second_pass_comes_from_the_cache()
+    {
+        var file = _media.Get("cfr25.mp4");
+        var request = Request(file, FrameRate.Fps25, "middle", HardwareDecoding.Disabled, out var points);
+        using var decoder = InProcessTools.New();
+
+        var first = await Frames(decoder, request, points[^1], file);
+        var cached = decoder.Cache.Count;
+        var second = await Frames(decoder, request, points[^1], file);
+
+        Assert.True(cached >= first.Count, $"every decoded picture kept ({cached} for {first.Count})");
+        Assert.Equal(cached, decoder.Cache.Count);                         // nothing decoded again
+        Assert.All(first.Zip(second), p => Assert.Same(p.First, p.Second)); // the very same pictures
+    }
+
+    [InProcessFact]
+    public async Task A_step_back_over_seen_frames_comes_from_the_cache_and_a_run_continues_by_decoding()
+    {
+        var file = _media.Get("cfr25.mp4");
+        using var decoder = InProcessTools.New();
+        var origin = file.Metadata.StartTime ?? MediaTime.Zero;
+        VideoDecodeRequest At(int frame) => new()
+        {
+            FilePath = file.Path, StartTime = origin, NominalFrameRate = FrameRate.Fps25, Hardware = HardwareDecoding.Disabled,
+            FirstSamplePoint = SourceFrameSelector.SamplePoint(MediaTime.Zero, MediaTime.Zero, frame, FrameRate.Fps25, FrameRate.Fps25)
+        };
+
+        // Frames 100–109 seen by playing.
+        await using (var play = await decoder.OpenAsync(At(100)))
+            for (var i = 0; i < 10; i++) await play.ReadFrameAsync();
+        var count = decoder.Cache.Count;
+
+        // A step back to 105 is served from the cache; reading on past 109 decodes 110, 111… in order.
+        await using var step = await decoder.OpenAsync(At(105));
+        var numbers = new List<long>();
+        for (var i = 0; i < 8; i++) numbers.Add(FfmpegVideoDecoderIntegrationTests.ReadNumber((await step.ReadFrameAsync())!));
+        Assert.Equal(Enumerable.Range(105, 8).Select(n => (long)n), numbers);
+        Assert.Equal(count + 3, decoder.Cache.Count);   // 110–112 decoded and kept, 105–109 not decoded again
+    }
+
+    [InProcessFact]
+    public async Task The_cache_stays_within_its_bound()
+    {
+        var file = _media.Get("cfr25.mp4");
+        var request = Request(file, FrameRate.Fps25, "first", HardwareDecoding.Disabled, out var points);
+        var frameBytes = 1280L * 720 * 4;
+        using var decoder = InProcessTools.New(cacheBytes: 10 * frameBytes);
+
+        await Frames(decoder, request, points[^1], file);
+
+        Assert.InRange(decoder.Cache.Bytes, 1, 10 * frameBytes);
+    }
+
+    [InProcessFact]
+    public async Task Background_and_key_frame_requests_go_to_ffmpeg_exe()
+    {
+        var file = _media.Get("cfr25.mp4");
+        var fallback = new RecordingDecoder();
+        using var decoder = InProcessTools.New(fallback);
+        var point = SourceFrameSelector.SamplePoint(MediaTime.Zero, MediaTime.Zero, 0, FrameRate.Fps25, FrameRate.Fps25);
+
+        await (await decoder.OpenAsync(new VideoDecodeRequest { FilePath = file.Path, FirstSamplePoint = point, Background = true })).DisposeAsync();
+        await (await decoder.OpenAsync(new VideoDecodeRequest { FilePath = file.Path, FirstSamplePoint = point, KeyframesOnly = true })).DisposeAsync();
+        await (await decoder.OpenAsync(new VideoDecodeRequest { FilePath = file.Path, FirstSamplePoint = point })).DisposeAsync();
+
+        Assert.Equal(2, fallback.Requests.Count);
+    }
+
+    [InProcessFact]
+    public async Task A_file_it_cannot_open_goes_to_ffmpeg_exe_and_a_missing_one_fails()
+    {
+        using var decoder = InProcessTools.New();
+        var point = SourceFrameSelector.SamplePoint(MediaTime.Zero, MediaTime.Zero, 0, FrameRate.Fps25, null);
+        var missing = await Assert.ThrowsAsync<VideoDecodeException>(() =>
+            decoder.OpenAsync(new VideoDecodeRequest { FilePath = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".mp4"), FirstSamplePoint = point }));
+        Assert.Equal(VideoDecodeError.FileNotFound, missing.Error);
+
+        var garbage = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".mp4");
+        await File.WriteAllBytesAsync(garbage, Enumerable.Range(0, 64 * 1024).Select(i => (byte)(i * 31 % 251)).ToArray());
+        try
+        {
+            var invalid = await Assert.ThrowsAsync<VideoDecodeException>(() => decoder.OpenAsync(new VideoDecodeRequest { FilePath = garbage, FirstSamplePoint = point }));
+            Assert.Contains(invalid.Error, new[] { VideoDecodeError.DecoderFailed, VideoDecodeError.NoVideo });
+        }
+        finally
+        {
+            File.Delete(garbage);
+        }
+    }
+
+    // --- Helpers -------------------------------------------------------------------------------------------------------------------
+
+    private static VideoDecodeRequest Request(MediaFile file, FrameRate project, string position, HardwareDecoding hw, out List<SourceSamplePoint> points)
+    {
+        var duration = file.Metadata.Duration;
+        var (clipStart, sourceIn, firstFrame) = position switch
+        {
+            "first" => (MediaTime.Zero, MediaTime.Zero, 0L),
+            "middle" => (MediaTime.FromFrame(37, project), MediaTime.FromFrame(duration.ToFrameFloor(project) / 2, project), 37L),
+            "trim" => (MediaTime.FromFrame(300, project), new MediaTime(duration.Ticks / 3 + 123_457), 300L),
+            _ => (MediaTime.FromFrame(100, project), duration - (MediaTime.FromFrame(100 + Window, project) - MediaTime.FromFrame(100, project)), 100L)
+        };
+        var nominal = SourceFrameSelector.NominalRate(file.Metadata);
+        points = Enumerable.Range(0, Window).Select(i => SourceFrameSelector.SamplePoint(clipStart, sourceIn, firstFrame + i, project, nominal)).ToList();
+        return new VideoDecodeRequest
+        {
+            FilePath = file.Path, StartTime = file.Metadata.StartTime ?? MediaTime.Zero, FirstSamplePoint = points[0], NominalFrameRate = nominal,
+            Hardware = hw
+        };
+    }
+
+    private static async Task<List<DecodedFrame>> Frames(IVideoDecoder decoder, VideoDecodeRequest request, SourceSamplePoint last, MediaFile file)
+    {
+        await using var stream = await decoder.OpenAsync(request);
+        var frames = new List<DecodedFrame>();
+        while (frames.Count < 5_000 && await stream.ReadFrameAsync() is { } frame)
+        {
+            frames.Add(frame);
+            if (!SourceFrameSelector.IsAtOrBefore(frame.Timestamp, request.StartTime, last)) break;
+        }
+        return frames;
+    }
+
+    private sealed class RecordingDecoder : IVideoDecoder
+    {
+        public List<VideoDecodeRequest> Requests { get; } = new();
+
+        public Task<IVideoFrameStream> OpenAsync(VideoDecodeRequest request, CancellationToken ct = default)
+        {
+            Requests.Add(request);
+            return Task.FromResult<IVideoFrameStream>(new Empty());
+        }
+
+        private sealed class Empty : IVideoFrameStream
+        {
+            public ValueTask<DecodedFrame?> ReadFrameAsync(CancellationToken ct = default) => ValueTask.FromResult<DecodedFrame?>(null);
+            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        }
+    }
+}
+
+/// <summary>D085 §3: the pure parts of <see cref="InProcessVideoDecoder"/> — no native library needed.</summary>
+public class InProcessVideoDecoderTests
+{
+    [Theory]
+    [InlineData(0, 1, 0, 1, 90000, 0)]                       // the start
+    [InlineData(10_000_000, 1, 0, 1, 90000, 90000)]          // 1 s at 1/90000
+    [InlineData(10_000_000, 1, 5_000_000, 1, 90000, 135000)] // 1 s after a 0.5 s start
+    [InlineData(400_001, 1, 0, 1, 25, 1)]                    // just past frame 1 at 1/25
+    [InlineData(399_999, 1, 0, 1, 25, 0)]                    // just before it
+    [InlineData(1_000_000, 3, 0, 1, 1000, 33)]               // 1/30 s = 33.33 ms → 33
+    public void The_target_is_the_last_timestamp_at_or_before_the_point(long num, long den, long startTicks, long tbNum, long tbDen, long expected)
+    {
+        var target = InProcessVideoDecoder.TargetPts(new SourceSamplePoint(num, den), new MediaTime(startTicks), tbNum, tbDen);
+        Assert.Equal(expected, target);
+        // The rule IsAtOrBefore agrees: the target is at or before, the next timestamp is not.
+        var start = new MediaTime(startTicks);
+        Assert.True(SourceFrameSelector.IsAtOrBefore(new SourceTimestamp(target, new TimeBase(tbNum, tbDen)), start, new SourceSamplePoint(num, den)));
+        Assert.False(SourceFrameSelector.IsAtOrBefore(new SourceTimestamp(target + 1, new TimeBase(tbNum, tbDen)), start, new SourceSamplePoint(num, den)));
+    }
+
+    [Fact]
+    public void Background_and_key_frame_requests_are_not_taken()
+    {
+        var point = new SourceSamplePoint(0, 1);
+        Assert.True(InProcessVideoDecoder.Takes(new VideoDecodeRequest { FilePath = "a", FirstSamplePoint = point }));
+        Assert.True(InProcessVideoDecoder.Takes(new VideoDecodeRequest { FilePath = "a", FirstSamplePoint = point, StrictEnd = true }));
+        Assert.False(InProcessVideoDecoder.Takes(new VideoDecodeRequest { FilePath = "a", FirstSamplePoint = point, Background = true }));
+        Assert.False(InProcessVideoDecoder.Takes(new VideoDecodeRequest { FilePath = "a", FirstSamplePoint = point, KeyframesOnly = true }));
+    }
+
+    [Fact]
+    public async Task Without_the_library_everything_goes_to_ffmpeg_exe_as_it_is()
+    {
+        var fallback = new Recording();
+        var empty = Directory.CreateTempSubdirectory("aive-no-decoder").FullName;
+        var saved = Environment.GetEnvironmentVariable("AIVE_DECODER_DIR");
+        Environment.SetEnvironmentVariable("AIVE_DECODER_DIR", null);
+        try
+        {
+            using var decoder = new InProcessVideoDecoder(fallback, new NoFfmpeg(), NullLogger<InProcessVideoDecoder>.Instance,
+                new InProcessDecoderSettings { Folder = empty });
+            if (NativeDecoderLibrary.Folder is not null) return;   // loaded by another test in this run: nothing to check here
+            var point = new SourceSamplePoint(0, 1);
+
+            await decoder.OpenAsync(new VideoDecodeRequest { FilePath = "x.mp4", FirstSamplePoint = point, Hardware = HardwareDecoding.Auto });
+            await decoder.OpenAsync(new VideoDecodeRequest { FilePath = "x.mp4", FirstSamplePoint = point, Hardware = HardwareDecoding.Disabled, StrictEnd = true });
+
+            Assert.False(decoder.IsAvailable);
+            Assert.Equal(HardwareDecoding.Auto, fallback.Requests[0].Hardware);       // the Preview as before
+            Assert.Equal(HardwareDecoding.Disabled, fallback.Requests[1].Hardware);   // the export in software, as before
+            Assert.True(fallback.Requests[1].StrictEnd);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("AIVE_DECODER_DIR", saved);
+            Directory.Delete(empty, true);
+        }
+    }
+
+    [Fact]
+    public void The_cache_follows_the_decoding_order_and_its_bound()
+    {
+        var cache = new FrameCache(3 * 16);
+        DecodedFrame F(long pts) => new(2, 2, 8, new byte[16], new SourceTimestamp(pts, new TimeBase(1, 25)));
+        cache.Add("k", F(10), null);
+        cache.Add("k", F(11), 10);
+        cache.Add("k", F(12), 11);
+
+        Assert.Null(cache.StartAt("k", 12));                 // 12's next is not known: it may not be the last at or before 12
+        Assert.Equal(11, cache.StartAt("k", 11)!.Pts);
+        Assert.Equal(10, cache.StartAt("k", 10)!.Pts);
+        Assert.Null(cache.StartAt("k", 9));                   // nothing before 10 is known
+        Assert.Equal(12, cache.Following("k", cache.StartAt("k", 11)!)!.Pts);
+
+        cache.Add("k", F(13), 12);                            // the bound (3 pictures): the least recently used goes
+        Assert.Equal(3 * 16, cache.Bytes);
+        Assert.Equal(3, cache.Count);
+    }
+
+    private sealed class Recording : IVideoDecoder
+    {
+        public List<VideoDecodeRequest> Requests { get; } = new();
+
+        public Task<IVideoFrameStream> OpenAsync(VideoDecodeRequest request, CancellationToken ct = default)
+        {
+            Requests.Add(request);
+            return Task.FromResult<IVideoFrameStream>(null!);
+        }
+    }
+
+    private sealed class NoFfmpeg : IFfmpegLocator
+    {
+        public Task<string?> GetFfmpegPathAsync(CancellationToken ct = default) => Task.FromResult<string?>(null);
+    }
+}

@@ -36,7 +36,12 @@ Console.WriteLine($"ffmpeg: {ffmpeg}");
 var luts = new HdrLutStore(Path.Combine(Path.GetTempPath(), "aive-preview-bench-luts"), NullLogger<HdrLutStore>.Instance);
 var opens = new List<double>();
 var inner = new FfmpegVideoDecoder(locator, NullLogger<FfmpegVideoDecoder>.Instance, luts: luts);
-var decoder = new TimedDecoder(inner, opens);
+// D085 §3: --decoder <folder of aivedecode.dll> measures the app's decoder inside the process (paused pictures on the GPU, as the app sets it).
+var inProcessFolder = Opt("--decoder");
+using var inProcess = inProcessFolder is null ? null : new AiVideoEditor.Video.InProcess.InProcessVideoDecoder(inner, locator,
+    NullLogger<AiVideoEditor.Video.InProcess.InProcessVideoDecoder>.Instance, new AiVideoEditor.Video.InProcess.InProcessDecoderSettings { Folder = inProcessFolder, MaxIdleDecoders = int.Parse(Opt("--pool") ?? "12") }, luts);
+if (inProcess is not null) Console.WriteLine($"decoder inside the process: {(await inProcess.EnsureLoadedAsync() ? "loaded" : "NOT loaded")}");
+var decoder = new TimedDecoder(inProcess is null ? inner : inProcess, opens);
 
 // --- open: the project file and the snapshot (what the app does before the first decode) -----------------------------------
 var sw = Stopwatch.StartNew();
@@ -134,7 +139,8 @@ if (Run("decoder"))
 }
 
 IReferenceClock clock = new StopwatchReferenceClock();
-var playbackSettings = new PlaybackSettings { Hardware = Opt("--hw") == "off" ? HardwareDecoding.Disabled : HardwareDecoding.Auto };
+var playbackSettings = new PlaybackSettings { Hardware = Opt("--hw") == "off" ? HardwareDecoding.Disabled : HardwareDecoding.Auto,
+    PausedHardware = inProcess is not null && Opt("--hw") != "off" ? HardwareDecoding.Auto : HardwareDecoding.Disabled };
 PlaybackService NewService() => new(decoder, clock, NullLogger<PlaybackService>.Instance, playbackSettings);
 
 // --- seek: a click on the timeline while paused --------------------------------------------------------------------------------
@@ -487,6 +493,7 @@ if (Opt("--libav") is { } libav && only is not null && only.Any(o => o.StartsWit
         }
     }
 }
+{ var me = Process.GetCurrentProcess(); me.Refresh(); Console.WriteLine($"process before a full GC: private memory {me.PrivateMemorySize64 / 1048576} MB"); GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); me.Refresh(); Console.WriteLine($"managed heap {GC.GetTotalMemory(false) / 1048576} MB; in-process cache {inProcess?.CacheBytesPublic() / 1048576} MB"); Console.WriteLine($"process: private memory {me.PrivateMemorySize64 / 1048576} MB, peak working set {me.PeakWorkingSet64 / 1048576} MB"); }
 return 0;
 
 // Pumps Update every few ms (the Preview's tick asks once per frame) until every layer is current; the wait in ms.
@@ -515,6 +522,8 @@ static double Median(IReadOnlyList<double> v)
 /// <summary>Counts and times every decoder open (to its first frame, which OpenAsync reads).</summary>
 static class Ext
 {
+    public static long CacheBytesPublic(this AiVideoEditor.Video.InProcess.InProcessVideoDecoder d) =>
+        (long)typeof(AiVideoEditor.Video.InProcess.InProcessVideoDecoder).GetProperty("Cache", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(d)!.GetType().GetProperty("Bytes")!.GetValue(typeof(AiVideoEditor.Video.InProcess.InProcessVideoDecoder).GetProperty("Cache", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(d))!;
     public static int VideoReaderCountPublic(this PlaybackService s) =>
         (int)(typeof(PlaybackService).GetProperty("VideoReaderCount", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(s)!);
 }

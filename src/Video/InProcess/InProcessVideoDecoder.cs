@@ -1,0 +1,281 @@
+using AiVideoEditor.Core.Common;
+using AiVideoEditor.Core.Interfaces;
+using AiVideoEditor.Core.Playback;
+using Microsoft.Extensions.Logging;
+
+namespace AiVideoEditor.Video.InProcess;
+
+/// <summary>Limits of <see cref="InProcessVideoDecoder"/> (D085 §3).</summary>
+public sealed class InProcessDecoderSettings
+{
+    /// <summary>The folder of <c>aivedecode.dll</c> and its FFmpeg DLLs; null: <c>decoder\</c> beside ffmpeg's <c>bin\</c> (the
+    /// portable build), then ffmpeg's own folder. The environment variable <c>AIVE_DECODER_DIR</c> wins (development).</summary>
+    public string? Folder { get; init; }
+
+    /// <summary>The decoded pictures kept for a second pass and steps back (the owner's Q3: up to ≈ 1 GB).</summary>
+    public long CacheBytes { get; init; } = 1L << 30;
+
+    /// <summary>Open decoders kept for the next seek when no stream uses them: a click into a file whose decoder is open costs
+    /// tens of milliseconds, into one whose decoder must open first ≈ 0.1–0.3 s (its header, the decoder's start). A decoder of
+    /// the graphics card holds ≈ 0.15–0.25 GB of the process's memory (measured on 4K HEVC: 4 idle → 3.5 GB in all, 6 → 3.9 GB,
+    /// 12 → 4.8 GB with the 1 GB cache; D085 §3).</summary>
+    public int MaxIdleDecoders { get; init; } = 6;
+
+    /// <summary>D085 §3 (the owner's Q5): the export's pictures decoded by the graphics card here too — its repacked frames are the
+    /// software decoder's bytes, so the export stays deterministic (on ffmpeg.exe the export keeps decoding in software).</summary>
+    public bool GraphicsCardForExport { get; init; } = true;
+
+    /// <summary>Threads of a software decoder (frame threads cost memory: ≈ 0.4–0.8 GB at 16 for 4K, D085 §1).</summary>
+    public int SoftwareThreads { get; init; } = 8;
+}
+
+/// <summary>
+/// D085 §3 (variant B): <see cref="IVideoDecoder"/> that decodes inside the app through <c>aivedecode</c> — FFmpeg's libraries of
+/// the same sources as <c>ffmpeg.exe</c>, the same graph (<see cref="FfmpegVideoDecoder.FilterGraph"/>), so the same bytes.
+/// <list type="bullet">
+/// <item>Native decoders stay open in a pool (per file, graph and decoding): a seek on an open one costs the decoding from the key
+/// frame, not a new process, a header read and a decoder start.</item>
+/// <item>The first frame of a stream is the last frame at or before the sample point (the contract of
+/// <see cref="IVideoDecoder.OpenAsync"/>); the frames before it are decoded, not filtered.</item>
+/// <item>The pictures delivered are kept in a cache bounded in bytes, with their order: a stream that starts where pictures are
+/// cached serves them without decoding (a second pass, steps back over seen frames).</item>
+/// <item>The graphics card (D3D11VA) decodes when the request allows hardware; its frame is repacked into the software decoder's
+/// format, so the bytes are the same either way (D085 §3).</item>
+/// <item>Whatever it does not take — the background jobs, key frames only, a rotated video — or whenever the library is missing or
+/// fails to open a file, the request goes to <paramref name="fallback"/> (<c>ffmpeg.exe</c>) as it is.</item>
+/// </list>
+/// </summary>
+public sealed class InProcessVideoDecoder : IVideoDecoder, IDisposable
+{
+    private readonly IVideoDecoder _fallback;
+    private readonly IFfmpegLocator _locator;
+    private readonly IHdrLutStore? _luts;
+    private readonly ILogger<InProcessVideoDecoder> _logger;
+    private readonly InProcessDecoderSettings _settings;
+    private readonly FrameCache _cache;
+    private readonly object _gate = new();
+    private readonly LinkedList<(string Key, NativeDecoder Decoder)> _idle = new();
+    private readonly HashSet<string> _refused = new(StringComparer.OrdinalIgnoreCase);
+    private Task<bool>? _loaded;
+    private bool _disposed;
+
+    public InProcessVideoDecoder(IVideoDecoder fallback, IFfmpegLocator locator, ILogger<InProcessVideoDecoder> logger,
+        InProcessDecoderSettings? settings = null, IHdrLutStore? luts = null)
+    {
+        _fallback = fallback;
+        _locator = locator;
+        _logger = logger;
+        _luts = luts;
+        _settings = settings ?? new InProcessDecoderSettings();
+        _cache = new FrameCache(_settings.CacheBytes);
+    }
+
+    /// <summary>Whether the native library is loaded (after the first open, or <see cref="EnsureLoadedAsync"/>).</summary>
+    public bool IsAvailable => _loaded is { IsCompletedSuccessfully: true, Result: true };
+
+    /// <summary>Loads the native library if it is there (once).</summary>
+    public Task<bool> EnsureLoadedAsync(CancellationToken ct = default)
+    {
+        lock (_gate) return _loaded ??= LoadAsync();
+    }
+
+    private async Task<bool> LoadAsync()
+    {
+        foreach (var folder in await CandidateFoldersAsync())
+            if (NativeDecoderLibrary.TryLoad(folder, _logger)) return true;
+        _logger.LogInformation("No in-process decoder found; the Preview decodes through ffmpeg.exe.");
+        return false;
+    }
+
+    private async Task<IEnumerable<string>> CandidateFoldersAsync()
+    {
+        var folders = new List<string>();
+        if (Environment.GetEnvironmentVariable("AIVE_DECODER_DIR") is { Length: > 0 } env) folders.Add(env);
+        if (_settings.Folder is { } configured) folders.Add(configured);
+        try
+        {
+            if (await _locator.GetFfmpegPathAsync(CancellationToken.None) is { } ffmpeg && Path.GetDirectoryName(ffmpeg) is { } bin)
+            {
+                folders.Add(Path.GetFullPath(Path.Combine(bin, "..", "decoder")));
+                folders.Add(bin);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogDebug(ex, "ffmpeg's folder is unknown; the in-process decoder is looked for elsewhere only.");
+        }
+        return folders.Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase);
+    }
+
+    public async Task<IVideoFrameStream> OpenAsync(VideoDecodeRequest request, CancellationToken ct = default)
+    {
+        if (!Takes(request) || !await EnsureLoadedAsync(ct))
+            return await _fallback.OpenAsync(request, ct);
+        bool refused;
+        lock (_gate) refused = _refused.Contains(request.FilePath);
+        if (refused) return await _fallback.OpenAsync(request, ct);
+        if (!File.Exists(request.FilePath))
+            throw new VideoDecodeException(VideoDecodeError.FileNotFound, $"File not found: {request.FilePath}");
+
+        string filters;
+        if (request.Hdr is { } hdr)
+        {
+            if (_luts is null)
+                throw new VideoDecodeException(VideoDecodeError.DecoderFailed, $"'{request.FilePath}' is HDR, but no HDR → SDR conversion is available to decode it.");
+            string lut;
+            try { lut = await _luts.GetLutPathAsync(hdr, ct); }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                throw new VideoDecodeException(VideoDecodeError.DecoderFailed, $"'{request.FilePath}' is HDR, and its HDR → SDR conversion could not be prepared: {ex.Message}", ex);
+            }
+            filters = FfmpegVideoDecoder.FilterGraph(request, lut);
+        }
+        else
+        {
+            filters = FfmpegVideoDecoder.FilterGraph(request, null);
+        }
+
+        var hardware = request.Hardware == HardwareDecoding.Auto || (request.StrictEnd && _settings.GraphicsCardForExport);
+        try
+        {
+            try
+            {
+                return await Task.Run(() => Open(request, filters, hardware, ct), ct);
+            }
+            catch (NativeDecoderException ex) when (hardware)
+            {
+                // The graphics card failed on this file: the in-process decoder in software (the same bytes, D085 §3).
+                _logger.LogWarning("The graphics card could not decode '{Path}' ({Reason}); decoding it in software.", request.FilePath, ex.Message);
+                return await Task.Run(() => Open(request, filters, hardware: false, ct), ct);
+            }
+        }
+        catch (NativeDecoderException ex)
+        {
+            // A file the native decoder can't open (or a rotated one): today's path for it from now on.
+            _logger.LogWarning("The in-process decoder could not decode '{Path}' ({Reason}); it is decoded through ffmpeg.exe.", request.FilePath, ex.Message);
+            lock (_gate) _refused.Add(request.FilePath);
+            return await _fallback.OpenAsync(request, ct);
+        }
+    }
+
+    /// <summary>The requests decoded here: the Preview's and the export's pictures (the background jobs stay on ffmpeg.exe, apart
+    /// from the app's process, and wait for the Preview there — D084 §2 A′).</summary>
+    internal static bool Takes(VideoDecodeRequest request) => !request.Background && !request.KeyframesOnly;
+
+
+    private IVideoFrameStream Open(VideoDecodeRequest request, string filters, bool hardware, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        // The pool's key: the file, the graph and the decoding. The cache's: the file and the graph (D085 §3: the graphics card's
+        // repacked pictures are the software decoder's bytes).
+        var key = $"{request.FilePath}\n{filters}\n{(hardware ? "hw" : "sw")}";
+        var cacheKey = $"{request.FilePath}\n{filters}";
+        NativeDecoder Acquire() => Take(key) ?? Create(request, filters, hardware);
+        var decoder = Acquire();
+        var target = TargetPts(request, decoder);
+        var timeBase = new TimeBase(decoder.TimeBaseNumerator, decoder.TimeBaseDenominator);
+
+        // A cached run of pictures that covers the point: served without decoding (the decoder waits in the pool).
+        if (_cache.StartAt(cacheKey, target) is { } cached)
+        {
+            Return(key, decoder);
+            return new InProcessFrameStream(this, key, cacheKey, Acquire, null, timeBase, cached);
+        }
+
+        try
+        {
+            var stream = new InProcessFrameStream(this, key, cacheKey, Acquire, decoder, timeBase, null);
+            var second = (long)Math.Max(1, Math.Round((double)decoder.TimeBaseDenominator / decoder.TimeBaseNumerator));
+            stream.SeekAndReadFirst(request.FilePath, target, second, 10 * second);
+            return stream;
+        }
+        catch
+        {
+            decoder.Dispose();
+            throw;
+        }
+    }
+
+    private NativeDecoder Create(VideoDecodeRequest request, string filters, bool hardware)
+    {
+        var decoder = NativeDecoder.Open(request.FilePath, filters, hardware, hardware ? 1 : _settings.SoftwareThreads);
+        if (decoder.Rotation != 0)
+        {
+            decoder.Dispose();
+            throw new NativeDecoderException($"a rotated video ({decoder.Rotation}°) is turned by ffmpeg.exe's -autorotate");
+        }
+        if (hardware && !decoder.Hardware)
+            _logger.LogInformation("The graphics card cannot decode '{Path}' here; the in-process decoder decodes it in software.", request.FilePath);
+        return decoder;
+    }
+
+    /// <summary>The last stream timestamp whose frame starts at or before the request's sample point (exact, as
+    /// <see cref="SourceFrameSelector.IsAtOrBefore"/>): Pts·tbN/tbD·10⁷ − start ≤ num/den.</summary>
+    internal static long TargetPts(VideoDecodeRequest request, NativeDecoder decoder) =>
+        TargetPts(request.FirstSamplePoint, request.StartTime, decoder.TimeBaseNumerator, decoder.TimeBaseDenominator);
+
+    internal static long TargetPts(SourceSamplePoint point, MediaTime startTime, long tbNum, long tbDen)
+    {
+        checked
+        {
+            var right = (point.TicksNumerator + (Int128)startTime.Ticks * point.TicksDenominator) * tbDen;
+            var unit = (Int128)tbNum * TimeSpan.TicksPerSecond * point.TicksDenominator;
+            var q = right / unit;
+            if (right % unit != 0 && right < 0) q -= 1;   // floor
+            return q > long.MaxValue ? long.MaxValue : q < long.MinValue ? long.MinValue : (long)q;
+        }
+    }
+
+    private NativeDecoder? Take(string key)
+    {
+        lock (_gate)
+        {
+            for (var node = _idle.First; node is not null; node = node.Next)
+            {
+                if (node.Value.Key != key) continue;
+                _idle.Remove(node);
+                return node.Value.Decoder;
+            }
+            return null;
+        }
+    }
+
+    /// <summary>A stream's decoder back to the pool (the least recently used one beyond the limit closed).</summary>
+    internal void Return(string key, NativeDecoder decoder)
+    {
+        if (decoder.Broken) { decoder.Dispose(); return; }
+        decoder.Trim();   // its frames given back while it waits
+        NativeDecoder? evicted = null;
+        lock (_gate)
+        {
+            if (_disposed) { evicted = decoder; }
+            else
+            {
+                _idle.AddFirst((key, decoder));
+                if (_idle.Count > _settings.MaxIdleDecoders)
+                {
+                    evicted = _idle.Last!.Value.Decoder;
+                    _idle.RemoveLast();
+                }
+            }
+        }
+        evicted?.Dispose();
+    }
+
+    internal FrameCache Cache => _cache;
+
+    /// <summary>Closes the idle decoders (tests; the app's end).</summary>
+    public void Dispose()
+    {
+        List<NativeDecoder> idle;
+        lock (_gate)
+        {
+            _disposed = true;
+            idle = _idle.Select(x => x.Decoder).ToList();
+            _idle.Clear();
+        }
+        foreach (var d in idle) d.Dispose();
+        _cache.Clear();
+    }
+
+}

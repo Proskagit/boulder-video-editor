@@ -50,6 +50,9 @@ def main():
     binaries = []
     for exe in sorted((out / 'bin').glob('*.exe')):
         binaries.append({'file': f'bin/{exe.name}', 'size': exe.stat().st_size, 'sha256': sha256(exe)})
+    # D085 §3: the decoder inside the app — the LGPL decode-only FFmpeg DLLs and aivedecode.dll.
+    for dll in sorted((out / 'decoder').glob('*.dll'), key=lambda f: f.name):
+        binaries.append({'file': f'decoder/{dll.name}', 'size': dll.stat().st_size, 'sha256': sha256(dll)})
 
     manifest = {
         'name': 'AiVideoEditor minimal FFmpeg',

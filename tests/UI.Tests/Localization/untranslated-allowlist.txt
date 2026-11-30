@@ -364,6 +364,12 @@ src/Video/FfmpegVideoDecoder.cs	'{request.FilePath}' has no decodable video fram
 src/Video/FfmpegVideoDecoder.cs	File not found: {request.FilePath}
 src/Video/FfmpegVideoDecoder.cs	No frame at or before {point} in '{request.FilePath}' within a {TimeSpan.FromTicks(maxPreroll).TotalSeconds:0.###} s preroll.
 src/Video/FfmpegVideoDecoder.cs	ffmpeg could not be found.
+src/Video/InProcess/InProcessFrameStream.cs	'{path}' has no decodable video frames.
+src/Video/InProcess/InProcessFrameStream.cs	The in-process decoder failed: {ex.Message}
+src/Video/InProcess/InProcessVideoDecoder.cs	'{request.FilePath}' is HDR, and its HDR → SDR conversion could not be prepared: {ex.Message}
+src/Video/InProcess/InProcessVideoDecoder.cs	'{request.FilePath}' is HDR, but no HDR → SDR conversion is available to decode it.
+src/Video/InProcess/InProcessVideoDecoder.cs	File not found: {request.FilePath}
+src/Video/InProcess/InProcessVideoDecoder.cs	a rotated video ({decoder.Rotation}°) is turned by ffmpeg.exe's -autorotate
 src/Video/FfmpegVideoFrameStream.cs	The video stream ended early after {_delivered} frames: {failure}
 src/Video/FfmpegVideoFrameStream.cs	Unexpected ffmpeg output: {cause.Message}
 src/Video/FfmpegVideoFrameStream.cs	ffmpeg could not be started.
