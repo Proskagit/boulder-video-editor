@@ -65,6 +65,8 @@ public sealed class YieldingDecoderTests
         var activity = new PreviewActivity();
         var inner = new Frames();
         var decoder = new YieldingVideoDecoder(inner, activity);
+        // The Preview stays busy for the whole test (a slow runner may take longer than one touch's hold).
+        using var busy = new Timer(_ => activity.Touch(), null, TimeSpan.Zero, TimeSpan.FromMilliseconds(50));
         activity.Touch();
         using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
 
