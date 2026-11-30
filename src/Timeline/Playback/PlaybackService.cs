@@ -575,10 +575,14 @@ public sealed class PlaybackService : IPlaybackService
         _clock.Pause();
         SetState(PlaybackState.Paused);
         var pipeline = _pipeline;
-        _audioDelay?.Dispose();
-        var audio = _audio;
+        AudioPipeline? audio;
+        lock (_seekGate)   // a delayed audio build (PausedAudioDelay) either ran already or never will
+        {
+            _audioDelay?.Dispose();
+            audio = _audio;
+            _audio = null;
+        }
         _pipeline = null;
-        _audio = null;
         if (pipeline is not null) await pipeline.DisposeAsync();
         if (audio is not null) await audio.DisposeAsync();
         await Task.WhenAll(_retiring);

@@ -29,8 +29,8 @@ public sealed class InProcessDecoderSettings
     public int CachedFramesPerStream { get; init; } = 120;
 
     /// <summary>D085 §3: the export's pictures decoded by the graphics card here too (its repacked frames are the software decoder's
-    /// bytes). Off since D085 §5: inside the app the processor decodes the export faster (export-bench 4k 35.8 vs 36.8 fps, 4k-1080
-    /// 114 vs 88 fps, the same MP4); the export's encoder stays on the card (NVENC).</summary>
+    /// bytes). Off since D085 §6 (pending the owner's word on Q5): export-bench — 4k the card 36.8 fps, the processor 35.8 (even);
+    /// 4k → 1080 the processor 114 fps, the card 88; the same MP4 either way; the export's encoder stays on the card (NVENC).</summary>
     public bool GraphicsCardForExport { get; init; }
 
     /// <summary>Threads of a software decoder (frame threads cost memory: ≈ 0.4–0.8 GB at 16 for 4K, D085 §1).</summary>

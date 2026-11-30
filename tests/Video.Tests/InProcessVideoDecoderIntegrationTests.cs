@@ -208,7 +208,13 @@ public class InProcessVideoDecoderIntegrationTests
             };
             using var decoder = InProcessTools.New();
             DecodedFrame mine, theirs;
-            await using (var s = await decoder.OpenAsync(request)) mine = (await s.ReadFrameAsync())!;
+            var created = decoder.DecoderCounts.Created;
+            await using (var s = await decoder.OpenAsync(request))
+            {
+                Assert.IsType<InProcessFrameStream>(s);                       // decoded inside the app, not handed to ffmpeg.exe
+                mine = (await s.ReadFrameAsync())!;
+            }
+            Assert.True(decoder.DecoderCounts.Created > created);
             await using (var s = await new FfmpegVideoDecoder(FfmpegTools.FfmpegLocator, NullLogger<FfmpegVideoDecoder>.Instance).OpenAsync(request))
                 theirs = (await s.ReadFrameAsync())!;
             Assert.Equal((theirs.Width, theirs.Height), (mine.Width, mine.Height));
