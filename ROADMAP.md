@@ -647,6 +647,10 @@ tracking task. Sketch: `docs/DEVELOPMENT_PLAN.md`, "Future ideas (not phases)".
 
 ## Follow-ups and backlog
 
+- **FU-HL.1 — the moments' development (the product owner, 2026-11-30; D082 §6–§7)** — *Backlog.* The gym: a better rule than «someone
+  in the centre» (the climber's own track and the lift-off / fall of D078, other people's climbs apart), the gym mode detected without a
+  FIT; the trips: more finished trips to learn the owner's taste (2 are too few), the moments' list with previews (Q1 В); reading the
+  marks an Insta360 file carries (its trailer's «Anchors», a sample with marks needed); 360° footage.
 - **FU-TL.1 — the owner's remarks on v1.15.x, after Phase 63 (the product owner, 2026-11-30)** — *Backlog, taken up after the highlights phase; not critical.* (a) A clip's speed changed on the magnetic main track does not close the gap: the clips to the right stay where they were. (b) After «Обрезать слева» (Q) the playhead stays where it was — it should move to the cut; the same after deleting a piece or a clip. (c) The Media Browser's scroll bar cannot be dragged up: a press on it starts the rubber-band selection of the clips instead (the owner, 2026-11-30).
 - **FU-PV.1 — the Preview's frame assembled on the graphics card (the product owner, 2026-11-29; D081 §1 (c), §5)** — *Future /
   Backlog.* Decoded frames kept as Direct3D 11 textures (FFmpeg's libraries in the app), the HDR LUT, the colour and the crop in
@@ -695,7 +699,7 @@ the page restructured). Other ideas (Shorts per route, comparing attempts, beta 
 
 **The owner's priorities after v1.15.0 (2026-11-29):** 1) universal highlight detection — **Phase 63**; 2) the Preview's frame on the graphics card (FU-PV.1); 3) Shorts per route — a concept first, then the owner's decision; 4) comparing the attempts of one route. **The WASTED template is dropped for good** (not in the plan, not in the backlog, not to be re-proposed). Everything else stays in the backlog.
 
-**Phase 63 / D082 (2026-11-30) — the moments on the timeline — implemented, amendment 1 (the gym: the climbing in the centre of the frame), the owner's manual check open:** in a gym session (a FIT attached) the moments are every stretch where someone climbs in the centre of the frame; «Моменты ▾ → Найти моменты» finds one or two best pieces of every other clip in the background (key frames, the people model, the sound; ≈ 2 min per hour of 4K); amber strips on the clips; «Оставить только моменты» / «Удалить клипы без моментов» in one Undo step. No new model, `project.json` v30 unchanged. Manual plan: `docs/PHASE63_MANUAL_TEST_PLAN.md`.
+**Phase 63 / D082 (2026-11-30) — the moments on the timeline — implemented with amendments 1–2 (the gym: the climbing in the centre of the frame, a switch without a FIT); closed for now by the owner (development → FU-HL.1), waiting for his merge of PR #95:** in a gym session (a FIT attached) the moments are every stretch where someone climbs in the centre of the frame; «Моменты ▾ → Найти моменты» finds one or two best pieces of every other clip in the background (key frames, the people model, the sound; ≈ 2 min per hour of 4K); amber strips on the clips; «Оставить только моменты» / «Удалить клипы без моментов» in one Undo step. No new model, `project.json` v30 unchanged. Manual plan: `docs/PHASE63_MANUAL_TEST_PLAN.md`.
 
 **Phase 63 (2026-11-29) — universal highlight detection: concept and research** on `feat/phase-63-highlights` (from `main` `a660e98`): the editor finds the bright, interesting moments of a long video (a training, a trip, a walk, ordinary phone / action-camera footage) and proposes them, locally, in the gym and outside it. Step 0: Phase 62 accepted, v1.15.0, the priorities above. No product code until the owner's decision (D082); prototypes only in `C:\BoulderHighlightLab`. Concept and research plan: `docs/HIGHLIGHTS_CONCEPT.md`.
 

@@ -197,6 +197,16 @@
           </StackPanel>
         </MenuItem.Header>
       </MenuItem>
+      <!-- D082 amendment 2: the gym mode — on by itself with a FIT; switch it for a gym day without the watch. -->
+      <MenuItem x:Name="GymMomentsItem" ToggleType="CheckBox" IsChecked="{Binding IsGymMomentsMode, Mode=TwoWay}" StaysOpenOnClick="False">
+        <MenuItem.Header>
+          <StackPanel Spacing="1">
+            <TextBlock Text="{x:Static l:Strings.Moments_GymMode}" FontWeight="SemiBold"/>
+            <TextBlock Text="{x:Static l:Strings.Moments_GymMode_Desc}" FontSize="{DynamicResource FontSizeCaption}" Foreground="{DynamicResource TextMutedBrush}"/>
+          </StackPanel>
+        </MenuItem.Header>
+      </MenuItem>
+      <Separator/>
       <MenuItem x:Name="KeepMomentsItem" Command="{Binding KeepOnlyMomentsCommand}">
         <MenuItem.Header>
           <StackPanel Spacing="1">

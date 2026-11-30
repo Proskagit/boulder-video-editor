@@ -116,6 +116,35 @@ public sealed class MomentsUiTests
     }
 
     [Fact]
+    public async Task The_gym_mode_can_be_switched_on_without_a_FIT_and_resets_with_another_project()
+    {
+        var asset = AddAsset("climb.mp4", 20);
+        Assert.True(_edit.AddClip(asset.Id).Success);
+        var highlights = new HighlightsCoordinator(_projects, new HighlightsCoordinatorTests.Decoder(), new HighlightsCoordinatorTests.NoSound(),
+            _status, new HighlightsCoordinatorTests.Vision(), new HighlightsCoordinatorTests.Cache());
+        var timeline = new TimelineViewModel(_projects, _edit, _status, NullLogger<TimelineViewModel>.Instance, highlights: highlights);
+        _projects.NotifyTimelineChanged();
+        timeline.FindMomentsCommand.Execute(null);
+        await highlights.Idle;
+        TimelineClipViewModel Vm() => timeline.Tracks.SelectMany(t => t.Clips).Single(c => c.Clip is VideoClip);
+        Assert.False(timeline.IsGymMomentsMode);                                  // no FIT: the best pieces
+        Assert.False(Assert.Single(Vm().HighlightSegments).IsClimbing);
+
+        var changed = new List<string?>();
+        timeline.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        timeline.IsGymMomentsMode = true;                                         // the owner's gym day without the watch
+        Assert.Contains(nameof(TimelineViewModel.IsGymMomentsMode), changed);
+        Assert.True(Assert.Single(Vm().HighlightSegments).IsClimbing);            // no edit needed
+        Assert.Equal(HighlightKind.Climbing, timeline.CurrentMoments().Values.Single().Single().Kind);
+
+        timeline.IsGymMomentsMode = false;
+        Assert.False(Assert.Single(Vm().HighlightSegments).IsClimbing);
+        timeline.IsGymMomentsMode = true;
+        _projects.CreateNew("other");                                             // another project starts by its FIT again
+        Assert.False(timeline.IsGymMomentsMode);
+    }
+
+    [Fact]
     public async Task The_FIT_areas_stay_with_their_pieces_when_a_gym_clip_is_cut()
     {
         var asset = AddAsset("climb.mp4", 120);

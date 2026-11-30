@@ -49,6 +49,7 @@ public sealed class HighlightsCoordinator : IDisposable
         _logger = (ILogger?)logger ?? NullLogger.Instance;
         projects.ProjectChanged += (_, _) =>
         {
+            _gymOverride = null;   // another project: the gym mode by its FIT again
             _queue.Clear();
             _running?.Cancel.Cancel();
             Recompute();
@@ -59,9 +60,25 @@ public sealed class HighlightsCoordinator : IDisposable
     private IReadOnlyDictionary<Guid, ImmutableArray<HighlightMoment>> _best = new Dictionary<Guid, ImmutableArray<HighlightMoment>>();
     private IReadOnlyDictionary<Guid, ImmutableArray<HighlightMoment>> _climbing = new Dictionary<Guid, ImmutableArray<HighlightMoment>>();
 
-    /// <summary>The moments of the current project's analysed video files (by asset): in a gym session (a usable FIT training, D082
-    /// amendment 1) the climbing in the centre of the frame, else the best pieces scored together.</summary>
-    public IReadOnlyDictionary<Guid, ImmutableArray<HighlightMoment>> Moments => ClipMoments.IsGym(_projects.Current) ? _climbing : _best;
+    private bool? _gymOverride;
+
+    /// <summary>D082 amendment 2: the gym mode — by default a project with a FIT training attached (amendment 1); the user may switch it
+    /// for the session (a gym day without the watch, or a FIT project that is not one). Not stored in the project; another project starts
+    /// by its FIT again.</summary>
+    public bool IsGymMode
+    {
+        get => _gymOverride ?? ClipMoments.IsGym(_projects.Current);
+        set
+        {
+            if (value == IsGymMode) return;
+            _gymOverride = value;
+            MomentsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>The moments of the current project's analysed video files (by asset): in the gym mode the climbing in the centre of the
+    /// frame (amendment 1), else the best pieces scored together.</summary>
+    public IReadOnlyDictionary<Guid, ImmutableArray<HighlightMoment>> Moments => IsGymMode ? _climbing : _best;
 
     /// <summary>The moments changed (a file analysed, another project).</summary>
     public event EventHandler? MomentsChanged;

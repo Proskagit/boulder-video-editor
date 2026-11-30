@@ -12885,7 +12885,7 @@ the Preview's bound; a Preview zoom beyond the window; any change of the export'
 
 ## D082 — Phase 63: the moments on the timeline — the FIT's attempts in the gym, the best pieces of the other clips *(set by the owner on 2026-11-30)*
 
-**Status: the scope set by the product owner on 2026-11-30 (variant Б after the research); implemented 2026-11-30 — waiting for the owner's manual check** on
+**Status: the scope set by the product owner on 2026-11-30 (variant Б after the research); implemented 2026-11-30 with amendments 1–2; closed for now by the owner on 2026-11-30 (its development: backlog FU-HL.1) — waiting for the owner's merge** on
 `feat/phase-63-highlights` (from `main` `a660e98`, `main` `834526e` merged in). The research (concept, stages 0–2, the competitors, the
 models and their licences): `docs/HIGHLIGHTS_CONCEPT.md` and the lab `C:\BoulderHighlightLab\universal` (`STAGE0.md`–`STAGE2.md`).
 **No format change** (`project.json` v30): the moments are derived from the video and the FIT, never stored, never an Undo step.
@@ -12981,6 +12981,19 @@ someone climbs in the centre of the frame** — the gaps are where nobody climbs
   highlight timestamps — the layout is public in telemetry-parser (Apache-2.0, `src/insta360`). The owner's X5 files of 25.04 have the
   record, empty (types 1, 2, 3, 4, 16, 17, 18, no marks). Reading them as a third kind of moment needs a sample with marks (to learn the
   types and the time unit); proposed as a follow-up, the 360° files stay in the backlog.
+
+### 7. Amendment 2 — the gym mode is a switch; the phase is closed for now (the owner, 2026-11-30)
+
+The owner's test project «Тест хайлайтов» (the raw footage of 25.11, **no FIT attached**, seven «VHS» templates over the wrong strips):
+all seven sat on the best pieces (1–2 per file) — without a FIT the project was not a gym session, so the climbing rule never ran. The
+same files by the climbing rule: 40 stretches, 24 % of the footage, none of the seven marks touched (the lab tool over the product's path).
+- **«Скалодром: лазание в центре кадра»** — a check item in «Моменты ▾» (`TimelineViewModel.IsGymMomentsMode` →
+  `HighlightsCoordinator.IsGymMode`): on by itself with a FIT (amendment 1), the user switches it for a gym day without the watch (or
+  off); the strips and both edits follow at once (the same analysis holds both rules). The session's choice: not in `project.json`;
+  another project starts by its FIT again.
+- **The camera's highlights (Insta360 X5):** the owner no longer has the camera; the detection runs on the camera / phone with closed,
+  encrypted models — not portable. Only reading the marks a file already carries stays possible (§6).
+- **The phase is closed for now** (the owner): the gym and the trips as they are; their development is backlog FU-HL.1.
 
 ### 5. Out of scope
 

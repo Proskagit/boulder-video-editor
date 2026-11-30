@@ -4434,4 +4434,10 @@
   <data name="Moments_LockedSkipped" xml:space="preserve">
     <value>(на заблокированных дорожках пропущено клипов: {0})</value>
   </data>
+  <data name="Moments_GymMode" xml:space="preserve">
+    <value>Скалодром: лазание в центре кадра</value>
+  </data>
+  <data name="Moments_GymMode_Desc" xml:space="preserve">
+    <value>Включается само, если есть FIT; включите для тренировки без часов</value>
+  </data>
 </root>

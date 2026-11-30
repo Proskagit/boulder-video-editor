@@ -36,7 +36,24 @@ public sealed partial class TimelineViewModel
         }
     }
 
-    private void OnMomentsChanged(object? sender, EventArgs e) => RefreshHighlightStrips();
+    private void OnMomentsChanged(object? sender, EventArgs e)
+    {
+        RefreshHighlightStrips();
+        OnPropertyChanged(nameof(IsGymMomentsMode));
+    }
+
+    /// <summary>D082 amendment 2: «Скалодром: лазание в центре кадра» in the «Моменты» menu — on by itself with a FIT, the user may
+    /// switch it (the session's choice).</summary>
+    public bool IsGymMomentsMode
+    {
+        get => _highlights?.IsGymMode ?? ClipMoments.IsGym(_projectService.Current);
+        set
+        {
+            if (_highlights is null || value == _highlights.IsGymMode) return;
+            _highlights.IsGymMode = value;
+            OnPropertyChanged();
+        }
+    }
 
     /// <summary>Every video clip's moments now (the found moments mapped into the clips).</summary>
     public IReadOnlyDictionary<Guid, ImmutableArray<ClipMoment>> CurrentMoments() =>
@@ -57,6 +74,7 @@ public sealed partial class TimelineViewModel
                 }
             vm.HighlightSegments = segments;
         }
+        OnPropertyChanged(nameof(IsGymMomentsMode));   // a FIT attached or removed changes the default mode (the timeline refresh)
     }
 
     private string TipOf(ClipMoment m)

@@ -4430,4 +4430,10 @@ Everything else works without the models. They can also be installed later: «Se
   <data name="Moments_LockedSkipped" xml:space="preserve">
     <value>(clips on locked tracks left: {0})</value>
   </data>
+  <data name="Moments_GymMode" xml:space="preserve">
+    <value>Gym: climbing in the centre of the frame</value>
+  </data>
+  <data name="Moments_GymMode_Desc" xml:space="preserve">
+    <value>On by itself with a FIT; switch it on for a gym day without the watch</value>
+  </data>
 </root>
