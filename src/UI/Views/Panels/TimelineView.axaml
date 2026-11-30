@@ -189,7 +189,8 @@
     </MenuFlyout>
     <!-- D082 §4: the moments — find them (the selected video clips, else all), keep only them, delete the clips without them. -->
     <MenuFlyout x:Key="MomentsMenu" Placement="BottomEdgeAlignedLeft">
-      <MenuItem x:Name="FindMomentsItem" Command="{Binding FindMomentsCommand}">
+      <!-- D084 §1 (d): two items that act at once — the ordinary video's best pieces, the gym's climbing in the centre of the frame. -->
+      <MenuItem x:Name="FindMomentsItem" Command="{Binding FindMomentsCommand}" CommandParameter="Normal">
         <MenuItem.Header>
           <StackPanel Spacing="1">
             <TextBlock Text="{x:Static l:Strings.Moments_Find}" FontWeight="SemiBold"/>
@@ -197,12 +198,11 @@
           </StackPanel>
         </MenuItem.Header>
       </MenuItem>
-      <!-- D082 amendment 2: the gym mode — on by itself with a FIT; switch it for a gym day without the watch. -->
-      <MenuItem x:Name="GymMomentsItem" ToggleType="CheckBox" IsChecked="{Binding IsGymMomentsMode, Mode=TwoWay}" StaysOpenOnClick="False">
+      <MenuItem x:Name="FindGymMomentsItem" Command="{Binding FindMomentsCommand}" CommandParameter="Gym">
         <MenuItem.Header>
           <StackPanel Spacing="1">
-            <TextBlock Text="{x:Static l:Strings.Moments_GymMode}" FontWeight="SemiBold"/>
-            <TextBlock Text="{x:Static l:Strings.Moments_GymMode_Desc}" FontSize="{DynamicResource FontSizeCaption}" Foreground="{DynamicResource TextMutedBrush}"/>
+            <TextBlock Text="{x:Static l:Strings.Moments_FindGym}" FontWeight="SemiBold"/>
+            <TextBlock Text="{x:Static l:Strings.Moments_FindGym_Desc}" FontSize="{DynamicResource FontSizeCaption}" Foreground="{DynamicResource TextMutedBrush}"/>
           </StackPanel>
         </MenuItem.Header>
       </MenuItem>

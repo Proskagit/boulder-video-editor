@@ -12885,7 +12885,7 @@ the Preview's bound; a Preview zoom beyond the window; any change of the export'
 
 ## D082 — Phase 63: the moments on the timeline — the FIT's attempts in the gym, the best pieces of the other clips *(set by the owner on 2026-11-30)*
 
-**Status: the scope set by the product owner on 2026-11-30 (variant Б after the research); implemented 2026-11-30 with amendments 1–2; closed for now by the owner on 2026-11-30 (its development: backlog FU-HL.1) — waiting for the owner's merge** on
+**Status: the scope set by the product owner on 2026-11-30 (variant Б after the research); implemented 2026-11-30 with amendments 1–2; closed for now by the owner on 2026-11-30 (its development: backlog FU-HL.1); accepted by the owner on 2026-11-30** (PR #95 merged, `ae37cb1`; recorded in Step 0 of Phase 64) on
 `feat/phase-63-highlights` (from `main` `a660e98`, `main` `834526e` merged in). The research (concept, stages 0–2, the competitors, the
 models and their licences): `docs/HIGHLIGHTS_CONCEPT.md` and the lab `C:\BoulderHighlightLab\universal` (`STAGE0.md`–`STAGE2.md`).
 **No format change** (`project.json` v30): the moments are derived from the video and the FIT, never stored, never an Undo step.
@@ -13111,3 +13111,38 @@ change by hand. So:
 
 A pop-up of the markers' buttons, other changes of the headers; pruning the in-memory results of unused sound settings; anything of
 Phase 63 (D082).
+
+## D084 — Phase 64: the owner's backlog fixes FU-TL.1; then the Preview's speed (FU-PV.1) after measurements *(set by the owner on 2026-11-30)*
+
+**Status: Step 0 and §1 implemented 2026-11-30; §2 (the Preview's speed) — measurements and options, waiting for the owner's
+answers** on `feat/phase-64-preview-speed` (from `main` `ae37cb1`). **No format change** (`project.json` v30; the user's settings
+unchanged). Manual plan: `docs/PHASE64_MANUAL_TEST_PLAN.md`.
+
+### 0. Step 0 — Phase 63 accepted
+
+The owner closed Phase 63 (D082 with amendments 1–2) and merged PR #95 (`ae37cb1`) on 2026-11-30 — D082's status, DEVELOPMENT_PLAN,
+ROADMAP, progress.
+
+### 1. The backlog fixes FU-TL.1 (a)–(d) (the owner's remarks on v1.15.x)
+
+- **(a) A clip's speed on the magnetic main track** (D022, D069 §6). The speed change planned the magnet's moves of the clips after it
+  but built its Undo step from the clip alone — the other clips stayed and the gap remained. Now on the magnetic main track every clip
+  that starts at or after the changed clip's end moves by the change of its length — closer when it got faster, further when slower
+  (the clips after it never stop a slower clip any more there); their linked sound, the other video tracks' clips starting inside them
+  and the anchored templates follow by the magnet's rules (a gap the magnet still had before the clip closes with it; the step holds every clip's final place); everything in one Undo step, merged with the speed field's next steps as
+  before. Without the magnet nothing changes (a faster clip leaves its gap; a slower one is refused by its neighbour).
+- **(b) The playhead after a cut.** «Обрезать слева» (Q) on the magnetic main track: the magnet moves the trimmed clip back to its old
+  start, so the playhead goes there (the frame that was under it; only when the magnet moved it, then to the new cut even if a dissolve stopped the trim short; off the magnetic main track a stopped trim leaves the playhead) — with a seek; elsewhere a plain Q leaves the playhead where it
+  stands (it already is the cut). Delete and Ripple Delete of clips: the playhead goes to where the deleted clips began (the earliest
+  one). Session state, not part of the Undo step; a refused edit leaves the playhead. Shift+Q keeps D030 §5 Q5.
+- **(c) The Media Browser's scroll bar** started the rubber band (D067 §1): its thumb and track lie inside the list and were taken for a
+  blank place. A press inside a `ScrollBar` is now the bar's.
+- **(d) «Моменты ▾»**: the check item «Скалодром: лазание в центре кадра» (D082 amendment 2) is replaced by two items that act at once —
+  «Найти моменты (обычное видео)» (the best pieces) and «Найти моменты на скалодроме (лазание в центре кадра)»; each sets the mode and
+  starts the search (a file analysed already shows its strips at once — the analysis is shared). The clip's context menu has both. The
+  default when a project opens is kept: a FIT attached — the gym's moments, else the best pieces; the item the user picks holds for the
+  session (not stored in the project; another project starts by its FIT again).
+
+### Out of scope (§1)
+
+Other speed / trim rules (a speed set on the linked sound of a main track video keeps D022's rule: faster closes up by the magnet, slower is refused by the next clip); a playhead rule for the moments' edits; the moments' development (FU-HL.1).

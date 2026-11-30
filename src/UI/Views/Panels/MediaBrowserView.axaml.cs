@@ -2,6 +2,7 @@ using AiVideoEditor.UI.Common;
 using AiVideoEditor.UI.ViewModels.Panels;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
@@ -229,11 +230,13 @@ public partial class MediaBrowserView : UserControl
     }
 
     /// <summary>A place of the list that is not a file's picture, text or button: the list's empty part, or a row's blank
-    /// part (the row's own background beside its content).</summary>
-    private static bool IsBlank(object? source)
+    /// part (the row's own background beside its content). Never the list's scroll bar (D084 §1 (c): its
+    /// thumb and track lie inside the ListBox and were taken for a blank place, so the bar could not be dragged).</summary>
+    internal static bool IsBlank(object? source)
     {
         for (var element = source as Visual; element is not null; element = element.GetVisualParent())
         {
+            if (element is ScrollBar) return false;
             if (element is ListBoxItem) return true;
             if (element is StackPanel or Button or Image or TextBlock) return false;
             if (element is ListBox) return true;

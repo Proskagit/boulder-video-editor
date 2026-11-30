@@ -168,9 +168,21 @@ public sealed partial class TimelineViewModel
             return;
         }
 
+        var cut = DeletedClipsStart();
         var result = _edit.DeleteClips(_selection.ToList());
         if (result.Success) ClearSelection();
+        if (result.Success && result.ClipIds.Count > 0 && cut is { } at) SetPlayhead(at);   // D084 §1 (b): to the deletion's place
         Report(result);
+    }
+
+    /// <summary>D084 §1 (b): where the selected clips begin — the place of a deletion, where the playhead goes after it (session
+    /// state, not part of the Undo step). Null with nothing selected.</summary>
+    private MediaTime? DeletedClipsStart()
+    {
+        var ids = _selection.ToHashSet();
+        var starts = Sequence.VideoTracks.Concat(Sequence.AudioTracks).SelectMany(t => t.Clips)
+            .Where(c => ids.Contains(c.Id)).Select(c => c.TimelineStart).ToList();
+        return starts.Count == 0 ? null : starts.Min();
     }
 
     /// <summary>Raised by <see cref="OpenTransitionMenuCommand"/> for two clips of a video track: the view shows the menu
@@ -275,8 +287,10 @@ public sealed partial class TimelineViewModel
     [RelayCommand(CanExecute = nameof(CanRippleDelete))]
     private void RippleDelete()
     {
+        var cut = DeletedClipsStart();
         var result = _edit.RippleDeleteClips(_selection.ToList());
         if (result.Success) ClearSelection();
+        if (result.Success && result.ClipIds.Count > 0 && cut is { } at) SetPlayhead(at);   // D084 §1 (b)
         Report(result, successMessage: result.ClipIds.Count == 1 ? Strings.RippleDelete_One : Plural.Format(result.ClipIds.Count, Strings.RippleDelete_Many));
     }
 

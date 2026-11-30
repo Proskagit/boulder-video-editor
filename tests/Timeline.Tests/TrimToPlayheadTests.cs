@@ -354,6 +354,18 @@ public class TrimToPlayheadTests
     }
 
     [Fact]
+    public void A_plain_trim_of_the_start_stopped_by_a_dissolve_leaves_the_playhead()   // D084 §1 (b), review finding 2
+    {
+        var (f, a, _, _, _) = Dissolved();
+
+        var start = Trim(f, ClipEdge.Start, 95, false, a);                                   // A keeps the dissolve's 10 frames
+
+        Ok(start);
+        Assert.Equal((90L, 100L), Frames(f, a));
+        Assert.Null(start.Playhead);
+    }
+
+    [Fact]
     public void A_ripple_trim_of_a_cut_edge_stops_where_the_dissolve_needs_the_clip_and_says_so()
     {
         var (f, a, b, c, dissolve) = Dissolved();
