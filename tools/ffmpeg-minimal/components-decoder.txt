@@ -37,9 +37,7 @@ parser png
 parser webp
 parser bmp
 
-# The picture's graph (FfmpegVideoDecoder.FilterGraph) and the graph's ends.
-filter buffer
-filter buffersink
+# The picture's graph (FfmpegVideoDecoder.FilterGraph); the graph's ends (buffer, buffersink) are part of libavfilter itself.
 filter scale
 filter format
 filter zscale
