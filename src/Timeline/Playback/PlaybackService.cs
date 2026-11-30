@@ -162,6 +162,12 @@ public sealed class PlaybackService : IPlaybackService
         StartAudio();
         _clock.Start();
         SetState(PlaybackState.Playing);
+        if (_pipeline is { } pipeline)
+        {
+            pipeline.Playing = true;   // D084 §2: its next readers decode as playing
+            // The paused readers (software) hand over to playing ones opened ahead; they show the frames until then.
+            if (pipeline.NeedsPlayingDecoders && _pendingSeek is null) Restart(Position, reanchor: false);
+        }
     }
 
     public void Pause()
@@ -170,6 +176,7 @@ public sealed class PlaybackService : IPlaybackService
         StopAudio();
         _clock.Pause();          // the last position the device reported as played
         SetState(PlaybackState.Paused);
+        if (_pipeline is { } pipeline) pipeline.Playing = false;
         RestartAudio(Position, reuse: false);
     }
 
@@ -410,10 +417,17 @@ public sealed class PlaybackService : IPlaybackService
 
         var old = _pipeline;
         Volatile.Write(ref _pictureSnapshotVersion, snapshot.SnapshotVersion);
-        var rate = GridFor(snapshot, position);
+        // D084 §2 (A): a rebuild at the same position keeps the grid it runs on — the pause after playing stands between the project's
+        // frames, and D057 §3.14's navigation grid (for a seek there) would restart every decoder for the same picture.
+        var grid = GridFor(snapshot, position);
+        var rate = !reanchor && old is not null && old.Rate == snapshot.FrameRate ? old.Rate : grid;
         var startFrame = Math.Max(0, Math.Min(position.ToFrameFloor(rate),
             FrameMath.CeilingFrame(snapshot.Duration, rate) - 1));
-        _pipeline = new VideoPipeline(snapshot, generation, startFrame, _decoder, _settings, _logger, rate);
+        // D084 §2 (A): a rebuild at the same position (no re-anchoring: an edit, the Preview's size, the transport) keeps the decoders
+        // that still decode the same frames; a seek starts afresh.
+        var lead = State == PlaybackState.Playing ? MediaTime.FromTimeSpan(_settings.HandoverLead).ToFrameFloor(rate) : 0;
+        _pipeline = new VideoPipeline(snapshot, generation, startFrame, _decoder, _settings, _logger, rate, reanchor ? null : old, lead,
+            State == PlaybackState.Playing);
         _settled = false;
         if (old is not null) Retire(old);
 

@@ -20,7 +20,7 @@ public sealed class PlaybackServiceTests : IAsyncLifetime
     private long _version;
 
     public PlaybackServiceTests() =>
-        _service = new PlaybackService(_decoder, _clock, NullLogger<PlaybackService>.Instance, new PlaybackSettings { BufferFrames = 4 });
+        _service = new PlaybackService(_decoder, _clock, NullLogger<PlaybackService>.Instance, new PlaybackSettings { BufferFrames = 4, PausedHardware = HardwareDecoding.Auto });   // the hardware fallback's tests open paused
 
     public Task InitializeAsync() => Task.CompletedTask;
     public async Task DisposeAsync() => await _service.DisposeAsync();

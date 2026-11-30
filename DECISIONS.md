@@ -13158,4 +13158,4 @@ are covered by the prefetch. **Options:** A — keep the decoders (only the chan
 seek's first frame in software; 4–6 days, no dependency, the same bytes); A′ — the analyses yield to the Preview (1 day); B — a
 decoder inside the app (an LGPL decode-only FFmpeg build, seek ≈ 0.15–0.3 s; 8–12 days, + 15–20 MB); C — the frame on the GPU
 (15–25 days, + 30–35 MB, the Preview drawn by other code than the export). The recommendation: A + A′ first; B if a seek still feels
-slow; C stays in the backlog. **Waiting for the owner's answers; no product code of §2 before them.**
+slow; C stays in the backlog. **The owner's answers (2026-11-30):** Q1 — A + A′ now, B decided after trying them, C not worth it (stays in the backlog); Q2 — yes, the pause shows the frame at once and sharpens it in the background; Q3 — yes, a followed clip may start playing a little softer or with a few dropped frames while the faster decoder takes over; Q4 — yes, the analyses slow down / wait while the Preview plays or seeks; Q5 — the version stays 1.17 (no GPU renderer, no jump to 2.0).

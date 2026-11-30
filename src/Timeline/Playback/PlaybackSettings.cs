@@ -7,12 +7,22 @@ public sealed class PlaybackSettings
     /// <summary>Decoded frames kept ahead per clip.</summary>
     public int BufferFrames { get; init; } = 8;
 
+    /// <summary>D084 §2 (A): while playing, how far ahead a clip's new decoder starts when its size changes (a followed clip at the
+    /// start of playing): a decoder opens in ≈ 0.5–1 s (two at once, beside the old ones: up to 1.8 s measured), the old one shows the
+    /// frames until then.</summary>
+    public TimeSpan HandoverLead { get; init; } = TimeSpan.FromSeconds(1.5);
+
     /// <summary>How long before a picture change the next clip starts decoding.</summary>
     public TimeSpan PrefetchWindow { get; init; } = TimeSpan.FromSeconds(1);
 
     public int MaxWidth { get; init; } = 1280;
     public int MaxHeight { get; init; } = 720;
     public HardwareDecoding Hardware { get; init; } = HardwareDecoding.Auto;
+
+    /// <summary>D084 §2 (A): the decoding of a picture opened while paused (a click, a seek, an edit's new clip): software by default —
+    /// a hardware decoder's context costs 50–180 ms per open (measured: a paused seek 672 → 562 ms). Playing starts hardware
+    /// decoders ahead (<see cref="HandoverLead"/>) while the paused ones stand in.</summary>
+    public HardwareDecoding PausedHardware { get; init; } = HardwareDecoding.Disabled;
 
     /// <summary>Decoded audio kept ahead per clip.</summary>
     public TimeSpan AudioBuffer { get; init; } = TimeSpan.FromSeconds(1);

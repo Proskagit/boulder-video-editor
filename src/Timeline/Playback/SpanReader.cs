@@ -40,8 +40,9 @@ internal sealed class SpanReader : IAsyncDisposable
     private long _lastRequestedFrame;
 
     public SpanReader(PictureSpan span, PlaybackAsset asset, FrameRate rate, long firstFrame,
-        IVideoDecoder decoder, PlaybackSettings settings, ILogger logger)
+        IVideoDecoder decoder, PlaybackSettings settings, ILogger logger, HardwareDecoding? hardware = null)
     {
+        Hardware = hardware ?? settings.Hardware;
         Span = span;
         _asset = asset;
         _rate = rate;
@@ -50,10 +51,28 @@ internal sealed class SpanReader : IAsyncDisposable
         _logger = logger;
         _space = new SemaphoreSlim(Math.Max(2, settings.BufferFrames));
         _lastRequestedFrame = firstFrame;
+        FirstFrame = firstFrame;
         _task = Task.Run(() => RunAsync(firstFrame));
     }
 
     public PictureSpan Span { get; }
+
+    /// <summary>The timeline frame its decoding starts at: earlier frames are not its own (D084 §2: a reader opened ahead of the
+    /// playhead while a stand-in shows the frames before).</summary>
+    internal long FirstFrame { get; }
+
+    /// <summary>The decoding it was opened with (a mid-stream hardware failure still falls back to software).</summary>
+    internal HardwareDecoding Hardware { get; }
+
+    /// <summary>The asset as this reader decodes it (its file, HDR conversion and bound).</summary>
+    internal PlaybackAsset Asset => _asset;
+
+    /// <summary>The grid its frames are counted on.</summary>
+    internal FrameRate Rate => _rate;
+
+    /// <summary>The timeline frame last asked for (the start frame before that): frames before it are released, so the reader can
+    /// only serve this frame or later ones (D084 §2: whether a rebuilt pipeline may take it over).</summary>
+    internal long LastRequestedFrame => Interlocked.Read(ref _lastRequestedFrame);
 
     /// <summary>Raised on a background thread whenever new data (frame, end, error) arrived.</summary>
     public event Action? Updated;
@@ -66,6 +85,12 @@ internal sealed class SpanReader : IAsyncDisposable
     public SourceSamplePoint SamplePoint(long timelineFrame) =>
         SourceFrameSelector.SamplePoint(Span.TimelineStart, Span.SourceIn, Span.Speed, Span.SourceFrameOf(timelineFrame, _rate), _rate,
             _asset.NominalFrameRate);   // D069 amendment 2: a held edge frame where the source ends
+
+    /// <summary>D084 §2: whether its decoder delivered anything yet (a frame, the end or an error).</summary>
+    internal bool HasStarted
+    {
+        get { lock (_lock) return _buffer.Count > 0 || _lastSelected is not null || _ended || _error is not null || _still is not null; }
+    }
 
     /// <summary>True once <see cref="TryGet"/> would return a certain answer for the frame, without consuming anything.</summary>
     public bool IsReady(long timelineFrame)
@@ -128,7 +153,7 @@ internal sealed class SpanReader : IAsyncDisposable
     private async Task RunAsync(long firstFrame)
     {
         var ct = _cts.Token;
-        var hardware = _settings.Hardware;
+        var hardware = Hardware;
         var from = firstFrame;
         var bound = _asset.DecodeBound;
         var (maxWidth, maxHeight) = bound is { } b ? (b.Width, b.Height) : (_settings.MaxWidth, _settings.MaxHeight);

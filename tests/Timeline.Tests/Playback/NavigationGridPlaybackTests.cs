@@ -92,4 +92,22 @@ public sealed class NavigationGridPlaybackTests : IAsyncLifetime
         Assert.Equal(Project, playing.Rate);                                // played on the project's grid
         Assert.Equal(MediaTime.FromSeconds(2) + MediaTime.FromFrame(1, Project), playing.Position);   // from the frame holding it
     }
+    [Fact]
+    public async Task A_pause_between_the_projects_frames_keeps_the_grid_and_the_decoders_of_a_rebuild()   // D084 §2 (A)
+    {
+        Setup();
+        Assert.True(await _service.SeekAsync(MediaTime.FromSeconds(2) + MediaTime.FromFrame(2, Project)));
+        await SettleAsync();
+        _service.Play();
+        _clock.Advance(0.013);                                              // played to a point between the project's frames
+        _service.Update();
+        _service.Pause();
+        var opened = _decoder.Requests.Count;
+
+        Publish();                                                          // the Preview's rebuild on the pause (D081 §5)
+        var paused = await SettleAsync();
+
+        Assert.Equal(Project, paused.Rate);                                 // not the navigation grid of a seek there
+        Assert.Equal(opened, _decoder.Requests.Count);                      // the same decoders, the same picture
+    }
 }

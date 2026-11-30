@@ -39,7 +39,7 @@ public sealed class PlaybackUiIntegrationTests : IAsyncLifetime
     {
         _projects = new ProjectService(_undoRedo, NullLogger<ProjectService>.Instance);
         _edit = new TimelineEditService(_projects, _undoRedo, NullLogger<TimelineEditService>.Instance);
-        _playback = new PlaybackService(_decoder, _clock, NullLogger<PlaybackService>.Instance, new PlaybackSettings { BufferFrames = 4 });
+        _playback = new PlaybackService(_decoder, _clock, NullLogger<PlaybackService>.Instance, new PlaybackSettings { BufferFrames = 4, PausedHardware = HardwareDecoding.Auto });   // one decoder paused and playing: the hand-over is Timeline.Tests' (D084 §2)
         var status = new StatusService();
         var analysis = new MediaAnalysisCoordinator(new NoAnalysis(), _projects, NullLogger<MediaAnalysisCoordinator>.Instance);
         var workflow = new MediaImportWorkflow(new NoPicker(), new NoImport(), _projects, analysis, status, NullLogger<MediaImportWorkflow>.Instance);
