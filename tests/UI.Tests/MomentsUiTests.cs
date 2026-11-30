@@ -66,13 +66,20 @@ public sealed class MomentsUiTests
 
     private List<VideoClip> Videos => _projects.Current.Timeline.VideoTracks.SelectMany(t => t.Clips).OfType<VideoClip>().OrderBy(c => c.TimelineStart).ToList();
 
-    internal TimelineViewModel GymTimeline()
+    /// <summary>A gym session (a FIT training) with a 20-s climbing clip analysed by the fakes: someone climbs in the centre from 5 s to
+    /// 12 s → one moment of 4–13 s (D082 amendment 1).</summary>
+    internal async Task<TimelineViewModel> GymTimeline(EditingLock? editingLock = null)
     {
-        var asset = AddAsset("climb.mp4", 120);
+        var asset = AddAsset("climb.mp4", 20);
         Assert.True(_edit.AddClip(asset.Id).Success);
         AddTraining();
-        Assert.True(_edit.CreateRoutesFromFit().Success);
-        return Timeline();
+        var highlights = new HighlightsCoordinator(_projects, new HighlightsCoordinatorTests.Decoder(), new HighlightsCoordinatorTests.NoSound(),
+            _status, new HighlightsCoordinatorTests.Vision(), new HighlightsCoordinatorTests.Cache());
+        var timeline = new TimelineViewModel(_projects, _edit, _status, NullLogger<TimelineViewModel>.Instance, editingLock, highlights: highlights);
+        _projects.NotifyTimelineChanged();
+        timeline.FindMomentsCommand.Execute(null);
+        await highlights.Idle;
+        return timeline;
     }
 
     private TimelineViewModel Timeline()
@@ -83,32 +90,70 @@ public sealed class MomentsUiTests
     }
 
     [Fact]
-    public void A_gym_clip_shows_its_FIT_area_and_keeps_only_it_in_one_undo_step()
+    public async Task The_strips_follow_the_training_being_attached_or_removed_and_ignore_its_file()
+    {
+        var asset = AddAsset("climb.mp4", 20);
+        Assert.True(_edit.AddClip(asset.Id).Success);
+        var highlights = new HighlightsCoordinator(_projects, new HighlightsCoordinatorTests.Decoder(), new HighlightsCoordinatorTests.NoSound(),
+            _status, new HighlightsCoordinatorTests.Vision(), new HighlightsCoordinatorTests.Cache());
+        var timeline = new TimelineViewModel(_projects, _edit, _status, NullLogger<TimelineViewModel>.Instance, highlights: highlights);
+        _projects.NotifyTimelineChanged();
+        timeline.FindMomentsCommand.Execute(null);
+        await highlights.Idle;
+        TimelineClipViewModel Vm() => timeline.Tracks.SelectMany(t => t.Clips).Single(c => c.Clip is VideoClip);
+        Assert.False(Assert.Single(Vm().HighlightSegments).IsClimbing);           // no training: the best piece
+
+        AddTraining();                                                            // attached (the session service then refreshes the timeline)
+        _projects.Current.Training!.Availability = TrainingAvailability.Missing;    // its file not readable: still a gym session
+        _projects.NotifyTimelineChanged();
+        Assert.True(Assert.Single(Vm().HighlightSegments).IsClimbing);
+        var moments = timeline.CurrentMoments();                                  // what the commands cut by is what the strips show
+        Assert.Equal(HighlightKind.Climbing, moments.Values.Single().Single().Kind);
+
+        _projects.SetTraining(null);
+        _projects.NotifyTimelineChanged();
+        Assert.False(Assert.Single(Vm().HighlightSegments).IsClimbing);
+    }
+
+    [Fact]
+    public async Task The_FIT_areas_stay_with_their_pieces_when_a_gym_clip_is_cut()
     {
         var asset = AddAsset("climb.mp4", 120);
         Assert.True(_edit.AddClip(asset.Id).Success);
         AddTraining();
         Assert.True(_edit.CreateRoutesFromFit().Success);
-        var area = _projects.Current.Timeline.VideoTracks.SelectMany(t => t.Clips).OfType<TemplateClip>().Single(t => t.FitClimb is not null);
-        var (areaStart, areaEnd) = (area.TimelineStart, area.TimelineEnd);
-        var timeline = Timeline();
+        var highlights = new HighlightsCoordinator(_projects, new HighlightsCoordinatorTests.Decoder(), new HighlightsCoordinatorTests.NoSound(),
+            _status, new HighlightsCoordinatorTests.Vision(), new HighlightsCoordinatorTests.Cache());
+        var timeline = new TimelineViewModel(_projects, _edit, _status, NullLogger<TimelineViewModel>.Instance, highlights: highlights);
+        _projects.NotifyTimelineChanged();
+        timeline.FindMomentsCommand.Execute(null);
+        await highlights.Idle;
+        Assert.NotEmpty(timeline.CurrentMoments());
+        timeline.KeepOnlyMomentsCommand.Execute(null);
+        Assert.False(_status.IsWarning, _status.Message);
+        var videos = Videos;
+        foreach (var area in _projects.Current.Timeline.VideoTracks.SelectMany(t => t.Clips).OfType<TemplateClip>().Where(t => t.FitClimb is not null))
+        {
+            var anchor = Assert.Single(videos, v => v.Id == area.AnchorClipId);
+            Assert.True(area.TimelineStart >= anchor.TimelineStart && area.TimelineEnd <= anchor.TimelineEnd);
+        }
+    }
 
+    [Fact]
+    public async Task A_gym_clip_shows_its_climbing_and_keeps_only_it_in_one_undo_step()
+    {
+        var timeline = await GymTimeline();
         var vm = timeline.Tracks.SelectMany(t => t.Clips).Single(c => c.Clip is VideoClip);
         var strip = Assert.Single(vm.HighlightSegments);
-        Assert.True(strip.IsAttempt);
-        Assert.Contains("FIT", strip.Tip);
+        Assert.True(strip.IsClimbing);
+        Assert.Contains(AiVideoEditor.UI.Localization.Strings.Moments_Climbing, strip.Tip);
 
         timeline.KeepOnlyMomentsCommand.Execute(null);
         var piece = Assert.Single(Videos);
-        Assert.Equal(areaEnd - areaStart, piece.Duration);
-        Assert.Equal(areaStart, piece.SourceIn);                      // the clip started at 0 of its source
-        var kept = _projects.Current.Timeline.VideoTracks.SelectMany(t => t.Clips).OfType<TemplateClip>().Single(t => t.FitClimb is not null);
-        Assert.Equal(piece.Id, kept.AnchorClipId);
-        Assert.Equal((piece.TimelineStart, piece.TimelineEnd), (kept.TimelineStart, kept.TimelineEnd));
+        Assert.Equal((MediaTime.FromSeconds(4), MediaTime.FromSeconds(9)), (piece.SourceIn, piece.Duration));
 
         _undo.Undo();
-        var whole = Assert.Single(Videos);
-        Assert.Equal(MediaTime.FromSeconds(120), whole.Duration);
+        Assert.Equal(MediaTime.FromSeconds(20), Assert.Single(Videos).Duration);
     }
 
     [Fact]
@@ -280,15 +325,10 @@ public sealed class MomentsUiTests
     }
 
     [Fact]
-    public void The_commands_wait_for_the_export_and_the_strips_follow_the_zoom()
+    public async Task The_commands_wait_for_the_export_and_the_strips_follow_the_zoom()
     {
-        var asset = AddAsset("climb.mp4", 120);
-        Assert.True(_edit.AddClip(asset.Id).Success);
-        AddTraining();
-        Assert.True(_edit.CreateRoutesFromFit().Success);
         var editingLock = new EditingLock();
-        var timeline = new TimelineViewModel(_projects, _edit, _status, NullLogger<TimelineViewModel>.Instance, editingLock);
-        _projects.NotifyTimelineChanged();
+        var timeline = await GymTimeline(editingLock);
         Assert.True(timeline.KeepOnlyMomentsCommand.CanExecute(null));
         using (editingLock.Acquire())
         {
@@ -301,7 +341,6 @@ public sealed class MomentsUiTests
         var width = vm.HighlightSegments.Single().Width;
         timeline.ZoomInCommand.Execute(null);
         Assert.True(vm.HighlightSegments.Single().Width > width);
-
     }
 }
 
@@ -310,9 +349,9 @@ public sealed class MomentsUiTests
 public sealed class MomentsMenuTests
 {
     [Fact]
-    public void The_clip_menu_offers_the_moments()
+    public async Task The_clip_menu_offers_the_moments()
     {
-        var timeline = new MomentsUiTests().GymTimeline();
+        var timeline = await new MomentsUiTests().GymTimeline();
         var vm = timeline.Tracks.SelectMany(t => t.Clips).Single(c => c.Clip is VideoClip);
         var menu = AiVideoEditor.UI.Views.Panels.TimelineView.ClipMenu(timeline, vm).ItemsSource!.Cast<object>().ToList();
         Assert.Contains(menu, i => i is Avalonia.Controls.MenuItem { Name: "FindMomentsItem" });

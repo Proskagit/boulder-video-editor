@@ -23,6 +23,15 @@ public sealed class HighlightAnalyzer(IVideoDecoder decoder, IAudioDecoder audio
     public const float MinScore = 0.5f;
     public const double MinHeight = 0.08;
 
+    /// <summary>D082 amendment 1: a climber is in the centre — the box's centre within this distance of the frame's middle (the
+    /// middle half) — and not standing at the bottom edge (the box ends above <see cref="ClimbingMaxBottom"/> of the height).</summary>
+    public const double ClimbingCentre = 0.25;
+    public const double ClimbingMaxBottom = 0.95;
+
+    /// <summary>A person who counts as climbing in the centre of the frame (the research's rule: 91 % of the owner's climbing).</summary>
+    public static bool IsClimbingInCentre(NormalizedBox box) =>
+        Math.Abs((box.X0 + box.X1) / 2 - 0.5) <= ClimbingCentre && box.Y1 <= ClimbingMaxBottom;
+
     /// <summary>The file: its path, start time (origin of source time), HDR rule, nominal rate and duration.</summary>
     public sealed record Source(string FilePath, MediaTime FileStart, HdrConversion? Hdr, FrameRate? NominalRate, MediaTime Duration);
 
@@ -30,18 +39,20 @@ public sealed class HighlightAnalyzer(IVideoDecoder decoder, IAudioDecoder audio
     public async Task<HighlightFeatures> AnalyzeAsync(Source source, IProgress<double>? progress, CancellationToken cancellationToken)
     {
         var seconds = HighlightFeatures.SecondsOf(source.Duration);
-        var (people, height) = await PeopleAsync(source, seconds, progress, cancellationToken);
+        var (people, height, climbing) = await PeopleAsync(source, seconds, progress, cancellationToken);
         progress?.Report(0.8);
         var (level, flux) = await SoundAsync(source, seconds, cancellationToken);
         progress?.Report(1);
-        return new HighlightFeatures(source.Duration, people, height, level.ToImmutableArray(), flux.ToImmutableArray(), vision.ModelId);
+        return new HighlightFeatures(source.Duration, people, height, level.ToImmutableArray(), flux.ToImmutableArray(), vision.ModelId,
+            climbing);
     }
 
-    private async Task<(ImmutableArray<byte>, ImmutableArray<float>)> PeopleAsync(Source source, int seconds, IProgress<double>? progress,
+    private async Task<(ImmutableArray<byte>, ImmutableArray<float>, ImmutableArray<byte>)> PeopleAsync(Source source, int seconds, IProgress<double>? progress,
         CancellationToken cancellationToken)
     {
         var count = new int?[seconds];
         var height = new float[seconds];
+        var centre = new bool[seconds];
         await using (var stream = await decoder.OpenAsync(new VideoDecodeRequest
         {
             FilePath = source.FilePath,
@@ -65,6 +76,7 @@ public sealed class HighlightAnalyzer(IVideoDecoder decoder, IAudioDecoder audio
                     .Where(p => p.Score >= MinScore && p.Box.Height >= MinHeight).ToList();
                 count[s] = Math.Max(count[s] ?? 0, found.Count);
                 if (found.Count > 0) height[s] = Math.Max(height[s], (float)found.Max(p => p.Box.Height));
+                if (found.Any(p => IsClimbingInCentre(p.Box))) centre[s] = true;
                 if (progress is not null && source.Duration > MediaTime.Zero)
                     progress.Report(0.8 * Math.Clamp(time.TotalSeconds / source.Duration.TotalSeconds, 0, 1));
             }
@@ -72,14 +84,16 @@ public sealed class HighlightAnalyzer(IVideoDecoder decoder, IAudioDecoder audio
         // A second without a key frame takes its nearest analysed neighbour's values (a later one on a tie).
         var people = new byte[seconds];
         var heights = new float[seconds];
+        var climbing = new byte[seconds];
         for (var s = 0; s < seconds; s++)
         {
             var nearest = Nearest(count, s);
             if (nearest < 0) continue;
             people[s] = (byte)Math.Min(255, count[nearest]!.Value);
             heights[s] = height[nearest];
+            climbing[s] = centre[nearest] ? (byte)1 : (byte)0;
         }
-        return (people.ToImmutableArray(), heights.ToImmutableArray());
+        return (people.ToImmutableArray(), heights.ToImmutableArray(), climbing.ToImmutableArray());
     }
 
     private static int Nearest(int?[] values, int at)

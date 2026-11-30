@@ -11,18 +11,18 @@ using CommunityToolkit.Mvvm.Input;
 namespace AiVideoEditor.UI.ViewModels.Panels;
 
 /// <summary>One moment of a clip on the timeline (D082 §4): pixels from the clip's left edge, its tooltip, whether a FIT attempt.</summary>
-public sealed record HighlightStripSegment(double Left, double Width, string Tip, bool IsAttempt);
+public sealed record HighlightStripSegment(double Left, double Width, string Tip, bool IsClimbing);
 
 /// <summary>
-/// D082 §4: the moments on the timeline — an amber strip along the top of a video clip for each of its moments (the FIT's attempts
-/// of the gym and the moments found by «Найти моменты»), and the «Моменты» menu: find them, keep only them, delete the clips
+/// D082 §4: the moments on the timeline — an amber strip along the top of a video clip for each of its moments (D082 amendment 1: in a gym
+/// session the climbing in the centre of the frame, elsewhere the best pieces — both found by «Найти моменты»), and the «Моменты» menu: find them, keep only them, delete the clips
 /// without them. The commands act on the selected video clips, else on every video clip of the timeline.
 /// </summary>
 public sealed partial class TimelineViewModel
 {
     private HighlightsCoordinator? _highlights;
 
-    /// <summary>The moments service (D082); null in tests that do without it — then only the gym's attempts show.</summary>
+    /// <summary>The moments service (D082); null in tests that do without it — then no moments show.</summary>
     public HighlightsCoordinator? Highlights
     {
         get => _highlights;
@@ -38,7 +38,7 @@ public sealed partial class TimelineViewModel
 
     private void OnMomentsChanged(object? sender, EventArgs e) => RefreshHighlightStrips();
 
-    /// <summary>Every video clip's moments now (the gym's areas, the found moments mapped into the clips).</summary>
+    /// <summary>Every video clip's moments now (the found moments mapped into the clips).</summary>
     public IReadOnlyDictionary<Guid, ImmutableArray<ClipMoment>> CurrentMoments() =>
         ClipMoments.Of(_projectService.Current, _highlights?.Moments ?? new Dictionary<Guid, ImmutableArray<HighlightMoment>>());
 
@@ -53,7 +53,7 @@ public sealed partial class TimelineViewModel
                 {
                     var left = Math.Clamp(TimelineCoordinateMapper.TimeToX(m.TimelineStart - clip.TimelineStart, PixelsPerSecond), 0, vm.Width);
                     var right = Math.Min(TimelineCoordinateMapper.TimeToX(m.TimelineEnd - clip.TimelineStart, PixelsPerSecond), vm.Width);
-                    segments.Add(new HighlightStripSegment(left, Math.Max(2, right - left), TipOf(m), m.Kind == HighlightKind.Attempt));
+                    segments.Add(new HighlightStripSegment(left, Math.Max(2, right - left), TipOf(m), m.Kind == HighlightKind.Climbing));
                 }
             vm.HighlightSegments = segments;
         }
@@ -61,7 +61,7 @@ public sealed partial class TimelineViewModel
 
     private string TipOf(ClipMoment m)
     {
-        var kind = m.Kind == HighlightKind.Attempt ? Strings.Moments_Attempt : Strings.Moments_Moment;
+        var kind = m.Kind == HighlightKind.Climbing ? Strings.Moments_Climbing : Strings.Moments_Moment;
         var span = string.Format(CultureInfo.CurrentCulture, "{0} – {1}", TimeFormat.ToTimecode(m.TimelineStart, FrameRate),
             TimeFormat.ToTimecode(m.TimelineEnd, FrameRate));
         var reasons = new List<string>();
@@ -85,10 +85,10 @@ public sealed partial class TimelineViewModel
     private void FindMoments()
     {
         if (_highlights is null) return;
-        var (queued, gym, analysed) = _highlights.Find(MomentTargets());
+        var (queued, analysed) = _highlights.Find(MomentTargets());
         _status.Report(queued > 0
             ? string.Format(CultureInfo.CurrentCulture, Strings.Moments_Queued, queued)
-            : gym + analysed > 0 ? Strings.Moments_AlreadyThere : Strings.Moments_NoVideo);
+            : analysed > 0 ? Strings.Moments_AlreadyThere : Strings.Moments_NoVideo);
     }
 
     /// <summary>«Оставить только моменты» (D082 §4): one Undo step.</summary>
@@ -102,9 +102,8 @@ public sealed partial class TimelineViewModel
     private void DeleteClipsWithoutMoments()
     {
         var project = _projectService.Current;
-        var gym = ClipMoments.GymClips(project);
         ReportMoments(MomentEdits.DeleteClipsWithoutMoments(_edit, project, MomentTargets(), CurrentMoments(),
-            c => gym.Contains(c.Id) || _highlights?.IsAnalysed(c.MediaAssetId) == true), Strings.Moments_NothingToDelete, Strings.Moments_Deleted);
+            c => _highlights?.IsAnalysed(c.MediaAssetId) == true), Strings.Moments_NothingToDelete, Strings.Moments_Deleted);
     }
 
     private void ReportMoments(MomentEditOutcome outcome, string nothing, string done)

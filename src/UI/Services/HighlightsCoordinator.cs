@@ -14,7 +14,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace AiVideoEditor.UI.Services;
 
 /// <summary>
-/// D082 §3: «Найти моменты» — the video files of the asked clips (the gym's clips skipped: their FIT areas are their moments) are
+/// D082 §3: «Найти моменты» — the video files of the asked clips are
 /// analysed in the background one at a time (<see cref="HighlightAnalyzer"/>; cached between sessions), and the moments of the
 /// project's analysed files are scored together (<see cref="HighlightScoring"/>). The features are kept in memory by the file (its
 /// path, size, last write time) for the session, so a project opened again shows its moments at once. Runs on the UI context.
@@ -56,9 +56,12 @@ public sealed class HighlightsCoordinator : IDisposable
         projects.MediaAssetsChanged += (_, _) => Recompute();
     }
 
-    /// <summary>The moments of the current project's analysed video files (by asset), scored together.</summary>
-    public IReadOnlyDictionary<Guid, ImmutableArray<HighlightMoment>> Moments { get; private set; } =
-        new Dictionary<Guid, ImmutableArray<HighlightMoment>>();
+    private IReadOnlyDictionary<Guid, ImmutableArray<HighlightMoment>> _best = new Dictionary<Guid, ImmutableArray<HighlightMoment>>();
+    private IReadOnlyDictionary<Guid, ImmutableArray<HighlightMoment>> _climbing = new Dictionary<Guid, ImmutableArray<HighlightMoment>>();
+
+    /// <summary>The moments of the current project's analysed video files (by asset): in a gym session (a usable FIT training, D082
+    /// amendment 1) the climbing in the centre of the frame, else the best pieces scored together.</summary>
+    public IReadOnlyDictionary<Guid, ImmutableArray<HighlightMoment>> Moments => ClipMoments.IsGym(_projects.Current) ? _climbing : _best;
 
     /// <summary>The moments changed (a file analysed, another project).</summary>
     public event EventHandler? MomentsChanged;
@@ -85,24 +88,17 @@ public sealed class HighlightsCoordinator : IDisposable
     }
 
     /// <summary>
-    /// Asks for the moments of <paramref name="clipIds"/>' video files (none: every video clip of the timeline). The gym's clips are
-    /// skipped; files analysed already or in the queue are not asked again. Returns the number of files queued and of clips skipped
-    /// because their moments are the FIT's areas.
+    /// Asks for the moments of <paramref name="clipIds"/>' video files (none: every video clip of the timeline); files analysed already
+    /// or in the queue are not asked again. Returns the number of files queued and of clips whose file is analysed already.
     /// </summary>
-    public (int Queued, int Gym, int Analysed) Find(IReadOnlyCollection<Guid>? clipIds)
+    public (int Queued, int Analysed) Find(IReadOnlyCollection<Guid>? clipIds)
     {
         var project = _projects.Current;
-        var gym = ClipMoments.GymClips(project);
         var clips = project.Timeline.VideoTracks.SelectMany(t => t.Clips).OfType<VideoClip>()
             .Where(c => clipIds is not { Count: > 0 } || clipIds.Contains(c.Id)).ToList();
-        int queued = 0, gymCount = 0, analysed = 0;
+        int queued = 0, analysed = 0;
         foreach (var clip in clips)
         {
-            if (gym.Contains(clip.Id))
-            {
-                gymCount++;
-                continue;
-            }
             if (KeyOf(clip.MediaAssetId) is not { } key) continue;
             if (_features.ContainsKey(key))
             {
@@ -116,7 +112,7 @@ public sealed class HighlightsCoordinator : IDisposable
         if (_running is null && queued > 0) _failed = _done = 0;   // a new batch: its own summary
         StatusChanged?.Invoke(this, EventArgs.Empty);
         StartWorker();
-        return (queued, gymCount, analysed);
+        return (queued, analysed);
     }
 
     /// <summary>Stops the running analysis and empties the queue (what is done stays).</summary>
@@ -220,7 +216,8 @@ public sealed class HighlightsCoordinator : IDisposable
         var files = new Dictionary<Guid, HighlightFeatures>();
         foreach (var asset in _projects.Current.MediaAssets)
             if (KeyOf(asset.Id) is { } key && _features.TryGetValue(key, out var f)) files[asset.Id] = f;
-        Moments = HighlightScoring.Moments(files);
+        _best = HighlightScoring.Moments(files);
+        _climbing = files.ToDictionary(f => f.Key, f => HighlightScoring.Climbing(f.Value));
         MomentsChanged?.Invoke(this, EventArgs.Empty);
     }
 

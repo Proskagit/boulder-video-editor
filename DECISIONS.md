@@ -12911,16 +12911,16 @@ two best pieces of every other clip; «we look at the result, and remove it or t
 
 ### 2. The moments of a video clip
 
-- **The gym lens:** a video clip with the FIT's route areas anchored to it (a «Боулдер» with a FIT climb, D053–D056, refined by D078) —
-  its moments are those areas' spans on the timeline. Nothing is analysed for it.
-- **Every other video clip** (no FIT area anchored): the moments of its video file found by «Найти моменты» (§3) — at most 2 per file
+- **The gym lens:** *(replaced by amendment 1, §6: the climbing in the centre of the frame)* a video clip with the FIT's route areas
+  anchored to it — its moments were those areas' spans on the timeline.
+- **Every other video clip** *(amendment 1: every video clip; in a gym session the climbing, §6)*: the moments of its video file found by «Найти моменты» (§3) — at most 2 per file
   (1 for a file of ≤ 60 s, none for one shorter than 5 s), shown where they lie inside the clip's source range.
-- The gym's areas exist without the button; the other moments appear once their files are analysed.
+- *(Replaced by amendment 1: every moment appears once its file is analysed.)*
 
 ### 3. «Найти моменты» — the analysis of a video file (`Core/Highlights`)
 
 - **The button** «Моменты ▾ → Найти моменты» on the timeline's bar: the selected video clips, else every video clip of the timeline;
-  the clips with FIT areas are skipped (they have their moments). The files are analysed in the background one at a time (the toolbar's
+  *(amendment 1: no clip is skipped)*. The files are analysed in the background one at a time (the toolbar's
   badge with its queue, D078 amendment 4), on the graphics card where the people model runs there, else on the processor.
 - **Per file** (decoded once): the **key frames only** (`-skip_frame nokey`; a phone writes one a second) at 1 024 px long side with the
   asset's HDR rule — the people model of D061 counts the people (score ≥ 0.5, box ≥ 8 % of the frame's height) and the tallest one's
@@ -12936,12 +12936,12 @@ two best pieces of every other clip; «we look at the result, and remove it or t
 
 ### 4. On the timeline
 
-- An amber strip along the top of a video clip for each moment inside it (the gym's attempts and the found moments alike), its tooltip:
-  the kind («Попытка» / «Момент»), the timecodes and the reasons. Not draggable.
+- An amber strip along the top of a video clip for each moment inside it (amendment 1: the climbing in a gym session, else the best pieces), its tooltip:
+  the kind («Лазание в центре кадра» / «Момент»), the timecodes and the reasons. Not draggable.
 - «Моменты ▾» also has: **«Оставить только моменты»** — the selected video clips (else every clip with moments) keep only their moments:
   each is split at the moments' edges and the pieces outside are deleted (the deletion's rules: a linked sound goes with its video, the
   magnetic main track closes the gaps, the anchored areas stay with their clips); **«Удалить клипы без моментов»** — among the selected
-  (else all) video clips, those analysed or with FIT areas that have no moment inside are deleted (a clip not analysed is never deleted).
+  (else all) video clips, those analysed that have no moment inside are deleted (a clip not analysed is never deleted).
   Each is one Undo step and reports what it did. The clip's context menu offers «Найти моменты» and, for a clip with moments,
   «Оставить только моменты» (the selected clips, as the menu does).
 
@@ -12959,6 +12959,28 @@ two best pieces of every other clip; «we look at the result, and remove it or t
   Sochi and Karelia projects): ≈ 2.0–2.4 min per hour of 4K on the RTX 4070 SUPER; the moments cover 18–20 % of the footage, 53–57 %
   of their seconds inside what the owner kept, P@3 min 0.58–0.66, the clip's best piece inside the kept in 58–65 % of the clips —
   as the research's stage 1.
+
+### 6. Amendment 1 — the gym's moments are the climbing in the centre of the frame (the owner, 2026-11-30)
+
+The owner's check of 1.16.0: the strips over the FIT areas repeat the FIT and add nothing; in the gym a moment is **every stretch where
+someone climbs in the centre of the frame** — the gaps are where nobody climbs. The best pieces elsewhere: «30 % on the mark, 10 % perfect,
+60 % missed or wrong» (as the research measured) — kept as is for now. Speed and handling: no remarks.
+- **A gym session** = a project with a FIT training attached (`ClipMoments.IsGym`; its file need not be readable — the rule needs no
+  watch data, and the answer changes only when a training is attached or removed, which refreshes the timeline): every video clip's moments are its file's climbing
+  stretches; a project without a FIT uses the best pieces. Both come from the same analysis («Найти моменты» for every clip — the FIT
+  areas are no longer moments by themselves).
+- **The rule** (`HighlightAnalyzer.IsClimbingInCentre`, `HighlightScoring.Climbing`): on a key frame, a person (score ≥ 0.5, ≥ 8 % of the
+  height) whose box's centre lies in the frame's middle half and whose box ends above 95 % of the frame's height (not standing at the
+  bottom edge); per second (the nearest key frame's); pauses up to 6 s joined, stretches under 4 s dropped, 1 s added on each side. The
+  features gain the per-second flag (`HighlightFeatures.Climbing`, analysis version 2 — the cached v1 files are analysed again).
+- **Measured** (the lab on the owner's 28 marked climbs: 91 % of the climbing covered, ≈ 29 % of the footage lit; the product's own path
+  on 27.09: 99 % covered, 11 / 11 climbs, 42 % lit; 08.08: 83 %, 12 / 17, 19 % lit). Other people's climbs in the centre are lit too, as
+  asked.
+- The strip's tooltip says «Лазание в центре кадра»; `HighlightKind.Climbing` replaces the FIT attempt.
+- **The camera's own marks (researched, not implemented):** an Insta360 file's trailer holds a record «Anchors» (id 10) with the camera's
+  highlight timestamps — the layout is public in telemetry-parser (Apache-2.0, `src/insta360`). The owner's X5 files of 25.04 have the
+  record, empty (types 1, 2, 3, 4, 16, 17, 18, no marks). Reading them as a third kind of moment needs a sample with marks (to learn the
+  types and the time unit); proposed as a follow-up, the 360° files stay in the backlog.
 
 ### 5. Out of scope
 

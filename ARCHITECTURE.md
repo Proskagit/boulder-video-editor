@@ -571,8 +571,8 @@ TimelineViewModel.Strip: the orange's end sticks to AttemptEventsService.LiftOff
                                                  IAudioDecoder (48 kHz) → SoundActivity (0.25 s: RMS dB, flux ≤ 8 kHz)
                └─ HighlightFeatures (per second: people, tallest height, loudness, flux) → HighlightScoring (the project's analysed
                   files together: ranks, σ 2 s, 13-s windows, 1 / 2 per file) → HighlightMoment (source time, score, reasons)
-ClipMoments.Of(project, moments): a clip with FIT route areas → their spans (the gym lens, no analysis); else its file's moments
-   mapped into its source range at its speed → TimelineClipViewModel.HighlightSegments (amber strips along the clip's top)
+ClipMoments.Of(project, moments): its file's moments mapped into its source range at its speed — in a gym session (a FIT
+   training, D082 amendment 1) HighlightScoring.Climbing (someone climbs in the centre of the frame), else the best pieces → TimelineClipViewModel.HighlightSegments (amber strips along the clip's top)
 MomentEdits: «Оставить только моменты» (Split right to left at the moments' edges, DeleteClips of the pieces outside — one
    EditAsOneStep), «Удалить клипы без моментов» (only clips looked at)
 ```

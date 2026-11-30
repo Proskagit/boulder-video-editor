@@ -17,7 +17,7 @@ public readonly record struct MomentEditOutcome(TimelineEditResult Result, int C
 /// <item><see cref="KeepOnlyMoments"/>: every given clip with moments is split at its moments' edges — on the project's frame grid,
 /// as <c>Split</c> judges them (a cut on the clip's edge or two cuts on one frame are one or none) — and the pieces outside them are
 /// deleted; the clips are done from the last to the first, so an edit never moves a clip still to be done.</item>
-/// <item><see cref="DeleteClipsWithoutMoments"/>: the given clips that were looked at (the gym's, or their file analysed) and have no
+/// <item><see cref="DeleteClipsWithoutMoments"/>: the given clips that were looked at (their file analysed) and have no
 /// moment inside are deleted; a clip not looked at is never deleted.</item>
 /// </list>
 /// Clips on a locked track are left out of both (refinement of D082 §4, 2026-11-30: the rest is done, the message says how many).

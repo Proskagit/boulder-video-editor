@@ -18,12 +18,17 @@ namespace AiVideoEditor.Core.Tests.Highlights;
 /// </summary>
 public class HighlightsTests
 {
-    private static HighlightFeatures Features(int seconds, Func<int, (byte People, float Height, float Db, float Flux)> at)
+    private static HighlightFeatures Features(int seconds, Func<int, (byte People, float Height, float Db, float Flux)> at,
+        Func<int, bool>? climbing = null)
     {
-        var p = new byte[seconds]; var h = new float[seconds]; var d = new float[seconds]; var f = new float[seconds];
-        for (var i = 0; i < seconds; i++) (p[i], h[i], d[i], f[i]) = at(i);
+        var p = new byte[seconds]; var h = new float[seconds]; var d = new float[seconds]; var f = new float[seconds]; var c = new byte[seconds];
+        for (var i = 0; i < seconds; i++)
+        {
+            (p[i], h[i], d[i], f[i]) = at(i);
+            c[i] = climbing?.Invoke(i) == true ? (byte)1 : (byte)0;
+        }
         return new HighlightFeatures(MediaTime.FromSeconds(seconds), p.ToImmutableArray(), h.ToImmutableArray(), d.ToImmutableArray(),
-            f.ToImmutableArray(), "fake");
+            f.ToImmutableArray(), "fake", c.ToImmutableArray());
     }
 
     [Fact]
@@ -153,24 +158,36 @@ public class HighlightsTests
     }
 
     [Fact]
-    public void A_gym_clip_takes_its_FIT_areas_and_ignores_found_moments()
+    public void The_gym_moments_are_the_climbing_with_short_pauses_joined_short_bits_dropped_and_padded()
+    {
+        // Climbing 10–20 s, a 5-s pause, 25–40 s (joined: ≤ 6 s); a 3-s bit at 60–63 s (dropped: < 4 s); 80–89 s, the file ends at 90 s.
+        var f = Features(90, _ => (0, 0, -40, 0), i => i is >= 10 and < 20 or >= 25 and < 40 or >= 60 and < 63 or >= 80 and < 89);
+        var ms = HighlightScoring.Climbing(f);
+        Assert.Equal(new[] { (9.0, 41.0), (79.0, 90.0) }, ms.Select(m => (m.From.TotalSeconds, m.To.TotalSeconds)));
+        Assert.All(ms, m => Assert.Equal(HighlightReason.Climbing, m.Reasons));
+        Assert.Empty(HighlightScoring.Climbing(Features(30, _ => (1, 0.5f, -20, 1))));   // people, but nobody climbing in the centre
+    }
+
+    [Fact]
+    public void A_climber_counts_in_the_middle_half_and_off_the_bottom_edge()
+    {
+        Assert.True(HighlightAnalyzer.IsClimbingInCentre(new NormalizedBox(0.4, 0.1, 0.6, 0.9)));
+        Assert.True(HighlightAnalyzer.IsClimbingInCentre(new NormalizedBox(0.6, 0.1, 0.9, 0.8)));    // centre 0.75: the edge of the half
+        Assert.False(HighlightAnalyzer.IsClimbingInCentre(new NormalizedBox(0.7, 0.1, 0.9, 0.8)));   // centre 0.8
+        Assert.False(HighlightAnalyzer.IsClimbingInCentre(new NormalizedBox(0.4, 0.3, 0.6, 0.98)));  // standing at the bottom edge
+    }
+
+    [Fact]
+    public void A_project_with_a_FIT_training_is_a_gym_session_and_climbing_moments_are_their_kind()
     {
         var (project, clip) = ProjectWithClip(MediaTime.Zero, MediaTime.FromSeconds(60), MediaTime.Zero, ClipSpeed.Normal);
-        var area = new TemplateClip
-        {
-            Kind = TemplateKind.Boulder, AnchorClipId = clip.Id, TimelineStart = MediaTime.FromSeconds(20), Duration = MediaTime.FromSeconds(25),
-            FitClimb = new ClimbIdentity(1, 1, DateTimeOffset.UnixEpoch)
-        };
-        project.Timeline.VideoTracks.Add(new Track { Type = TrackType.Video, Clips = { area } });
-        var free = new TemplateClip { Kind = TemplateKind.Boulder, TimelineStart = MediaTime.FromSeconds(50), Duration = MediaTime.FromSeconds(5) };
-        project.Timeline.VideoTracks[1].Clips.Add(free);
+        Assert.False(ClipMoments.IsGym(project));
         var found = new Dictionary<Guid, ImmutableArray<HighlightMoment>>
         {
-            [clip.MediaAssetId] = ImmutableArray.Create(new HighlightMoment(MediaTime.Zero, MediaTime.FromSeconds(13), 1, HighlightReason.People))
+            [clip.MediaAssetId] = ImmutableArray.Create(new HighlightMoment(MediaTime.FromSeconds(9), MediaTime.FromSeconds(41), 1, HighlightReason.Climbing))
         };
         var m = Assert.Single(ClipMoments.Of(project, found)[clip.Id]);
-        Assert.Equal((MediaTime.FromSeconds(20), MediaTime.FromSeconds(45), HighlightKind.Attempt), (m.TimelineStart, m.TimelineEnd, m.Kind));
-        Assert.Equal(new[] { clip.Id }, ClipMoments.GymClips(project));
+        Assert.Equal((MediaTime.FromSeconds(9), MediaTime.FromSeconds(41), HighlightKind.Climbing), (m.TimelineStart, m.TimelineEnd, m.Kind));
     }
 
     /// <summary>Key frames every second (1 s apart), a person at 3 s only small, at 5 s tall; the sound fails.</summary>
@@ -234,6 +251,7 @@ public class HighlightsTests
         Assert.Equal(0.6f, f.PersonHeight[5], 3);
         Assert.Equal(0, f.Flux.Sum());
         Assert.Equal("fake-model", f.ModelId);
+        Assert.Equal(new byte[] { 0, 0, 0, 0, 1, 1, 0 }, f.Climbing.ToArray());   // the tall person at 5 s stands in the centre, off the bottom
     }
 
     /// <summary>A sound that delivers a little and then fails (a decoder dying midway).</summary>

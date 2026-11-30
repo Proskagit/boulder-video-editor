@@ -9,13 +9,16 @@ public enum HighlightReason
 {
     None = 0,
     People = 1,
-    Sound = 2
+    Sound = 2,
+    /// <summary>D082 amendment 1: someone climbs in the centre of the frame (the gym).</summary>
+    Climbing = 4
 }
 
-/// <summary>Where a moment comes from (D082 §2): a FIT route area (the gym lens) or the analysis of the video.</summary>
+/// <summary>Which rule found a moment (D082 §2, amendment 1): the gym's climbing in the centre of the frame, or the best pieces of
+/// any other video.</summary>
 public enum HighlightKind
 {
-    Attempt,
+    Climbing,
     Moment
 }
 
@@ -38,6 +41,42 @@ public static class HighlightScoring
     public const double BurstSigmaSeconds = 5;
     public const double SecondMomentAfter = 60;
     public const double MinFileSeconds = 5;
+
+    /// <summary>D082 amendment 1: the gym's moments — every stretch where someone climbs in the centre of the frame
+    /// (<see cref="HighlightFeatures.Climbing"/>): pauses up to <see cref="ClimbingGapSeconds"/> s joined, stretches shorter than
+    /// <see cref="ClimbingMinSeconds"/> s dropped, each widened by <see cref="ClimbingPadSeconds"/> s on both sides within the file. The
+    /// research's rule (the owner's 28 marked climbs of 27.09 and 08.08: 91 % of the climbing covered, ≈ 29 % of the footage lit).</summary>
+    public static ImmutableArray<HighlightMoment> Climbing(HighlightFeatures f)
+    {
+        if (!f.IsConsistent) return ImmutableArray<HighlightMoment>.Empty;
+        var runs = new List<(int From, int To)>();
+        int? start = null;
+        for (var i = 0; i <= f.Seconds; i++)
+        {
+            var on = i < f.Seconds && f.Climbing[i] != 0;
+            if (on && start is null) start = i;
+            else if (!on && start is { } a)
+            {
+                if (runs.Count > 0 && a - runs[^1].To <= ClimbingGapSeconds) runs[^1] = (runs[^1].From, i);
+                else runs.Add((a, i));
+                start = null;
+            }
+        }
+        var moments = ImmutableArray.CreateBuilder<HighlightMoment>();
+        foreach (var (from, to) in runs)
+        {
+            if (to - from < ClimbingMinSeconds) continue;
+            var a = MediaTime.FromSeconds(Math.Max(0, from - ClimbingPadSeconds));
+            var b = MediaTime.FromSeconds(to + ClimbingPadSeconds);
+            if (b > f.Duration) b = f.Duration;
+            if (b > a) moments.Add(new HighlightMoment(a, b, 1, HighlightReason.Climbing));
+        }
+        return moments.ToImmutable();
+    }
+
+    public const int ClimbingGapSeconds = 6;
+    public const int ClimbingMinSeconds = 4;
+    public const int ClimbingPadSeconds = 1;
 
     public static IReadOnlyDictionary<Guid, ImmutableArray<HighlightMoment>> Moments(IReadOnlyDictionary<Guid, HighlightFeatures> files)
     {

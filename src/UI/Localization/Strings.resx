@@ -4364,8 +4364,8 @@ Everything else works without the models. They can also be installed later: «Se
   <data name="Moments_Done" xml:space="preserve">
     <value>Moments found — the amber strips over the clips</value>
   </data>
-  <data name="Moments_Attempt" xml:space="preserve">
-    <value>Attempt (FIT)</value>
+  <data name="Moments_Climbing" xml:space="preserve">
+    <value>Climbing in the centre</value>
   </data>
   <data name="Moments_Moment" xml:space="preserve">
     <value>Moment</value>
@@ -4401,7 +4401,7 @@ Everything else works without the models. They can also be installed later: «Se
     <value>Find moments</value>
   </data>
   <data name="Moments_Find_Desc" xml:space="preserve">
-    <value>The selected video clips, else all: people in frame and the sound; the gym by the FIT</value>
+    <value>The selected video clips, else all: in a gym session (with a FIT) the climbing in the centre of the frame, elsewhere people in frame and the sound</value>
   </data>
   <data name="Moments_Keep" xml:space="preserve">
     <value>Keep only moments</value>
@@ -4416,7 +4416,7 @@ Everything else works without the models. They can also be installed later: «Se
     <value>Only clips that were looked at (one Undo)</value>
   </data>
   <data name="Timeline_MomentsTip" xml:space="preserve">
-    <value>Moments: the bright parts of the clips — the attempts from the watch in the gym, the best pieces elsewhere</value>
+    <value>Moments: the bright parts of the clips — the climbing in the centre of the frame in the gym, the best pieces elsewhere</value>
   </data>
   <data name="Timeline_Moments" xml:space="preserve">
     <value>Moments</value>

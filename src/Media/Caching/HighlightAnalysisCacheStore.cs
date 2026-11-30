@@ -22,7 +22,7 @@ public sealed class HighlightAnalysisCacheStore : IHighlightAnalysisCache
     /// <summary>About 13 bytes a second of video: thousands of hours.</summary>
     public const long DefaultMaxBytes = 64L * 1024 * 1024;
 
-    private static readonly byte[] Magic = "AIVEHLF1"u8.ToArray();
+    private static readonly byte[] Magic = "AIVEHLF2"u8.ToArray();
 
     private readonly string _folder;
     private readonly ILogger<HighlightAnalysisCacheStore> _logger;
@@ -105,6 +105,7 @@ public sealed class HighlightAnalysisCacheStore : IHighlightAnalysisCache
                 writer.Write(f.PersonHeight[i]);
                 writer.Write(f.LoudnessDb[i]);
                 writer.Write(f.Flux[i]);
+                writer.Write(f.Climbing[i]);
             }
         }
         var body = stream.ToArray();
@@ -129,15 +130,17 @@ public sealed class HighlightAnalysisCacheStore : IHighlightAnalysisCache
             var height = new float[count];
             var level = new float[count];
             var flux = new float[count];
+            var climbing = new byte[count];
             for (var i = 0; i < count; i++)
             {
                 people[i] = reader.ReadByte();
                 height[i] = reader.ReadSingle();
                 level[i] = reader.ReadSingle();
                 flux[i] = reader.ReadSingle();
+                climbing[i] = reader.ReadByte();
             }
             return new HighlightFeatures(duration, people.ToImmutableArray(), height.ToImmutableArray(), level.ToImmutableArray(),
-                flux.ToImmutableArray(), model);
+                flux.ToImmutableArray(), model, climbing.ToImmutableArray());
         }
         catch (EndOfStreamException)
         {

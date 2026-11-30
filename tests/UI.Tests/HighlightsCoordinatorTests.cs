@@ -39,7 +39,7 @@ public sealed class HighlightsCoordinatorTests
     }
 
     /// <summary>Key frames every second; <see cref="Gate"/> (when set) holds the decoding until released; <see cref="Fail"/> files throw.</summary>
-    private sealed class Decoder : IVideoDecoder
+    internal sealed class Decoder : IVideoDecoder
     {
         public readonly List<string> Opened = new();
         public TaskCompletionSource? Gate;
@@ -65,13 +65,13 @@ public sealed class HighlightsCoordinatorTests
         }
     }
 
-    private sealed class NoSound : IAudioDecoder
+    internal sealed class NoSound : IAudioDecoder
     {
         public Task<IAudioSampleStream> OpenAsync(AudioDecodeRequest request, CancellationToken ct = default) =>
             throw new AudioDecodeException(VideoDecodeError.NoVideo, "no audio");
     }
 
-    private sealed class Vision : IPeopleVision
+    internal sealed class Vision : IPeopleVision
     {
         public string ModelId => "fake";
         public InferenceDevice DetectorDevice => InferenceDevice.Cpu;
@@ -84,7 +84,7 @@ public sealed class HighlightsCoordinatorTests
                 : Array.Empty<PersonDetection>();
     }
 
-    private sealed class Cache : IHighlightAnalysisCache
+    internal sealed class Cache : IHighlightAnalysisCache
     {
         public readonly Dictionary<string, HighlightFeatures> Stored = new();
         public string? Fingerprint(string filePath) => "fp-" + Path.GetFileName(filePath);
@@ -127,14 +127,13 @@ public sealed class HighlightsCoordinatorTests
         var changes = 0;
         hl.MomentsChanged += (_, _) => changes++;
         _decoder.Gate = new TaskCompletionSource();
-        var (queued, gym, analysed) = hl.Find(null);
-        Assert.Equal((2, 0, 0), (queued, gym, analysed));
+        Assert.Equal((2, 0), hl.Find(null));
         await Opened(1);
         Assert.Equal(new[] { "a.mp4" }, _decoder.Opened);             // the second waits
         Assert.Equal(2, hl.ActivityQueue.Count);
         Assert.True(hl.ActivityQueue[0].Running);
         Assert.False(hl.ActivityQueue[1].Running);
-        Assert.Equal((0, 0, 0), hl.Find(null));                      // both running / waiting: not asked again
+        Assert.Equal((0, 0), hl.Find(null));                         // both running / waiting: not asked again
         _decoder.Gate.SetResult();
         await hl.Idle;
         Assert.Equal(new[] { "a.mp4", "b.mp4" }, _decoder.Opened);
@@ -143,7 +142,7 @@ public sealed class HighlightsCoordinatorTests
         Assert.All(new[] { a.Id, b.Id }, id => Assert.Single(hl.Moments[id]));
         Assert.Equal(Strings.Moments_Done, _status.Message);
         Assert.Empty(hl.ActivityQueue);
-        Assert.Equal((0, 0, 2), hl.Find(null));                      // analysed: nothing queued
+        Assert.Equal((0, 2), hl.Find(null));                      // analysed: nothing queued
         Assert.Equal(2, _cache.Stored.Count);
     }
 
@@ -164,28 +163,36 @@ public sealed class HighlightsCoordinatorTests
         Assert.Single(second.Moments[a.Id]);
     }
 
-    [Fact]
-    public async Task Gym_clips_are_skipped()
+    /// <summary>A FIT climbing workout: the project is a gym session (D082 amendment 1).</summary>
+    internal static TrainingReference Training() => new()
     {
-        AddClip("climb.mp4", 120);
-        _projects.SetTraining(new TrainingReference
+        FilePath = @"C:it.fit", FileSizeBytes = 1, Sha256 = new string('a', 64),
+        Activity = new TrainingActivity(W0.AddMinutes(-5), W0.AddHours(1), 294, 814),
+        Workout = new ClimbingWorkout
         {
-            FilePath = @"C:\fit\a.fit", FileSizeBytes = 1, Sha256 = new string('a', 64),
-            Activity = new TrainingActivity(W0.AddMinutes(-5), W0.AddHours(1), 294, 814),
-            Workout = new ClimbingWorkout
-            {
-                DeviceName = "COROS", Manufacturer = 294, Product = 814, StartUtc = W0.AddMinutes(-5), EndUtc = W0.AddHours(1),
-                UtcOffset = TimeSpan.FromHours(3), ElapsedTime = MediaTime.FromSeconds(3900), TimerTime = MediaTime.FromSeconds(3900),
-                Sport = 31, SubSport = 69, AverageHeartRate = null, MaxHeartRate = null, HeartRate = [], Pauses = [], Warnings = [],
-                Segments = new[] { new WorkoutSegment(0, WorkoutSegmentKind.Climb, 1, W0.AddSeconds(30), W0.AddSeconds(50), MediaTime.FromSeconds(20), null, null) }
-            },
-            Availability = TrainingAvailability.Available
-        });
-        Assert.True(_edit.CreateRoutesFromFit().Success);
+            DeviceName = "COROS", Manufacturer = 294, Product = 814, StartUtc = W0.AddMinutes(-5), EndUtc = W0.AddHours(1),
+            UtcOffset = TimeSpan.FromHours(3), ElapsedTime = MediaTime.FromSeconds(3900), TimerTime = MediaTime.FromSeconds(3900),
+            Sport = 31, SubSport = 69, AverageHeartRate = null, MaxHeartRate = null, HeartRate = [], Pauses = [], Warnings = [],
+            Segments = new[] { new WorkoutSegment(0, WorkoutSegmentKind.Climb, 1, W0.AddSeconds(30), W0.AddSeconds(50), MediaTime.FromSeconds(20), null, null) }
+        },
+        Availability = TrainingAvailability.Available
+    };
+
+    [Fact]
+    public async Task In_a_gym_session_the_moments_are_the_climbing_in_the_centre()
+    {
+        var a = AddClip("climb.mp4");
         var hl = Coordinator();
-        Assert.Equal((0, 1, 0), hl.Find(null));
+        hl.Find(null);
         await hl.Idle;
-        Assert.Empty(_decoder.Opened);
+        var best = Assert.Single(hl.Moments[a.Id]);                   // no training: the best piece
+        Assert.False(best.Reasons.HasFlag(HighlightReason.Climbing));
+
+        _projects.SetTraining(Training());                            // a gym session: the same analysis, the climbing rule
+        var climbing = Assert.Single(hl.Moments[a.Id]);
+        Assert.True(climbing.Reasons.HasFlag(HighlightReason.Climbing));
+        Assert.Equal((MediaTime.FromSeconds(4), MediaTime.FromSeconds(13)), (climbing.From, climbing.To));   // 5..12 s ± 1 s
+        Assert.Single(_decoder.Opened);
     }
 
     [Fact]
@@ -250,6 +257,6 @@ public sealed class HighlightsCoordinatorTests
         var hl = Coordinator();
         Assert.False(hl.IsAnalysed(a.Id));
         Assert.False(hl.IsAnalysed(Guid.NewGuid()));
-        Assert.Equal((0, 0, 0), hl.Find(null));
+        Assert.Equal((0, 0), hl.Find(null));
     }
 }
