@@ -4440,4 +4440,94 @@
   <data name="Moments_FindGym_Desc" xml:space="preserve">
     <value>Выделенные видеоклипы, иначе все: каждый отрезок, где кто-то лезет в центре кадра</value>
   </data>
+  <data name="Music_Suggest" xml:space="preserve">
+    <value>Подобрать музыку…</value>
+  </data>
+  <data name="Music_Suggest_Desc" xml:space="preserve">
+    <value>Выделенные клипы, иначе весь таймлайн: бесплатные треки под характер каждого куска</value>
+  </data>
+  <data name="Music_Title" xml:space="preserve">
+    <value>Подбор музыки</value>
+  </data>
+  <data name="Music_Analysing0" xml:space="preserve">
+    <value>Анализ видео…</value>
+  </data>
+  <data name="Music_Analysing" xml:space="preserve">
+    <value>Анализ видео… файлов {0} из {1}</value>
+  </data>
+  <data name="Music_Searching" xml:space="preserve">
+    <value>Поиск треков…</value>
+  </data>
+  <data name="Music_Ready" xml:space="preserve">
+    <value>Кусков: {0}. Выберите трек для каждого, ▶ — послушать.</value>
+  </data>
+  <data name="Music_NoClips" xml:space="preserve">
+    <value>На таймлайне нет видео.</value>
+  </data>
+  <data name="Music_NoLicences" xml:space="preserve">
+    <value>В настройках не выбрано ни одной лицензии (раздел «Музыка»).</value>
+  </data>
+  <data name="Music_Offline" xml:space="preserve">
+    <value>Нет подключения к интернету — каталог музыки недоступен.</value>
+  </data>
+  <data name="Music_RateLimited" xml:space="preserve">
+    <value>Слишком много запросов к каталогу — попробуйте через минуту.</value>
+  </data>
+  <data name="Music_Refused" xml:space="preserve">
+    <value>Каталог музыки не ответил: {0}</value>
+  </data>
+  <data name="Music_NoTracks" xml:space="preserve">
+    <value>Ничего не нашлось</value>
+  </data>
+  <data name="Music_Segment" xml:space="preserve">
+    <value>{0}. {1}–{2} · {3}</value>
+  </data>
+  <data name="Music_Level1" xml:space="preserve">
+    <value>очень спокойно</value>
+  </data>
+  <data name="Music_Level2" xml:space="preserve">
+    <value>спокойно</value>
+  </data>
+  <data name="Music_Level3" xml:space="preserve">
+    <value>умеренно</value>
+  </data>
+  <data name="Music_Level4" xml:space="preserve">
+    <value>активно</value>
+  </data>
+  <data name="Music_Level5" xml:space="preserve">
+    <value>очень активно</value>
+  </data>
+  <data name="Music_Similar" xml:space="preserve">
+    <value>Похожие</value>
+  </data>
+  <data name="Music_SimilarTip" xml:space="preserve">
+    <value>Заменить список треками, похожими на выбранный</value>
+  </data>
+  <data name="Music_PlayTip" xml:space="preserve">
+    <value>Послушать / остановить</value>
+  </data>
+  <data name="Music_PickTip" xml:space="preserve">
+    <value>Взять этот трек для куска</value>
+  </data>
+  <data name="Music_NonCommercial" xml:space="preserve">
+    <value>NC: не для монетизируемого видео</value>
+  </data>
+  <data name="Music_ShareAlike" xml:space="preserve">
+    <value>SA: видео под той же лицензией</value>
+  </data>
+  <data name="Music_PlayFailed" xml:space="preserve">
+    <value>Трек не воспроизводится: {0}</value>
+  </data>
+  <data name="Music_Source" xml:space="preserve">
+    <value>Треки: {0}. Прослушивание идёт по сети, на диск ничего не сохраняется до «Применить».</value>
+  </data>
+  <data name="Music_Apply" xml:space="preserve">
+    <value>Применить</value>
+  </data>
+  <data name="Music_ApplyTip" xml:space="preserve">
+    <value>Скачать выбранные треки и положить их на новую аудиодорожку под их кусками</value>
+  </data>
+  <data name="Music_Close" xml:space="preserve">
+    <value>Закрыть</value>
+  </data>
 </root>

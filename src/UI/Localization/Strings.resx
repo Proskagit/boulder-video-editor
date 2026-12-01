@@ -4436,4 +4436,94 @@ Everything else works without the models. They can also be installed later: «Se
   <data name="Moments_FindGym_Desc" xml:space="preserve">
     <value>The selected video clips, else all: every stretch where someone climbs in the centre of the frame</value>
   </data>
+  <data name="Music_Suggest" xml:space="preserve">
+    <value>Suggest music…</value>
+  </data>
+  <data name="Music_Suggest_Desc" xml:space="preserve">
+    <value>The selected clips, else the whole timeline: free tracks fitting each piece</value>
+  </data>
+  <data name="Music_Title" xml:space="preserve">
+    <value>Music suggestions</value>
+  </data>
+  <data name="Music_Analysing0" xml:space="preserve">
+    <value>Analysing the video…</value>
+  </data>
+  <data name="Music_Analysing" xml:space="preserve">
+    <value>Analysing the video… {0} of {1} files</value>
+  </data>
+  <data name="Music_Searching" xml:space="preserve">
+    <value>Searching for tracks…</value>
+  </data>
+  <data name="Music_Ready" xml:space="preserve">
+    <value>{0} pieces. Pick a track for each; ▶ to listen.</value>
+  </data>
+  <data name="Music_NoClips" xml:space="preserve">
+    <value>There is no video on the timeline.</value>
+  </data>
+  <data name="Music_NoLicences" xml:space="preserve">
+    <value>No licence is chosen in the settings («Музыка»).</value>
+  </data>
+  <data name="Music_Offline" xml:space="preserve">
+    <value>No internet connection — the music catalogue is unavailable.</value>
+  </data>
+  <data name="Music_RateLimited" xml:space="preserve">
+    <value>Too many requests to the catalogue — try again in a minute.</value>
+  </data>
+  <data name="Music_Refused" xml:space="preserve">
+    <value>The music catalogue did not answer: {0}</value>
+  </data>
+  <data name="Music_NoTracks" xml:space="preserve">
+    <value>Nothing found</value>
+  </data>
+  <data name="Music_Segment" xml:space="preserve">
+    <value>{0}. {1}–{2} · {3}</value>
+  </data>
+  <data name="Music_Level1" xml:space="preserve">
+    <value>very calm</value>
+  </data>
+  <data name="Music_Level2" xml:space="preserve">
+    <value>calm</value>
+  </data>
+  <data name="Music_Level3" xml:space="preserve">
+    <value>moderate</value>
+  </data>
+  <data name="Music_Level4" xml:space="preserve">
+    <value>lively</value>
+  </data>
+  <data name="Music_Level5" xml:space="preserve">
+    <value>very lively</value>
+  </data>
+  <data name="Music_Similar" xml:space="preserve">
+    <value>Similar</value>
+  </data>
+  <data name="Music_SimilarTip" xml:space="preserve">
+    <value>Replace the list by tracks similar to the chosen one</value>
+  </data>
+  <data name="Music_PlayTip" xml:space="preserve">
+    <value>Listen / stop</value>
+  </data>
+  <data name="Music_PickTip" xml:space="preserve">
+    <value>Use this track for the piece</value>
+  </data>
+  <data name="Music_NonCommercial" xml:space="preserve">
+    <value>NC: not for a monetised video</value>
+  </data>
+  <data name="Music_ShareAlike" xml:space="preserve">
+    <value>SA: the video under the same licence</value>
+  </data>
+  <data name="Music_PlayFailed" xml:space="preserve">
+    <value>The track does not play: {0}</value>
+  </data>
+  <data name="Music_Source" xml:space="preserve">
+    <value>Tracks: {0}. Listening streams them; nothing is saved until «Apply».</value>
+  </data>
+  <data name="Music_Apply" xml:space="preserve">
+    <value>Apply</value>
+  </data>
+  <data name="Music_ApplyTip" xml:space="preserve">
+    <value>Download the chosen tracks and put them on a new audio track under their pieces</value>
+  </data>
+  <data name="Music_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
 </root>

@@ -98,6 +98,30 @@ public sealed partial class TimelineViewModel
 
     private bool CanFindMoments() => _highlights is not null;
 
+    /// <summary>D086: the music suggestions' window, or null (not wired: the menu item is disabled).</summary>
+    public MusicSuggestionsWorkflow? Music
+    {
+        get => _music;
+        set
+        {
+            _music = value;
+            SuggestMusicCommand.NotifyCanExecuteChanged();
+        }
+    }
+
+    private MusicSuggestionsWorkflow? _music;
+
+    private bool CanSuggestMusic() => _music is not null && _highlights is not null;
+
+    /// <summary>D086: «Подобрать музыку…» — the selected video clips, else the whole timeline (never the moments).</summary>
+    [RelayCommand(CanExecute = nameof(CanSuggestMusic))]
+    private Task SuggestMusic()
+    {
+        var videos = _projectService.Current.Timeline.VideoTracks.SelectMany(t => t.Clips).OfType<VideoClip>().Select(c => c.Id).ToHashSet();
+        var selected = _selection.Where(videos.Contains).ToList();
+        return _music!.ShowAsync(selected);
+    }
+
     /// <summary>The «Моменты» menu's two items (D084 §1 (d)): «Найти моменты (обычное видео)» — <see cref="MomentsNormal"/>, and
     /// «Найти моменты на скалодроме» — <see cref="MomentsGym"/>.</summary>
     public const string MomentsNormal = "Normal", MomentsGym = "Gym";

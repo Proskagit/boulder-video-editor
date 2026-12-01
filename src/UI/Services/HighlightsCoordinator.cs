@@ -89,6 +89,11 @@ public sealed class HighlightsCoordinator : IDisposable
     /// <summary>Whether <paramref name="assetId"/>'s file is analysed (its moments, if any, are in <see cref="Moments"/>).</summary>
     public bool IsAnalysed(Guid assetId) => KeyOf(assetId) is { } key && _features.ContainsKey(key);
 
+    /// <summary>D086: the features of <paramref name="assetId"/>'s file, or null while it is not analysed (the music suggestions'
+    /// energy).</summary>
+    public HighlightFeatures? FeaturesOf(Guid assetId) =>
+        KeyOf(assetId) is { } key && _features.TryGetValue(key, out var f) ? f : null;
+
     /// <summary>Whether something is analysed now or waits.</summary>
     public bool IsBusy => _running is not null || _queue.Count > 0;
 

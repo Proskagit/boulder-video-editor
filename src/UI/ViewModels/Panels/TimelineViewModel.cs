@@ -73,8 +73,10 @@ public sealed partial class TimelineViewModel : ViewModelBase
         AudioProcessingCoordinator? audio = null,
         FilmstripCoordinator? filmstrips = null,
         AttemptEventsService? attemptEvents = null,
-        HighlightsCoordinator? highlights = null)
+        HighlightsCoordinator? highlights = null,
+        MusicSuggestionsWorkflow? music = null)
     {
+        _music = music;                   // D086: «Подобрать музыку…»
         _attemptEvents = attemptEvents;   // D078: the lift-offs' magnet for the orange's end
         _audio = audio;                   // D083 amendment 1: the clean-up badges show the jobs' states
         if (audio is not null) audio.StatusChanged += (_, _) => RefreshCleanupBadges();

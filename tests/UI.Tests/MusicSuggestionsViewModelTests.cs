@@ -1,0 +1,205 @@
+using System.Collections.Immutable;
+using AiVideoEditor.Core.Common;
+using AiVideoEditor.Core.Music;
+using AiVideoEditor.UI.Localization;
+using AiVideoEditor.UI.ViewModels;
+using AiVideoEditor.UI.Views;
+using Avalonia.Controls;
+using Avalonia.LogicalTree;
+using Xunit;
+
+namespace AiVideoEditor.UI.Tests;
+
+/// <summary>D086: the music suggestions' window — the segments' rows, the first track picked, «Похожие», listening, the failures,
+/// «Применить».</summary>
+public class MusicSuggestionsViewModelTests
+{
+    private static MusicTrack Track(string id, MusicLicences licence = MusicLicences.By) => new("jamendo", id, "T" + id, "A" + id,
+        MediaTime.FromSeconds(200), licence, "3.0", "https://www.jamendo.com/track/" + id, "https://s/" + id, "https://d/" + id,
+        MusicSpeed.Low, ImmutableArray<string>.Empty);
+
+    private static MusicSegment Segment(double from, double to, MusicSpeed speed = MusicSpeed.Low) =>
+        new(MediaTime.FromSeconds(from), MediaTime.FromSeconds(to), 0.3, speed, FootageSegments.MoodTagsOf(speed));
+
+    private sealed class Catalog : IMusicCatalog
+    {
+        public Func<MusicQuery, IReadOnlyList<MusicTrack>> Search { get; set; } = _ => [Track("1"), Track("2", MusicLicences.ByNcSa)];
+        public Func<MusicTrack, IReadOnlyList<MusicTrack>> Similar { get; set; } = t => [t, Track("7"), Track("8")];
+        public List<MusicQuery> Queries { get; } = new();
+        public string Name => "Fake";
+
+        public Task<IReadOnlyList<MusicTrack>> SearchAsync(MusicQuery query, CancellationToken cancellationToken)
+        {
+            Queries.Add(query);
+            return Task.FromResult(Search(query));
+        }
+
+        public Task<IReadOnlyList<MusicTrack>> SimilarAsync(MusicTrack track, MusicQuery query, CancellationToken cancellationToken) =>
+            Task.FromResult(Similar(track));
+    }
+
+    private sealed class Player : IMusicPreviewPlayer
+    {
+        public string? Playing { get; private set; }
+        public event EventHandler? Stopped;
+        public Exception? Failure { get; set; }
+
+        public Task PlayAsync(string streamUrl, CancellationToken cancellationToken)
+        {
+            if (Failure is not null) throw Failure;
+            Stop();
+            Playing = streamUrl;
+            return Task.CompletedTask;
+        }
+
+        public void Stop()
+        {
+            if (Playing is null) return;
+            Playing = null;
+            Stopped?.Invoke(this, EventArgs.Empty);
+        }
+
+        public void Dispose() => Stop();
+    }
+
+    private static MusicSuggestionsViewModel Vm(Catalog catalog, Player player, IReadOnlyList<MusicSegment> segments,
+        MusicLicences licences = MusicLicences.All) =>
+        new((progress, _) =>
+        {
+            progress.Report((1, 1));
+            return Task.FromResult(segments);
+        }, catalog, player, licences, MusicPopularity.Week);
+
+    [Fact]
+    public async Task Each_segment_gets_its_tracks_with_the_first_picked()
+    {
+        var catalog = new Catalog();
+        var vm = Vm(catalog, new Player(), [Segment(0, 60, MusicSpeed.VeryLow), Segment(60, 150, MusicSpeed.VeryHigh)]);
+        await vm.LoadAsync();
+        Assert.False(vm.IsBusy);
+        Assert.Equal(2, vm.Segments.Count);
+        Assert.Equal("1. 0:00–1:00 · " + Strings.Music_Level1, vm.Segments[0].Header);
+        Assert.All(vm.Segments, s => Assert.Equal("1", s.Picked!.Track.Id));
+        Assert.Equal([MusicSpeed.VeryLow, MusicSpeed.VeryHigh], catalog.Queries.Select(q => q.Speed));
+        Assert.All(catalog.Queries, q => Assert.Equal(MusicPopularity.Week, q.Popularity));
+        Assert.Equal(MediaTime.FromSeconds(90), catalog.Queries[1].MinDuration);
+        Assert.True(vm.ApplyCommand.CanExecute(null));
+        var nc = vm.Segments[0].Tracks[1];
+        Assert.Contains(Strings.Music_NonCommercial, nc.LicenceNote);
+        Assert.Contains(Strings.Music_ShareAlike, nc.LicenceNote);
+        Assert.False(vm.Segments[0].Tracks[0].HasLicenceNote);
+    }
+
+    [Fact]
+    public async Task Similar_keeps_the_picked_track_first_and_replaces_the_rest()
+    {
+        var vm = Vm(new Catalog(), new Player(), [Segment(0, 60)]);
+        await vm.LoadAsync();
+        var row = vm.Segments[0];
+        row.Tracks[1].PickCommand.Execute(null);
+        Assert.Equal("2", row.Picked!.Track.Id);
+        await row.SimilarCommand.ExecuteAsync(null);
+        Assert.Equal(["2", "7", "8"], row.Tracks.Select(t => t.Track.Id));
+        Assert.Equal("2", row.Picked!.Track.Id);
+        Assert.True(row.Tracks[0].IsPicked);
+    }
+
+    [Fact]
+    public async Task One_track_plays_at_a_time_and_a_second_press_stops_it()
+    {
+        var player = new Player();
+        var vm = Vm(new Catalog(), player, [Segment(0, 60), Segment(60, 120)]);
+        await vm.LoadAsync();
+        var a = vm.Segments[0].Tracks[0];
+        var b = vm.Segments[1].Tracks[1];
+        await a.PlayCommand.ExecuteAsync(null);
+        Assert.True(a.IsPlaying);
+        await b.PlayCommand.ExecuteAsync(null);
+        Assert.False(a.IsPlaying);
+        Assert.True(b.IsPlaying);
+        Assert.Equal("https://s/2", player.Playing);
+        await b.PlayCommand.ExecuteAsync(null);
+        Assert.False(b.IsPlaying);
+        Assert.Null(player.Playing);
+        vm.Dispose();
+    }
+
+    [Fact]
+    public async Task A_track_that_does_not_play_says_why()
+    {
+        var player = new Player { Failure = new MusicCatalogException(MusicCatalogFailure.Offline, "x") };
+        var vm = Vm(new Catalog(), player, [Segment(0, 60)]);
+        await vm.LoadAsync();
+        await vm.Segments[0].Tracks[0].PlayCommand.ExecuteAsync(null);
+        Assert.False(vm.Segments[0].Tracks[0].IsPlaying);
+        Assert.Contains(Strings.Music_Offline, vm.Status);
+    }
+
+    [Fact]
+    public async Task Offline_catalogue_and_nothing_found_are_told()
+    {
+        var offline = new Catalog { Search = _ => throw new MusicCatalogException(MusicCatalogFailure.Offline, "x") };
+        var vm = Vm(offline, new Player(), [Segment(0, 60)]);
+        await vm.LoadAsync();
+        Assert.Equal(Strings.Music_Offline, vm.Status);
+        Assert.Equal(Strings.Music_Offline, vm.Segments[0].Note);
+        Assert.False(vm.ApplyCommand.CanExecute(null));
+
+        var empty = Vm(new Catalog { Search = _ => [] }, new Player(), [Segment(0, 60)]);
+        await empty.LoadAsync();
+        Assert.Equal(Strings.Music_NoTracks, empty.Segments[0].Note);
+        Assert.Null(empty.Segments[0].Picked);
+    }
+
+    [Fact]
+    public async Task No_video_and_no_licence_end_at_once()
+    {
+        var noVideo = Vm(new Catalog(), new Player(), []);
+        await noVideo.LoadAsync();
+        Assert.Equal(Strings.Music_NoClips, noVideo.Status);
+        Assert.False(noVideo.IsBusy);
+
+        var catalog = new Catalog();
+        var noLicence = Vm(catalog, new Player(), [Segment(0, 60)], MusicLicences.None);
+        await noLicence.LoadAsync();
+        Assert.Equal(Strings.Music_NoLicences, noLicence.Status);
+        Assert.Empty(catalog.Queries);
+    }
+
+    [Fact]
+    public async Task Apply_hands_over_each_segments_picked_track_and_stops_listening()
+    {
+        var player = new Player();
+        var vm = Vm(new Catalog(), player, [Segment(0, 60), Segment(60, 120)]);
+        await vm.LoadAsync();
+        await vm.Segments[0].Tracks[0].PlayCommand.ExecuteAsync(null);
+        vm.Segments[1].Tracks[1].PickCommand.Execute(null);
+        IReadOnlyList<(MusicSegment Segment, MusicTrack Track)>? handed = null;
+        vm.ApplyRequested += (_, picked) => handed = picked;
+        vm.ApplyCommand.Execute(null);
+        Assert.Null(player.Playing);
+        Assert.NotNull(handed);
+        Assert.Equal(["1", "2"], handed!.Select(p => p.Track.Id));
+        Assert.Equal(MediaTime.FromSeconds(60), handed[1].Segment.Start);
+    }
+
+    /// <summary>The window's view loads and shows the state (the real XAML, its bindings).</summary>
+    [Collection(AvaloniaControlsCollection.Name)]
+    public sealed class View
+    {
+        [Fact]
+        public async Task The_view_shows_the_status_and_enables_apply_when_a_track_is_picked()
+        {
+            var vm = Vm(new Catalog(), new Player(), [Segment(0, 60)]);
+            var view = new MusicSuggestionsView { DataContext = vm };
+            var status = view.GetLogicalDescendants().OfType<TextBlock>().Single(t => t.Name == "StatusText");
+            var apply = view.GetLogicalDescendants().OfType<Button>().Single(b => b.Name == "ApplyButton");
+            Assert.Equal(Strings.Music_Analysing0, status.Text);
+            Assert.False(apply.Command!.CanExecute(null));
+            await vm.LoadAsync();
+            Assert.Equal(vm.Status, status.Text);
+            Assert.True(apply.Command!.CanExecute(null));
+            Assert.Same(vm.Segments, view.GetLogicalDescendants().OfType<ItemsControl>().Single(i => i.Name == "SegmentsList").ItemsSource);
+        }
+    }
+}

@@ -207,6 +207,16 @@
         </MenuItem.Header>
       </MenuItem>
       <Separator/>
+      <!-- D086: the music suggestions — the selected clips, else the whole timeline; independent of the moments. -->
+      <MenuItem x:Name="SuggestMusicItem" Command="{Binding SuggestMusicCommand}">
+        <MenuItem.Header>
+          <StackPanel Spacing="1">
+            <TextBlock Text="{x:Static l:Strings.Music_Suggest}" FontWeight="SemiBold"/>
+            <TextBlock Text="{x:Static l:Strings.Music_Suggest_Desc}" FontSize="{DynamicResource FontSizeCaption}" Foreground="{DynamicResource TextMutedBrush}"/>
+          </StackPanel>
+        </MenuItem.Header>
+      </MenuItem>
+      <Separator/>
       <MenuItem x:Name="KeepMomentsItem" Command="{Binding KeepOnlyMomentsCommand}">
         <MenuItem.Header>
           <StackPanel Spacing="1">
