@@ -70,7 +70,8 @@ public sealed class AudioPlaybackServiceTests : IAsyncLifetime
     public async Task Paused_seeks_prepare_the_audio_only_once_the_position_rests_and_Play_prepares_it_at_once()   // D085 §5
     {
         await using var service = new PlaybackService(_video, _stopwatch, NullLogger<PlaybackService>.Instance,
-            new PlaybackSettings { PausedAudioDelay = TimeSpan.FromMilliseconds(200) }, _audio, _output);
+            // A wide delay: a slow runner's ten seeks stay inside it.
+            new PlaybackSettings { PausedAudioDelay = TimeSpan.FromMilliseconds(1500) }, _audio, _output);
         AddVideoWithSound("a.mp4", 10);
         service.UpdateSnapshot(PlaybackSnapshotBuilder.Build(_f.Project, ++_version));
         var before = _audio.Requests.Count;
