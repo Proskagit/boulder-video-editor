@@ -13345,6 +13345,18 @@ Changed:
 a paused picture, a click and a drag; the processor while playing, for the export's decoding and for turned videos; NVENC encodes.
 The first Play's ≈ 4 s after the start: the bench's first picture in a fresh process is 0.9 s (ffmpeg.exe 1.4 s) — the rest was the
 sound's processes above; not measured in the app itself.
+### 7. The owner's check of 1.18.2 (2026-12-01) — amendment 3
+
+The owner: «about twice better», the split screen «much nicer». Left: on clip `video_20261125_161120` (25.11.26: V1 114.0–161.5 s,
+zoomed ×2.24, a Follow part, holds hidden behind people) the picture stood still for seconds while playing — Follow's real-time
+play showed a still frame — and dragging the playhead stalled ≈ 6 s at some places. Measured (`--range 114.5-158`): the clip's
+zoom makes its playing bound 3360 × 1890; its HDR graph (zscale + lut3d) there decodes at 56 fps on the processor (38 on the card,
+21–22 through ffmpeg.exe) — below 60: a jump while playing never reached its frame within 5 s, 94–100 % stale while playing.
+Changed: **while playing an HDR video is decoded no larger than 1920 × 1080** (`PreviewDecodeSizes.PlayingHdrBox`: 4K HLG →
+1920 × 1080, 217 fps; a 1080p HDR source as it is — the review: a share of the size would have halved those too); sharp on pause,
+as Follow's zoom (D081 §5). Measured on the clip: playing 0 % stale after the first second,
+a jump while playing 0.5–0.95 s. The paused drag's stall was not reproduced on the bench (paused seeks there median 120 ms); the
+owner's session had no log after 00:59 — the log files were not shared between two running instances: now `shared: true`.
 ### Out of scope
 
 The GPU frame (FU-PV.1 C) — backlog; the browser's auto-scroll (a speed by the pointer's distance) — not chosen; the

@@ -505,7 +505,7 @@ if (only is not null && only.Contains("throughput"))
 {
     var pattern = Opt("--file") ?? "163018";
     var a = paused.Assets.Values.First(x => x.FilePath.Contains(pattern));
-    var bound = Opt("--bound") == "4k" ? new FrameSize(3840, 2160) : playingSnap.Assets[a.Id].DecodeBound ?? new FrameSize(1920, 1080);
+    var bound = Opt("--bound") is { } bopt ? (bopt == "4k" ? new FrameSize(3840, 2160) : new FrameSize(int.Parse(bopt.Split('x')[0]), int.Parse(bopt.Split('x')[1]))) : playingSnap.Assets[a.Id].DecodeBound ?? new FrameSize(1920, 1080);
     var media = project.MediaAssets.First(m => m.Id == a.Id);
     var at = new MediaTime(media.Metadata!.Duration.Ticks / 3);
     foreach (var (label, dec, hw) in new (string, IVideoDecoder?, HardwareDecoding)[] { ("in-process gpu", inProcess, HardwareDecoding.Auto), ("in-process sw", inProcess, HardwareDecoding.Disabled), ("ffmpeg.exe -hwaccel", inner, HardwareDecoding.Auto), ("ffmpeg.exe sw", inner, HardwareDecoding.Disabled) })

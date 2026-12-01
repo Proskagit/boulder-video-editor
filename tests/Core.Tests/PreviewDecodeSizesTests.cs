@@ -67,6 +67,31 @@ public sealed class PreviewDecodeSizesTests
     }
 
     [Fact]
+    public void While_playing_an_HDR_video_is_decoded_no_larger_than_1080p_and_sharp_on_pause()   // D085 §7
+    {
+        var hdr = Guid.NewGuid();
+        var sdr = Guid.NewGuid();
+        var snapshot = Snapshot(Uhd, Span(hdr, s => s with { Visual = Visual(2.24) }), Span(sdr, s => s with { Visual = Visual(2.24) }));
+        snapshot = snapshot.WithAssets(a => a.Id == hdr
+            ? a with { Hdr = AiVideoEditor.Core.Color.HdrConversion.Hlg() }
+            : a);
+
+        var playing = PreviewDecodeSizes.For(snapshot, OwnersWindow, playing: true);
+        var paused = PreviewDecodeSizes.For(snapshot, OwnersWindow, playing: false);
+
+        Assert.Equal(new FrameSize(1920, 1080), playing[hdr]);   // the owner's clip ×2.24: 3360 × 1890 played at 56 fps, a still frame
+        Assert.Equal(new FrameSize(3360, 1890), playing[sdr]);   // an SDR video keeps its size
+        Assert.Equal(new FrameSize(3360, 1890), paused[hdr]);    // sharp on pause
+
+        // A 1080p HDR source plays as it is (only larger sources get smaller); a small window's smaller bound is kept.
+        var hd = Guid.NewGuid();
+        var hdSnapshot = Snapshot(Uhd, Span(hd, s => s with { Visual = Visual(2.24) }, source: new FrameSize(1920, 1080)))
+            .WithAssets(a => a with { Hdr = AiVideoEditor.Core.Color.HdrConversion.Hlg() });
+        Assert.Equal(new FrameSize(1920, 1080), PreviewDecodeSizes.For(hdSnapshot, OwnersWindow, playing: true)[hd]);
+        Assert.Equal(new FrameSize(960, 540), PreviewDecodeSizes.For(snapshot, 0.1, playing: true)[hdr]);   // 0.224 → 2 / 8: below already
+    }
+
+    [Fact]
     public void A_picture_shown_at_its_own_size_or_larger_is_decoded_as_it_is()
     {
         var asset = Guid.NewGuid();

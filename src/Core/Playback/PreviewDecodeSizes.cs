@@ -20,6 +20,16 @@ public static class PreviewDecodeSizes
     /// <summary>The bound's step: an eighth of the source (a small change of the window or of a scale reopens nothing).</summary>
     public const int Steps = 8;
 
+    /// <summary>D085 §7: while playing an HDR video is decoded no larger than this box (a 4K source at half its size, a 1080p one
+    /// as it is).</summary>
+    public static readonly FrameSize PlayingHdrBox = new(1920, 1080);
+
+    /// <summary>The largest scale at which <paramref name="source"/> fits <see cref="PlayingHdrBox"/> (either orientation); 1 when it
+    /// does already.</summary>
+    public static double PlayingHdrScale(FrameSize source) =>
+        Math.Min(1.0, Math.Min((double)PlayingHdrBox.Width / Math.Max(source.Width, source.Height),
+            (double)PlayingHdrBox.Height / Math.Min(source.Width, source.Height)));
+
     /// <summary>At least this share of the source is decoded saved to be worth its own resampling (as D077's export).</summary>
     public const double MinimumReduction = 0.95;
 
@@ -61,7 +71,14 @@ public static class PreviewDecodeSizes
             }
 
         var bounds = new Dictionary<Guid, FrameSize>();
-        foreach (var (asset, (source, scale)) in needed) bounds[asset] = Bound(source, scale);
+        foreach (var (asset, (source, scale)) in needed)
+        {
+            // D085 §7: while playing an HDR video is decoded no larger than 1920 × 1080 — its HDR graph (zscale + lut3d) keeps
+            // up there (4K HLG → 1920 × 1080: ≈ 217 fps on the processor; at 3360 × 1890, a clip zoomed ×2.24, only 56 — playing
+            // stood on a still frame). Sharp on pause, as Follow's zoom (D081 §5).
+            var limited = playing && snapshot.Assets.TryGetValue(asset, out var a) && a.Hdr is not null ? Math.Min(scale, PlayingHdrScale(source)) : scale;
+            bounds[asset] = Bound(source, limited);
+        }
         return bounds;
     }
 
