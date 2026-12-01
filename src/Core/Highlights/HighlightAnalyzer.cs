@@ -39,20 +39,22 @@ public sealed class HighlightAnalyzer(IVideoDecoder decoder, IAudioDecoder audio
     public async Task<HighlightFeatures> AnalyzeAsync(Source source, IProgress<double>? progress, CancellationToken cancellationToken)
     {
         var seconds = HighlightFeatures.SecondsOf(source.Duration);
-        var (people, height, climbing) = await PeopleAsync(source, seconds, progress, cancellationToken);
+        var (people, height, climbing, motion) = await PeopleAsync(source, seconds, progress, cancellationToken);
         progress?.Report(0.8);
         var (level, flux) = await SoundAsync(source, seconds, cancellationToken);
         progress?.Report(1);
         return new HighlightFeatures(source.Duration, people, height, level.ToImmutableArray(), flux.ToImmutableArray(), vision.ModelId,
-            climbing);
+            climbing, motion);
     }
 
-    private async Task<(ImmutableArray<byte>, ImmutableArray<float>, ImmutableArray<byte>)> PeopleAsync(Source source, int seconds, IProgress<double>? progress,
+    private async Task<(ImmutableArray<byte>, ImmutableArray<float>, ImmutableArray<byte>, ImmutableArray<float>)> PeopleAsync(Source source, int seconds, IProgress<double>? progress,
         CancellationToken cancellationToken)
     {
         var count = new int?[seconds];
         var height = new float[seconds];
         var centre = new bool[seconds];
+        var change = new float?[seconds];
+        (float[] Thumb, MediaTime Time)? previous = null;
         await using (var stream = await decoder.OpenAsync(new VideoDecodeRequest
         {
             FilePath = source.FilePath,
@@ -73,6 +75,10 @@ public sealed class HighlightAnalyzer(IVideoDecoder decoder, IAudioDecoder audio
                 var time = CameraMotionMath.SourceTimeOf(frame.Timestamp, source.FileStart);
                 var s = (int)Math.Floor(time.TotalSeconds);
                 if (s < 0 || s >= seconds) continue;
+                var thumb = FrameActivity.Thumb(frame);
+                if (previous is { } last && time > last.Time)
+                    change[s] = Math.Max(change[s] ?? 0, FrameActivity.Rate(last.Thumb, thumb, time - last.Time));
+                previous = (thumb, time);
                 var found = vision.Detect(frame, cancellationToken)
                     .Where(p => p.Score >= MinScore && p.Box.Height >= MinHeight).ToList();
                 count[s] = Math.Max(count[s] ?? 0, found.Count);
@@ -86,18 +92,20 @@ public sealed class HighlightAnalyzer(IVideoDecoder decoder, IAudioDecoder audio
         var people = new byte[seconds];
         var heights = new float[seconds];
         var climbing = new byte[seconds];
+        var motion = new float[seconds];
         for (var s = 0; s < seconds; s++)
         {
+            if (Nearest(change, s) is var m and >= 0) motion[s] = change[m]!.Value;
             var nearest = Nearest(count, s);
             if (nearest < 0) continue;
             people[s] = (byte)Math.Min(255, count[nearest]!.Value);
             heights[s] = height[nearest];
             climbing[s] = centre[nearest] ? (byte)1 : (byte)0;
         }
-        return (people.ToImmutableArray(), heights.ToImmutableArray(), climbing.ToImmutableArray());
+        return (people.ToImmutableArray(), heights.ToImmutableArray(), climbing.ToImmutableArray(), motion.ToImmutableArray());
     }
 
-    private static int Nearest(int?[] values, int at)
+    private static int Nearest<T>(T?[] values, int at) where T : struct
     {
         for (var d = 0; d < values.Length; d++)
         {

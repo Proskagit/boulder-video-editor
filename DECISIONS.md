@@ -13195,7 +13195,8 @@ prepared while paused; the analyses' own speed.
 ## D085 — Phase 65: variant B researched (a decoder inside the app); the timeline panned by the middle button *(set by the owner on 2026-11-30)*
 
 **Status: Step 0 done; §1 researched 2026-11-30 — the owner chose Б-full the same day (§3); §3 implemented 2026-11-30 (§4); §2 implemented
-2026-11-30, the owner's manual check open** on `feat/phase-65-inproc-decoder` (from `main` `dccbcea`). **No format change**
+2026-11-30; amendments 1–3 (§5–§7); accepted by the owner on 2026-12-01** (his check of the portable 1.18.3; PR #97 merged, `cd57037`;
+release v1.18.3 published; recorded in Step 0 of Phase 66) on `feat/phase-65-inproc-decoder` (from `main` `dccbcea`). **No format change**
 (`project.json` v30; the user's settings unchanged). Manual plan: `docs/PHASE65_MANUAL_TEST_PLAN.md`.
 
 ### 0. Step 0 — Phase 64 accepted
@@ -13361,3 +13362,80 @@ owner's session had no log after 00:59 — the log files were not shared between
 
 The GPU frame (FU-PV.1 C) — backlog; the browser's auto-scroll (a speed by the pointer's distance) — not chosen; the
 middle button in the other panels; MPEG-TS in the decoder (not in the minimal build's demuxers either).
+
+## D086 — Phase 66: music suggestions for the timeline's footage (FU-MU.1) *(set by the owner on 2026-12-01)*
+
+**Status: Step 0 done; §1 researched 2026-12-01; the owner answered Q1–Q9 the same day (§3a); implementation started (Openverse first, Jamendo when the key is registered)** on
+`feat/phase-66-music` (from `main` `cd57037`). Research: `docs/MUSIC_SUGGESTIONS.md`.
+
+### 0. Step 0
+
+Phase 65 (D085, amendments 1–3) accepted by the owner on 2026-12-01 (check of 1.18.3; PR #97 merged, `cd57037`); release
+**v1.18.3** published. The backlog reviewed with the owner (§4).
+
+### 1. The task (the owner, 2026-11-30 / 2026-12-01)
+
+A «Моменты ▾» item: the selected clips (or, with nothing selected, the whole timeline) — independent of the moments, mainly for
+non-bouldering videos — split into segments by the footage's character; per segment a top 5 of free tracks streamed online,
+any segment's track replaceable by a similar one; popularity may weight the order.
+
+### 2. Found (`docs/MUSIC_SUGGESTIONS.md` §2–§4)
+
+- The only usable music catalogue with an API is **Jamendo** — directly (API v3: mood / genre tags, `speed`, popularity per week /
+  month, similar tracks; a `client_id` registered by us; **free for non-commercial use**; attribution with a backlink) or through
+  **Openverse** (the same tracks, anonymous, 1 000 requests a day per user, no popularity). Pixabay Music, YouTube Audio Library,
+  Incompetech: no API. Freesound: effects, not music.
+- Licences per track: CC BY (safe, also for monetised videos), BY-SA (the video under BY-SA), NC (no monetised video), ND (no
+  adaptation).
+- The moments' analysis gives people and sound per second; **motion and cuts are new** (small pictures, cheap). A scene model is
+  optional and later.
+- The application has no network access today — this is its first online function; only tags and track ids are sent.
+
+### 3. The owner's questions (open)
+
+- **Q1 — the source:** А Jamendo API directly (popularity / trends, «similar»; the owner registers the application at
+  devportal.jamendo.com and gives the `client_id`) · Б Openverse (no registration, no popularity) · В А with Б as a fallback.
+- **Q2 — non-commercial:** the editor is free, without ads or paid features? (Jamendo's API terms; otherwise a quote from Jamendo.)
+- **Q3 — licences offered:** А CC BY only (any video, also monetised) · Б BY and BY-SA · В all, NC / ND marked.
+- **Q4 — the credits:** А a text for the video's description (copied, also shown in the export window) · Б А + a closing credits
+  card on the timeline.
+- **Q5 — segments:** А automatic by the energy (≥ ≈ 20–30 s, boundaries on the clips' cuts), the user moves / joins / splits them ·
+  Б one segment per clip.
+- **Q6 — after «Применить»:** А the tracks on a new audio track with cross-fades, the clips' own sound untouched · Б А + the clips'
+  sound lowered (≈ −12 dB) under the music.
+- **Q7 — the character:** А motion + sound + people, no new model · Б А + a scene model (landscape / city / sport) after a licence
+  check.
+- **Q8 — popularity:** А popularity of the month weighs in (Jamendo's default) · Б of the week (trends) · В none.
+
+### 3a. The owner's answers (2026-12-01)
+
+- **Q1 В** — Jamendo directly, Openverse as the fallback. The owner also asked for a sign-in window: without a saved sign-in the
+  function is unavailable, the sign-in kept across restarts. *Open (Q9): Jamendo's reading API needs no user account — the
+  `client_id` is the application's, registered once by the owner; a user sign-in (OAuth in the browser) gives nothing for searching
+  and playing, and the Openverse fallback works without any account.*
+- **Q2** — the editor is free, no ads, no paid features: Jamendo's API in its non-commercial terms.
+- **Q3** — every licence that allows cutting and putting to a picture: CC0, BY, BY-SA, BY-NC, BY-NC-SA; **ND left out**. NC and SA
+  are marked on the track (NC: not for a monetised video; SA: the video under the same licence).
+- **Q4** — the credits at the end of the export window's «Таймкоды для YouTube» text, only for the tracks whose licence requires
+  attribution (a CC0 track without one). Note: every Jamendo licence but CC0 is BY, and Jamendo's API terms ask to credit the artist
+  and Jamendo with a link — so in practice every Jamendo track is listed.
+- **Q3 amended (2026-12-01)** — the licences offered are a multiple choice in the general settings (CC0, BY, BY-SA, BY-NC,
+  BY-NC-SA; all on by default); ND is never offered.
+- **Q9 — one application key** (2026-12-01): the owner registers the application at Jamendo once; its `client_id` goes with the
+  editor; users sign in nowhere; no sign-in window. The key is not kept in the repository (a public key is easily reused and the
+  application suspended, as Jamendo's test key is) — it is put into the build by the release script / CI secret, and read from the
+  user's environment or the local settings for development; without a key the editor uses Openverse.
+- **Q5 А** — automatic segments by the energy, the user moves / joins / splits them.
+- **Q6 А** — a new audio track with cross-fades; the clips' sound untouched (lowered separately if ever).
+- **Q7 А now, Б needed** — motion + sound + people first; a scene model (landscape / city / sport…) wanted — a later step after a
+  licence and size check.
+- **Q8 А + a setting** — the popularity of the month by default; in the general settings: month / week / not considered.
+
+### 4. The backlog reviewed (2026-12-01)
+
+Open: FU-HL.1 (the moments' development), FU-PV.1 C (the GPU frame — after Phase 65 likely not needed), the owner's priorities 3–4
+(Shorts per route — concept; comparing attempts), Motion Tracking Camera, FU-21.2 (clip-bound markers — a product question),
+dragging Scale / Rotation / Position by their labels, custom shortcuts, reverse / fast playback, noise reduction by key frames
+(D067 §3), the export's cover frame, the plates' X / Y offsets, key-framed colour / LUTs / curves, 360° footage; technical: the
+known timing-test flakes (ExportService rasterizer, PreviewLayers scrub, NavigationGrid, TextStyle). Not reproduced: the paused-drag
+stall on clip 161120 (D085 §7) — watched. Nothing moved without the owner's word.

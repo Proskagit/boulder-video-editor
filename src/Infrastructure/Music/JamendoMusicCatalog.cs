@@ -1,0 +1,144 @@
+using System.Collections.Immutable;
+using System.Globalization;
+using System.Text.Json;
+using AiVideoEditor.Core.Common;
+using AiVideoEditor.Core.Music;
+
+namespace AiVideoEditor.Infrastructure.Music;
+
+/// <summary>
+/// D086 Q1 / Q9: Jamendo's API v3 with the application's own <c>client_id</c> (never a user's account). Tags, the speed and the
+/// popularity of the week / month; the licence read from each track's Creative Commons link and filtered here (the «-ND» ones never
+/// come out); the download link only where Jamendo allows it (<c>audiodownload_allowed</c>). Only search words and track ids are
+/// sent.
+/// </summary>
+public sealed class JamendoMusicCatalog : IMusicCatalog
+{
+    public const string BaseUrl = "https://api.jamendo.com/v3.0/";
+
+    private readonly HttpClient _http;
+    private readonly string _clientId;
+
+    public JamendoMusicCatalog(HttpClient http, string clientId)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        ArgumentException.ThrowIfNullOrWhiteSpace(clientId);
+        _http = http;
+        _clientId = clientId.Trim();
+    }
+
+    public string Name => "Jamendo";
+
+    public async Task<IReadOnlyList<MusicTrack>> SearchAsync(MusicQuery query, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        return MusicHttp.Pick(await GetTracksAsync(SearchUrl(query), cancellationToken).ConfigureAwait(false), query);
+    }
+
+    public async Task<IReadOnlyList<MusicTrack>> SimilarAsync(MusicTrack track, MusicQuery query, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(track);
+        ArgumentNullException.ThrowIfNull(query);
+        var url = $"{BaseUrl}tracks/similar/?{Common(query.Count * 4)}&id={Uri.EscapeDataString(track.Id)}";
+        return MusicHttp.Pick(await GetTracksAsync(url, cancellationToken).ConfigureAwait(false), query, track.Key);
+    }
+
+    /// <summary>How many times an empty answer without a full count is asked again.</summary>
+    public const int EmptyRetries = 2;
+
+    /// <summary>
+    /// The tracks of <paramref name="url"/>. Jamendo's search sometimes answers «success» with no tracks and without the full
+    /// count it was asked for (its search engine not reached — reported by other clients, and on 2026-12-01 every filtered search
+    /// of our key did so): such an answer is asked again up to <see cref="EmptyRetries"/> times; a real «nothing found» carries its
+    /// count 0 and is final.
+    /// </summary>
+    private async Task<IReadOnlyList<MusicTrack>> GetTracksAsync(string url, CancellationToken cancellationToken)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            using var doc = await MusicHttp.GetJsonAsync(_http, url, Name, cancellationToken).ConfigureAwait(false);
+            var tracks = Parse(doc.RootElement);
+            if (tracks.Count > 0 || HasFullCount(doc.RootElement) || attempt >= EmptyRetries) return tracks;
+            await Task.Delay(RetryDelay, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>The pause before asking again (tests set it to zero).</summary>
+    internal TimeSpan RetryDelay { get; init; } = TimeSpan.FromMilliseconds(300);
+
+    private static bool HasFullCount(JsonElement root) =>
+        root.TryGetProperty("headers", out var h) && h.ValueKind == JsonValueKind.Object && h.TryGetProperty("results_fullcount", out _);
+
+    /// <summary>The search's address (tested).</summary>
+    public string SearchUrl(MusicQuery query)
+    {
+        var url = $"{BaseUrl}tracks/?{Common(query.Count * 6)}&speed={MusicHttp.Word(query.Speed)}" +
+                  $"&durationbetween={(int)Math.Ceiling(query.MinDuration.TotalSeconds)}_3600";
+        if (!query.MoodTags.IsDefaultOrEmpty)
+            url += "&fuzzytags=" + string.Join('+', query.MoodTags.Select(Uri.EscapeDataString));
+        url += query.Popularity switch
+        {
+            MusicPopularity.Week => "&boost=popularity_week",
+            MusicPopularity.Month => "&boost=popularity_month",
+            _ => "&order=relevance",
+        };
+        return url;
+    }
+
+    private string Common(int limit) =>
+        $"client_id={Uri.EscapeDataString(_clientId)}&format=json&limit={Math.Clamp(limit, 1, 200)}" +
+        "&include=musicinfo+licenses&audioformat=mp32&audiodlformat=mp32&fullcount=true";
+
+    /// <summary>The tracks of an answer, the ones never offered left out (tested). An answer with a failed status throws.</summary>
+    public static IReadOnlyList<MusicTrack> Parse(JsonElement root)
+    {
+        if (root.TryGetProperty("headers", out var headers) && MusicHttp.Str(headers, "status") is { } status &&
+            !status.Equals("success", StringComparison.OrdinalIgnoreCase))
+        {
+            var code = MusicHttp.Num(headers, "code");
+            var message = MusicHttp.Str(headers, "error_message") ?? status;
+            throw new MusicCatalogException(code == 6 ? MusicCatalogFailure.RateLimited : MusicCatalogFailure.Refused,
+                $"Jamendo: {message} (code {code?.ToString(CultureInfo.InvariantCulture) ?? "?"}).");
+        }
+
+        var tracks = new List<MusicTrack>();
+        if (!root.TryGetProperty("results", out var results) || results.ValueKind != JsonValueKind.Array) return tracks;
+        foreach (var r in results.EnumerateArray())
+        {
+            var id = MusicHttp.Str(r, "id");
+            var stream = MusicHttp.Str(r, "audio");
+            if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(stream)) continue;
+            if (MusicLicence.FromUrl(MusicHttp.Str(r, "license_ccurl")) is not { } licence) continue;
+
+            var allowed = r.TryGetProperty("audiodownload_allowed", out var a) && a.ValueKind == JsonValueKind.True;
+            var download = allowed ? MusicHttp.Str(r, "audiodownload") : null;
+
+            MusicSpeed? speed = null;
+            var tags = ImmutableArray.CreateBuilder<string>();
+            if (r.TryGetProperty("musicinfo", out var info) && info.ValueKind == JsonValueKind.Object)
+            {
+                speed = MusicHttp.SpeedOf(MusicHttp.Str(info, "speed"));
+                if (info.TryGetProperty("tags", out var t) && t.ValueKind == JsonValueKind.Object)
+                    foreach (var group in t.EnumerateObject())
+                        if (group.Value.ValueKind == JsonValueKind.Array)
+                            foreach (var tag in group.Value.EnumerateArray())
+                                if (tag.ValueKind == JsonValueKind.String && tag.GetString() is { Length: > 0 } s) tags.Add(s);
+            }
+
+            tracks.Add(new MusicTrack(
+                Source: "jamendo",
+                Id: id,
+                Title: MusicHttp.Str(r, "name") ?? id,
+                Artist: MusicHttp.Str(r, "artist_name") ?? "",
+                Duration: MediaTime.FromSeconds(MusicHttp.Num(r, "duration") ?? 0),
+                Licence: licence.Licence,
+                LicenceVersion: licence.Version,
+                PageUrl: MusicHttp.Str(r, "shareurl") ?? $"https://www.jamendo.com/track/{id}",
+                StreamUrl: stream,
+                DownloadUrl: string.IsNullOrWhiteSpace(download) ? null : download,
+                Speed: speed,
+                Tags: tags.ToImmutable()));
+        }
+        return tracks;
+    }
+}

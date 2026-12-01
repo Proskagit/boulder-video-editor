@@ -88,7 +88,7 @@ public sealed class HighlightAnalysisCacheStore : IHighlightAnalysisCache
     private string PathOf(string key) =>
         Path.Combine(_folder, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key))).ToLowerInvariant() + Extension);
 
-    /// <summary>Magic, key, model, duration, count, the four arrays, then the SHA-256 of everything before it.</summary>
+    /// <summary>Magic, key, model, duration, count, the arrays (D086: with the motion), then the SHA-256 of everything before it.</summary>
     internal static byte[] Encode(HighlightFeatures f, string key)
     {
         using var stream = new MemoryStream();
@@ -106,6 +106,7 @@ public sealed class HighlightAnalysisCacheStore : IHighlightAnalysisCache
                 writer.Write(f.LoudnessDb[i]);
                 writer.Write(f.Flux[i]);
                 writer.Write(f.Climbing[i]);
+                writer.Write(f.Motion.IsDefault ? 0f : f.Motion[i]);
             }
         }
         var body = stream.ToArray();
@@ -131,6 +132,7 @@ public sealed class HighlightAnalysisCacheStore : IHighlightAnalysisCache
             var level = new float[count];
             var flux = new float[count];
             var climbing = new byte[count];
+            var motion = new float[count];
             for (var i = 0; i < count; i++)
             {
                 people[i] = reader.ReadByte();
@@ -138,9 +140,10 @@ public sealed class HighlightAnalysisCacheStore : IHighlightAnalysisCache
                 level[i] = reader.ReadSingle();
                 flux[i] = reader.ReadSingle();
                 climbing[i] = reader.ReadByte();
+                motion[i] = reader.ReadSingle();
             }
             return new HighlightFeatures(duration, people.ToImmutableArray(), height.ToImmutableArray(), level.ToImmutableArray(),
-                flux.ToImmutableArray(), model, climbing.ToImmutableArray());
+                flux.ToImmutableArray(), model, climbing.ToImmutableArray(), motion.ToImmutableArray());
         }
         catch (EndOfStreamException)
         {

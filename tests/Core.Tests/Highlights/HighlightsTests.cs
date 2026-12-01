@@ -252,6 +252,8 @@ public class HighlightsTests
         Assert.Equal(0, f.Flux.Sum());
         Assert.Equal("fake-model", f.ModelId);
         Assert.Equal(new byte[] { 0, 0, 0, 0, 1, 1, 0 }, f.Climbing.ToArray());   // the tall person at 5 s stands in the centre, off the bottom
+        Assert.Equal(7, f.Motion.Length);                                           // D086: the motion per second, the gaps filled
+        Assert.All(f.Motion, m => Assert.True(m >= 0 && float.IsFinite(m)));
     }
 
     /// <summary>A sound that delivers a little and then fails (a decoder dying midway).</summary>

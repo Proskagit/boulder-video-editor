@@ -11,6 +11,9 @@ namespace AiVideoEditor.Core.Highlights;
 /// <para>D082 amendment 1: <see cref="Climbing"/> — 1 where someone climbs in the centre of the frame (a person whose box's centre lies
 /// in the frame's middle half, at least <see cref="HighlightAnalyzer.MinHeight"/> tall, not standing at the frame's bottom edge) — the
 /// gym's moments.</para>
+/// <para>D086: <see cref="Motion"/> — how much the picture changes, per second of the file: the mean difference of the luma of
+/// consecutive key frames (a <see cref="FrameActivity.ThumbLongSide"/>-px thumbnail, 0 … 1 of full scale) per second between them;
+/// a cut or a fast pan is high, a still landscape low. The music suggestions' energy; the moments' scoring does not use it.</para>
 /// </summary>
 public sealed record HighlightFeatures(
     MediaTime Duration,
@@ -19,10 +22,11 @@ public sealed record HighlightFeatures(
     ImmutableArray<float> LoudnessDb,
     ImmutableArray<float> Flux,
     string ModelId,
-    ImmutableArray<byte> Climbing)
+    ImmutableArray<byte> Climbing,
+    ImmutableArray<float> Motion = default)
 {
     /// <summary>The analysis's version — part of the cache key; raised whenever the features change meaning.</summary>
-    public const int AnalysisVersion = 2;
+    public const int AnalysisVersion = 3;
 
     /// <summary>The seconds of the file (the arrays' length).</summary>
     public int Seconds => People.Length;
@@ -31,8 +35,8 @@ public sealed record HighlightFeatures(
     public static int SecondsOf(MediaTime duration) =>
         Math.Max(1, (int)Math.Ceiling(Math.Max(0, duration.Ticks) / (double)TimeSpan.TicksPerSecond));
 
-    /// <summary>The arrays all have <see cref="Seconds"/> values.</summary>
+    /// <summary>The arrays all have <see cref="Seconds"/> values (<see cref="Motion"/> may be missing: read as still).</summary>
     public bool IsConsistent =>
         People.Length > 0 && PersonHeight.Length == People.Length && LoudnessDb.Length == People.Length && Flux.Length == People.Length &&
-        !Climbing.IsDefault && Climbing.Length == People.Length;
+        !Climbing.IsDefault && Climbing.Length == People.Length && (Motion.IsDefault || Motion.Length == People.Length);
 }
