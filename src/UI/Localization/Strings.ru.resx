@@ -4530,4 +4530,64 @@
   <data name="Music_Close" xml:space="preserve">
     <value>Закрыть</value>
   </data>
+  <data name="Music_ApplyFailed" xml:space="preserve">
+    <value>Не удалось положить музыку на таймлайн (подробности в логе).</value>
+  </data>
+  <data name="Music_Downloading" xml:space="preserve">
+    <value>Скачивание треков… {0} из {1}</value>
+  </data>
+  <data name="Music_NotDownloaded" xml:space="preserve">
+    <value>Не удалось скачать: {0}</value>
+  </data>
+  <data name="Music_Importing" xml:space="preserve">
+    <value>Добавление на таймлайн…</value>
+  </data>
+  <data name="Music_Applied" xml:space="preserve">
+    <value>Музыка добавлена: треков {0} на новой аудиодорожке.</value>
+  </data>
+  <data name="Music_CreditsHeader" xml:space="preserve">
+    <value>Музыка:</value>
+  </data>
+  <data name="AppSettings_NavMusic" xml:space="preserve">
+    <value>Музыка</value>
+  </data>
+  <data name="AppSettings_Music" xml:space="preserve">
+    <value>Подбор музыки</value>
+  </data>
+  <data name="AppSettings_MusicLicences" xml:space="preserve">
+    <value>Лицензии предлагаемых треков</value>
+  </data>
+  <data name="AppSettings_MusicCc0" xml:space="preserve">
+    <value>CC0 — без условий</value>
+  </data>
+  <data name="AppSettings_MusicBy" xml:space="preserve">
+    <value>CC BY — указать автора</value>
+  </data>
+  <data name="AppSettings_MusicBySa" xml:space="preserve">
+    <value>CC BY-SA — автор; видео под той же лицензией</value>
+  </data>
+  <data name="AppSettings_MusicByNc" xml:space="preserve">
+    <value>CC BY-NC — автор; не для монетизируемого видео</value>
+  </data>
+  <data name="AppSettings_MusicByNcSa" xml:space="preserve">
+    <value>CC BY-NC-SA — автор; без монетизации; та же лицензия</value>
+  </data>
+  <data name="AppSettings_MusicLicencesNote" xml:space="preserve">
+    <value>Треки «-ND» не предлагаются никогда: такую музыку нельзя резать и класть под видео. Авторы попадают в конец «Таймкодов для YouTube» в окне экспорта.</value>
+  </data>
+  <data name="AppSettings_MusicPopularity" xml:space="preserve">
+    <value>Популярность</value>
+  </data>
+  <data name="AppSettings_MusicPopularityMonth" xml:space="preserve">
+    <value>За месяц</value>
+  </data>
+  <data name="AppSettings_MusicPopularityWeek" xml:space="preserve">
+    <value>За неделю (тренды)</value>
+  </data>
+  <data name="AppSettings_MusicPopularityNone" xml:space="preserve">
+    <value>Не учитывать</value>
+  </data>
+  <data name="AppSettings_MusicPopularityNote" xml:space="preserve">
+    <value>Поднимает в списке треки, популярные на Jamendo; у запасного Openverse популярности нет.</value>
+  </data>
 </root>

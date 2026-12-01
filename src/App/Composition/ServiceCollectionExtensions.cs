@@ -220,6 +220,8 @@ public static class ServiceCollectionExtensions
         });
         services.AddSingleton<AiVideoEditor.Core.Music.IMusicPreviewPlayer, AiVideoEditor.Audio.MediaFoundationMusicPreviewPlayer>();
         services.AddSingleton<IMusicSuggestionsDialog, AvaloniaMusicSuggestionsDialog>();
+        services.AddSingleton<AiVideoEditor.Core.Music.IMusicLibrary>(sp => new AiVideoEditor.Infrastructure.Music.MusicLibrary(
+            sp.GetRequiredService<HttpClient>(), sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<AiVideoEditor.Infrastructure.Music.MusicLibrary>>()));
         services.AddSingleton<MusicSuggestionsWorkflow>();
         services.AddSingleton<AudioProcessingCoordinator>();  // D064: the clean-ups and the speech of the ducking
         services.AddSingleton<WaveformCoordinator>();

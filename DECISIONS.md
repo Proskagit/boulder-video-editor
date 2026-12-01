@@ -13365,7 +13365,7 @@ middle button in the other panels; MPEG-TS in the decoder (not in the minimal bu
 
 ## D086 — Phase 66: music suggestions for the timeline's footage (FU-MU.1) *(set by the owner on 2026-12-01)*
 
-**Status: Step 0 done; §1 researched 2026-12-01; the owner answered Q1–Q9 the same day (§3a); implementation started (Openverse first, Jamendo when the key is registered)** on
+**Status: Step 0 done; §1 researched 2026-12-01; the owner answered Q1–Q9 the same day (§3a); implemented 2026-12-01 (§5), the owner's manual check open (`docs/PHASE66_MANUAL_TEST_PLAN.md`)** on
 `feat/phase-66-music` (from `main` `cd57037`). Research: `docs/MUSIC_SUGGESTIONS.md`.
 
 ### 0. Step 0
@@ -13439,3 +13439,28 @@ dragging Scale / Rotation / Position by their labels, custom shortcuts, reverse 
 (D067 §3), the export's cover frame, the plates' X / Y offsets, key-framed colour / LUTs / curves, 360° footage; technical: the
 known timing-test flakes (ExportService rasterizer, PreviewLayers scrub, NavigationGrid, TextStyle). Not reproduced: the paused-drag
 stall on clip 161120 (D085 §7) — watched. Nothing moved without the owner's word.
+
+### 5. Implemented (2026-12-01)
+
+- **Catalogues** (`Core/Music`, `Infrastructure/Music`): `JamendoMusicCatalog` (the application's key from `Music:JamendoClientId` —
+  `src/App/appsettings.Local.json`, git-ignored, published with the build; `speed`, `fuzzytags`, `boost=popularity_week|month`,
+  `tracks/similar`, the licence from `license_ccurl`, the download only where `audiodownload_allowed`), `OpenverseMusicCatalog`
+  (anonymous; `q=speed_x mood`, `/related/`), `FallbackMusicCatalog` (Openverse on Jamendo's refusal, limit **or empty answer**; not when
+  offline). **Found with our key (2026-12-01):** every Jamendo search served by its search engine (tags, `search`, `id`, popularity,
+  similar) answers «success» with no tracks and no `results_fullcount`; plain filters work — Jamendo's fault, also reported by other
+  clients; the empty answer is asked again twice, then Openverse answers. Checked live: search, similar, download, credits.
+- **The footage's energy** (`HighlightFeatures.Motion`, `FrameActivity`; `AnalysisVersion` 3 — files analysed for the moments are
+  analysed once more) and **the segments** (`FootageSegments`: motion 0.6 / loudness 0.3 / people 0.1, a 9-s median, cuts at the
+  clips, levels held ≥ 25 s split a clip, pieces < 25 s joined; level → Jamendo speed and mood words). The scales are not calibrated.
+- **The window** «Моменты ▾ → Подобрать музыку…» (`MusicSuggestionsWorkflow`, `MusicSuggestionsViewModel`, `MusicSuggestionsView`):
+  the selected video clips or the whole timeline, their files analysed through `HighlightsCoordinator`, per segment its top 5 (the
+  first picked), ▶ / ■ streamed by Media Foundation (`MediaFoundationMusicPreviewPlayer`, NAudio.Wasapi already in the app — nothing
+  on disk), «Похожие», «Применить», «Закрыть».
+- **«Применить»** (`IMusicLibrary` / `MusicLibrary`, `MusicPlacement`): the picked tracks downloaded into the project's «Музыка» folder
+  (unsaved project: `%LOCALAPPDATA%\BoulderVideoEditor\music`) with `<file>.credits.json` beside each — **no project format change**
+  (`project.json` v30) — imported, placed on a new audio track under their segments (a segment's length or the track's), fades 1 s
+  at the start, 1.5 s at the joins, 3 s at the end; one Undo.
+- **Credits** at the end of «Таймкоды для YouTube» (`ExportWorkflow.MusicCredits`): the audio clips in the exported range whose file has
+  its credits, in time order, CC0 left out.
+- **Settings «Музыка»**: the five licences as check boxes (ND never), the popularity month / week / none.
+- Note for the owner: through Openverse «Похожие» are related by the title and the tags, not by the sound.

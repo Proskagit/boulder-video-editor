@@ -247,6 +247,14 @@ if ($FfmpegDir) {
     Write-Host "FFmpeg: $ffmpegVersion from $bin"
 }
 
+# D086 Q9: the Jamendo key goes with the build in appsettings.Local.json (never in the repository: src\App\appsettings.Local.json is
+# git-ignored and published beside appsettings.json); without it the music suggestions use Openverse alone.
+if (Test-Path (Join-Path $out 'appsettings.Local.json')) {
+    Write-Host 'Music: the Jamendo key is included (appsettings.Local.json).'
+} else {
+    Write-Warning 'src\App\appsettings.Local.json is missing: this build suggests music through Openverse only (no Jamendo key, D086).'
+}
+
 $notices = Get-Content -Raw -Encoding UTF8 (Join-Path $templates 'THIRD-PARTY-NOTICES.header.txt')
 if ($FfmpegDir -or $FfmpegPackage) {
     # The "not shipped" bullet of the template no longer holds: FFmpeg is listed with the components above.
