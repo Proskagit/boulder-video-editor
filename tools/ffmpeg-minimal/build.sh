@@ -200,6 +200,58 @@ grep -q '^#define CONFIG_GPL 1$' "$config_h"
 grep -q '^#define CONFIG_VERSION3 0$' "$config_h"
 grep -q '^#define CONFIG_NONFREE 0$' "$config_h"
 
+# --- The decoder inside the app (D085 §3): an LGPL decode-only shared FFmpeg + aivedecode.dll ----------------------------------
+# The same FFmpeg tarball, configured again without --enable-gpl: no encoder, only components-decoder.txt, the DLLs linking zlib,
+# zimg and dav1d statically (the toolchain runtime too). aivedecode.c (this recipe) is linked to them dynamically — the DLLs stay
+# replaceable (LGPL-2.1 §6). The application loads them from decoder\ beside bin\.
+LGPL_SRC="$WORK/src/ffmpeg-lgpl"
+rm -rf "$LGPL_SRC" && mkdir -p "$LGPL_SRC"
+tar -xJf "$SOURCES/tarballs/ffmpeg-9.0.2.tar.xz" -C "$LGPL_SRC" --strip-components=1
+mapfile -t decoder_components < <(awk '!/^#/ && NF == 2 { print "--enable-" $1 "=" $2 }' "$RECIPE/components-decoder.txt")
+(
+    cd "$LGPL_SRC"
+    ./configure \
+        --prefix="$WORK/ffmpeg-lgpl-install" \
+        --target-os=mingw32 --arch=x86_64 --cross-prefix=$HOST- --enable-cross-compile \
+        --pkg-config=pkg-config --pkg-config-flags=--static \
+        --disable-autodetect --disable-everything \
+        --enable-shared --disable-static --disable-programs --disable-avdevice --disable-swresample \
+        --disable-doc --disable-network --disable-debug \
+        --enable-w32threads --enable-zlib --enable-libzimg --enable-libdav1d --enable-d3d11va --enable-dxva2 \
+        --extra-cflags="-I$DEPS/include" \
+        --extra-ldflags="-L$DEPS/lib -static-libgcc -static-libstdc++ -Wl,--no-insert-timestamp" \
+        --extra-libs="-lstdc++" \
+        --extra-version=aive-decoder \
+        "${decoder_components[@]}"
+    make -j"$JOBS"
+    make install
+)
+lgpl_config_h="$LGPL_SRC/config.h"
+grep -q '^#define CONFIG_GPL 0$' "$lgpl_config_h" || { echo "The decoder's FFmpeg is not LGPL" >&2; exit 1; }
+grep -q '^#define CONFIG_VERSION3 0$' "$lgpl_config_h"
+grep -q '^#define CONFIG_NONFREE 0$' "$lgpl_config_h"
+missing=""
+while read -r kind name; do
+    up="$(tr '[:lower:]' '[:upper:]' <<<"${name}_${kind}")"
+    grep -q "^#define CONFIG_${up} 1$" "$LGPL_SRC/config_components.h" || missing+=" $kind:$name"
+done < <(awk '!/^#/ && NF == 2' "$RECIPE/components-decoder.txt")
+[[ -z "$missing" ]] || { echo "Decoder components not enabled:$missing" >&2; exit 1; }
+if grep -qE '^#define CONFIG_[A-Z0-9_]+_ENCODER 1$' "$LGPL_SRC/config_components.h"; then
+    echo "The decoder's FFmpeg has an encoder:" >&2; grep -E '^#define CONFIG_[A-Z0-9_]+_ENCODER 1$' "$LGPL_SRC/config_components.h" >&2; exit 1
+fi
+mkdir -p "$OUT/decoder"
+cp "$WORK/ffmpeg-lgpl-install/bin/"*.dll "$OUT/decoder/"
+$HOST-gcc -O2 -Wall -shared -o "$OUT/decoder/aivedecode.dll" "$RECIPE/aivedecode/aivedecode.c" \
+    -I"$WORK/ffmpeg-lgpl-install/include" -L"$WORK/ffmpeg-lgpl-install/lib" \
+    -lavformat -lavcodec -lavfilter -lavutil -static-libgcc -Wl,--no-insert-timestamp
+$HOST-strip --strip-unneeded "$OUT/decoder/"*.dll
+sed -n 's/^#define FFMPEG_CONFIGURATION "\(.*\)"$/\1/p' "$lgpl_config_h" > "$OUT/decoder-configuration.txt"
+# Every DLL imports only Windows system libraries and its siblings.
+for dll in "$OUT/decoder/"*.dll; do
+    imports="$($HOST-objdump -p "$dll" | sed -n 's/^\s*DLL Name: //p' | tr '[:upper:]' '[:lower:]' | sort -u)"
+    unexpected="$(grep -vE '^(kernel32|user32|advapi32|bcrypt|ole32|shell32|msvcrt|api-ms-win-[a-z0-9-]+|ucrtbase|d3d11|dxgi|avcodec-[0-9]+|avformat-[0-9]+|avfilter-[0-9]+|avutil-[0-9]+|swscale-[0-9]+)\.dll$' <<<"$imports" || true)"
+    [[ -z "$unexpected" ]] || { echo "$(basename "$dll") imports $unexpected" >&2; exit 1; }
+done
 # --- Output ----------------------------------------------------------------------------------------------------------
 mkdir -p "$OUT/bin" "$OUT/licenses"
 cp "$WORK/ffmpeg-install/bin/ffmpeg.exe" "$WORK/ffmpeg-install/bin/ffprobe.exe" "$OUT/bin/"
@@ -260,6 +312,7 @@ for f in jrevdct.c jfdctfst.c jfdctint_template.c; do
 done
 
 python3 "$RECIPE/make-notices.py" --recipe "$RECIPE" --out "$OUT" --ffmpeg-src "$WORK/src/ffmpeg-9.0.2"
+python3 "$RECIPE/make-decoder-notices.py" --recipe "$RECIPE" --out "$OUT" --ffmpeg-src "$LGPL_SRC"
 python3 "$RECIPE/make-manifest.py" --recipe "$RECIPE" --sources "$SOURCES" --out "$OUT"
 echo "Built:"
-sha256sum "$OUT/bin/"*.exe
+sha256sum "$OUT/bin/"*.exe "$OUT/decoder/"*.dll

@@ -187,7 +187,18 @@ if ($FfmpegPackage) {
     foreach ($exe in 'ffmpeg.exe', 'ffprobe.exe') {
         $lines.Add("  $exe SHA-256 $((Get-FileHash -Algorithm SHA256 (Join-Path $ffmpegOut "bin\$exe")).Hash.ToLowerInvariant())")
     }
-    $lines.Add('')
+    # D085 §3: the decoder inside the app — the LGPL decode-only FFmpeg DLLs and aivedecode.dll in ffmpeg\decoder\.
+    $decoderOut = Join-Path $ffmpegOut 'decoder'
+    if (Test-Path (Join-Path $decoderOut 'aivedecode.dll')) {
+        $lines.Add('  The decoder inside the application (DECISIONS.md D085 par. 3): ffmpeg\decoder\ - FFmpeg 9.0.2 libraries built from the same')
+        $lines.Add('  sources without --enable-gpl, for decoding only (GNU Lesser General Public License version 2.1 or later, dynamically')
+        $lines.Add('  linked, replaceable), and aivedecode.dll; their notices: ffmpeg\decoder\THIRD-PARTY-NOTICES.txt.')
+        foreach ($dll in Get-ChildItem $decoderOut -Filter *.dll | Sort-Object Name) {
+            $lines.Add("  decoder\$($dll.Name) SHA-256 $((Get-FileHash -Algorithm SHA256 $dll.FullName).Hash.ToLowerInvariant())")
+        }
+    } else {
+        Write-Warning '-FfmpegPackage has no decoder\aivedecode.dll: the Preview decodes through ffmpeg.exe (D085 par. 3).'
+    }    $lines.Add('')
     $settingsPath = Join-Path $out 'appsettings.json'
     $settings = Get-Content -Raw -Encoding UTF8 $settingsPath | ConvertFrom-Json
     $settings.Ffmpeg.FfmpegPath = 'ffmpeg\bin\ffmpeg.exe'

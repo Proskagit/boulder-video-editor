@@ -65,6 +65,11 @@ foreach ($file in $files) {
                 $message = $result.SelectSingleNode('t:Output/t:ErrorInfo/t:Message', $ns)
                 $reason = if ($message) { $message.InnerText.Trim() } else { '' }
                 Write-Host "Skipped: $name — $reason"
+                # D085 §3: the decoder inside the app needs its DLLs, built by the "Minimal FFmpeg" workflow, which runs these
+                # tests on Windows against them; here (no DLLs) they skip with this reason, every case of the theory.
+                if ($name.StartsWith('AiVideoEditor.Video.Tests.InProcessVideoDecoderIntegrationTests.') -and $reason.StartsWith('AIVE_DECODER_DIR')) {
+                    continue
+                }
                 if ($allowedSkips -notcontains $name) {
                     $problems.Add("Unexpected skip: $name ($reason)")
                 } elseif (-not $reason.StartsWith($(if ($allowedReasonPrefixes.ContainsKey($name)) { $allowedReasonPrefixes[$name] } else { $allowedReasonPrefix }))) {

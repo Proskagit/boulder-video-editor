@@ -38,12 +38,15 @@ public sealed class YieldingDecoderTests
         var decoder = new YieldingVideoDecoder(inner, activity);
         var stream = await decoder.OpenAsync(Request(background: true));
 
-        activity.Touch();                                                    // the Preview plays
+        // The Preview plays for the whole check (one touch's hold could pass on a slow runner before the assertion).
+        var busy = new Timer(_ => activity.Touch(), null, TimeSpan.Zero, TimeSpan.FromMilliseconds(50));
+        activity.Touch();
         var read = stream.ReadFrameAsync().AsTask();
         await Task.Delay(150);
         Assert.False(read.IsCompleted);                                      // waits…
 
-        Assert.NotNull(await read.WaitAsync(TimeSpan.FromSeconds(5)));       // …and goes on once the Preview is idle
+        await busy.DisposeAsync();                                           // the Preview stops
+        Assert.NotNull(await read.WaitAsync(TimeSpan.FromSeconds(5)));       // …and goes on once it is idle
         Assert.False(activity.IsBusy);
     }
 
@@ -65,6 +68,8 @@ public sealed class YieldingDecoderTests
         var activity = new PreviewActivity();
         var inner = new Frames();
         var decoder = new YieldingVideoDecoder(inner, activity);
+        // The Preview stays busy for the whole test (a slow runner may take longer than one touch's hold).
+        using var busy = new Timer(_ => activity.Touch(), null, TimeSpan.Zero, TimeSpan.FromMilliseconds(50));
         activity.Touch();
         using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
 

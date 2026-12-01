@@ -67,6 +67,26 @@ public sealed class AudioPlaybackServiceTests : IAsyncLifetime
     private static long LastIndex(float[] buffer) => FakeAudioSource.IndexOf(buffer[^2]);
 
     [Fact]
+    public async Task Paused_seeks_prepare_the_audio_only_once_the_position_rests_and_Play_prepares_it_at_once()   // D085 §5
+    {
+        await using var service = new PlaybackService(_video, _stopwatch, NullLogger<PlaybackService>.Instance,
+            // A wide delay: a slow runner's ten seeks stay inside it.
+            new PlaybackSettings { PausedAudioDelay = TimeSpan.FromMilliseconds(1500) }, _audio, _output);
+        AddVideoWithSound("a.mp4", 10);
+        service.UpdateSnapshot(PlaybackSnapshotBuilder.Build(_f.Project, ++_version));
+        var before = _audio.Requests.Count;
+
+        for (var i = 1; i <= 10; i++) await service.SeekAsync(MediaTime.FromSeconds(i * 0.5));   // a drag: ten seeks
+        Assert.Equal(0, service.AudioReaderCount);                                                  // no audio decoders yet
+        await Eventually(() => service.AudioReaderCount > 0, "the audio prepared once the position rested");
+        Assert.True(_audio.Requests.Count - before <= 2, $"{_audio.Requests.Count - before} audio opens for one rest");
+
+        await service.SeekAsync(MediaTime.FromSeconds(2));
+        service.Play();                                                                             // before the rest: at once
+        Assert.True(service.AudioReaderCount > 0);
+        Assert.True(service.IsAudioAvailable);
+    }
+    [Fact]
     public async Task Playing_TheDeviceIsTheMasterClock_AndVideoFollowsIt()
     {
         AddVideoWithSound("a.mp4", 10);

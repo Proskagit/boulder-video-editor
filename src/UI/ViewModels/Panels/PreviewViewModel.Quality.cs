@@ -92,7 +92,7 @@ public sealed partial class PreviewViewModel
         var quality = Quality;
         var assets = _projectService.Current.MediaAssets.ToDictionary(a => a.Id);
         // The transport as it is now (a pause followed at once by a rebuild builds for the pause, never twice).
-        _decodedForPlaying = _playback.State == PlaybackState.Playing;
+        _decodedForPlaying = _playback.State == PlaybackState.Playing || _resumeAfterScrub;
         var screen = ViewArea is { } area && PreviewDecodeSizes.ViewScale(area.Width, area.Height, area.Scaling, snapshot.Canvas) is { } view
             ? PreviewDecodeSizes.For(snapshot, view, _decodedForPlaying) : new Dictionary<Guid, FrameSize>();
         return snapshot.WithAssets(asset =>

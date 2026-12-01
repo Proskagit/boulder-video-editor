@@ -1,0 +1,61 @@
+# D085 §3: the FFmpeg components of the decoder inside the app — the LGPL decode-only shared build (avcodec, avformat, avfilter,
+# avutil, swscale DLLs) that tools/ffmpeg-minimal/build.sh makes from the same FFmpeg sources as ffmpeg.exe, enabled after
+# --disable-everything. No encoder, no GPL component. One "kind name" per line, as components.txt.
+
+# Decoders — the target formats (as components.txt) and the still images.
+decoder h264
+decoder hevc
+decoder mpeg4
+decoder mjpeg
+decoder vp8
+decoder vp9
+decoder av1
+decoder libdav1d
+decoder png
+decoder webp
+decoder bmp
+
+# Demuxers — the containers the app imports.
+demuxer mov
+demuxer matroska
+demuxer avi
+demuxer image2
+demuxer image_png_pipe
+demuxer image_jpeg_pipe
+demuxer image_webp_pipe
+demuxer image_bmp_pipe
+
+# Parsers for the decoders above.
+parser h264
+parser hevc
+parser mpeg4video
+parser mjpeg
+parser vp8
+parser vp9
+parser av1
+parser png
+parser webp
+parser bmp
+
+# The picture's graph (FfmpegVideoDecoder.FilterGraph); the graph's ends (buffer, buffersink) are part of libavfilter itself.
+filter scale
+filter format
+filter zscale
+filter lut3d
+filter null
+# D085 §6: a phone's rotated video turned as ffmpeg.exe's -autorotate turns it.
+filter transpose
+filter hflip
+filter vflip
+
+protocol file
+
+# Hardware decoding through Windows' own API (D3D11VA; DXVA2 as components.txt).
+hwaccel h264_d3d11va
+hwaccel h264_d3d11va2
+hwaccel hevc_d3d11va
+hwaccel hevc_d3d11va2
+hwaccel vp9_d3d11va
+hwaccel vp9_d3d11va2
+hwaccel av1_d3d11va
+hwaccel av1_d3d11va2

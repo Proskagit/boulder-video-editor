@@ -50,6 +50,23 @@ try {
         if ($aomHash -ne $aomSha256) { $failures.Add("licenses/dav1d/AOM-PATENT-LICENSE-1.0.txt is not the official text (SHA-256 $aomHash)") }
     }
 
+    # D085 §3: the decoder inside the app — its notices exist, state the LGPL, name every DLL's SHA-256 and reproduce the LGPL text.
+    $decoderNotices = Join-Path $Package 'decoder/THIRD-PARTY-NOTICES.txt'
+    if (-not (Test-Path -LiteralPath $decoderNotices -PathType Leaf)) { $failures.Add('Missing in the package: decoder/THIRD-PARTY-NOTICES.txt') }
+    else {
+        $dn = [System.IO.File]::ReadAllText($decoderNotices)
+        if (-not $dn.Contains('GNU Lesser General Public License, version 2.1')) { $failures.Add('decoder/THIRD-PARTY-NOTICES.txt does not state the LGPL 2.1') }
+        $lgpl = [System.IO.File]::ReadAllText((Join-Path $Package 'licenses/ffmpeg/COPYING.LGPLv2.1'))
+        if (-not ($dn -replace '\s+', ' ').Contains((($lgpl -split "`n" | Select-Object -First 5) -join ' ' -replace '\s+', ' ').Trim())) {
+            $failures.Add('decoder/THIRD-PARTY-NOTICES.txt does not reproduce the LGPL text')
+        }
+        $dlls = @(Get-ChildItem -LiteralPath (Join-Path $Package 'decoder') -Filter *.dll)
+        if (-not ($dlls | Where-Object Name -eq 'aivedecode.dll')) { $failures.Add('Missing in the package: decoder/aivedecode.dll') }
+        foreach ($dll in $dlls) {
+            $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $dll.FullName).Hash.ToLowerInvariant()
+            if (-not $dn.Contains($hash)) { $failures.Add("decoder/THIRD-PARTY-NOTICES.txt does not name the SHA-256 of $($dll.Name)") }
+        }
+    }
     $noticesPath = Join-Path $Package 'THIRD-PARTY-NOTICES.txt'
     if (Test-Path -LiteralPath $noticesPath -PathType Leaf) {
         $notices = [System.IO.File]::ReadAllText($noticesPath)

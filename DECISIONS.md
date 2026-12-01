@@ -13114,7 +13114,7 @@ Phase 63 (D082).
 
 ## D084 — Phase 64: the owner's backlog fixes FU-TL.1; then the Preview's speed (FU-PV.1) after measurements *(set by the owner on 2026-11-30)*
 
-**Status: Step 0, §1 and §2 (A + A′, the owner's choice) implemented 2026-11-30; the owner's manual check open** on `feat/phase-64-preview-speed` (from `main` `ae37cb1`). **No format change** (`project.json` v30; the user's settings
+**Status: Step 0, §1 and §2 (A + A′, the owner's choice) implemented 2026-11-30; accepted by the owner on 2026-11-30** (his check of the portable 1.17.0; PR #96 merged, `dccbcea`; recorded in Step 0 of Phase 65) on `feat/phase-64-preview-speed` (from `main` `ae37cb1`). **No format change** (`project.json` v30; the user's settings
 unchanged). Manual plan: `docs/PHASE64_MANUAL_TEST_PLAN.md`.
 
 ### 0. Step 0 — Phase 63 accepted
@@ -13191,3 +13191,173 @@ slow; C stays in the backlog. **The owner's answers (2026-11-30):** Q1 — A + A
 
 B (a decoder inside the app) — decided after the owner tries A + A′; C (the frame on the GPU) — backlog; a warm playing-size decoder
 prepared while paused; the analyses' own speed.
+
+## D085 — Phase 65: variant B researched (a decoder inside the app); the timeline panned by the middle button *(set by the owner on 2026-11-30)*
+
+**Status: Step 0 done; §1 researched 2026-11-30 — the owner chose Б-full the same day (§3); §3 implemented 2026-11-30 (§4); §2 implemented
+2026-11-30, the owner's manual check open** on `feat/phase-65-inproc-decoder` (from `main` `dccbcea`). **No format change**
+(`project.json` v30; the user's settings unchanged). Manual plan: `docs/PHASE65_MANUAL_TEST_PLAN.md`.
+
+### 0. Step 0 — Phase 64 accepted
+
+The owner accepted Phase 64 (D084, his check of the portable 1.17.0) and merged PR #96 (`dccbcea`) on 2026-11-30 — D084's status,
+DEVELOPMENT_PLAN, ROADMAP, progress. His remarks on 1.17.0: Play, Pause and edits are instant, 2–4K with the crop on the canvas look
+fine; a click to another place takes 0.5–1 s (worse while playing) and the picture does not keep up with a dragged playhead.
+
+### 1. Variant B researched (FU-PV.1, D084 §2 — «decided after trying A + A′»)
+
+A prototype outside the product — `tools/preview-bench/native/aivedec.c` (a C shim over FFmpeg's libraries, an LGPL shared build
+of FFmpeg 9.1 downloaded on the owner's word into the lab `C:\BoulderPreviewLab`) and `tools/preview-bench/Inproc.cs` (the bench's
+P/Invoke; the app's own filter graph through `FfmpegVideoDecoder.BuildArguments`) — measured on a copy of «25.11.26»; the tables,
+the other editors, the licences, the build and the options are in `docs/PREVIEW_SPEED.md` §6. In short, with the GPU decoder
+(D3D11VA): a paused click 0.62 s → ≈ 0.07–0.16 s, a click while playing ≈ 0.06–0.13 s, scrubbing 2–3 → 8–20 exact pictures a
+second with the picture right 30–250 ms after the stop, a step back ≈ 50 ms (instant with the decoded GOP kept, 0.3–1 GB); ≈ 100 MB
+per open GPU decoder (software frame threads 0.4–0.8 GB); **byte-identical to `ffmpeg.exe` of the same libraries** (HLG and H.264,
+software and D3D11VA, 1080p and 4K) — the product's DLLs must be built from the same sources as its `ffmpeg.exe`. Key frames while
+dragging or a small picture while dragging gain little (one picture per GOP; decoding is the cost). Without B scrubbing stays at
+2–3 pictures a second (each picture a new process); a background strip of key frames is the only cheap stand-in. Options: Б-full
+(11–15 days), Б-paused (7–9), + the GOP cache (+1–2), the key-frame strip (3–4); + ≈ 12–18 MB (an LGPL decode-only DLL build in
+the «Minimal FFmpeg» workflow; to be confirmed by CI); the binding — our own C shim (recommended) or FFmpeg.AutoGen (MIT since 8.x).
+**The owner's questions (open):** Q1 — B or not, and which: Б-full (the Preview's decoders in the app, playing too — the clicks
+while playing too), Б-paused (paused clicks, scrubbing, steps only), the key-frame strip only, or nothing; Q2 — while scrubbing,
+exact frames always (8–20 a second) or key frames on a fast drag and the exact frame after the stop; Q3 — the GOP cache for
+steps back and a second pass, and how much memory it may take (0.3–1 GB); Q4 — + ≈ 12–18 MB to the portable build; Q5 — the GPU
+decoder (D3D11VA, any graphics card) for the Preview by default, software as the fallback.
+
+### 2. The middle button pans the timeline (the owner's choice: «тянуть за холст»)
+
+Before: the middle button did nothing anywhere in the app (the ruler's and the tracks' handlers took the left / right button
+only). Now, over the timeline's ruler and tracks (`ContentScroll`), the middle button held drags the content like a canvas: the
+cursor is the four-way cross (`SizeAll`), the content follows the pointer one to one — along the time and across the tracks — inside
+the scrollable range (`TimelinePan.Offset`, applied move by move, so a Ctrl+wheel zoom during the drag is kept), until the button is released (the pointer captured; a lost capture ends it too). The
+press is handled before the ruler's and the tracks' own handlers (tunnel), so it never moves the playhead, selects or drags a clip;
+with the left or right button held with it nothing starts. While playing it pauses the following like the wheel (D058 §1). The track
+headers follow the vertical offset as with the scroll bar (D083 §1).
+
+### 3. The owner's answers (2026-11-30) and the plan of B
+
+**Q1 — Б-full.** **Q2 — always the exact frames** while scrubbing. **Q3 — yes**, the decoded GOP kept in memory, up to ≈ 1 GB.
+**Q4 — yes** (+ ≈ 20 MB). **Q5 — the graphics card by default for the Preview and for the export** wherever a working one is found
+(decoding, and the export's encoder — NVENC where the check confirms it); the processor only where there is none.
+
+Measured before the plan (2026-11-30, FFmpeg 9.1, the app's own graphs, 15 frames each): **D3D11VA decoding gives the same bytes as
+software decoding once its frame is repacked losslessly into the software decoder's pixel format** (NV12 → yuv420p, P010 →
+yuv420p10le) before the graph — Vivo HLG 1080 / 4K and Sony 1080 / 4K all 15 / 15 identical; without the repack the Sony 4K frames
+differ (the BGRA conversion takes another path from NV12) — today's Preview (hardware while playing) and export (software) already
+differ there. So the GPU can decode for both without breaking «Preview = export».
+
+The plan: (a) an LGPL decode-only FFmpeg shared build + our C shim `aivedecode` built in the «Minimal FFmpeg» workflow from
+the same sources as `ffmpeg.exe`, shipped beside it; (b) `InProcessVideoDecoder` behind `IVideoDecoder` for the Preview —
+native decoders kept open in a pool (per file, graph and decoding), a seek on an open one, the frames before the point decoded
+and not filtered, the GOP cache, D3D11VA with the repack, software as the fallback, today's `FfmpegVideoDecoder` whenever the
+native one is missing or fails; (c) the export's decoding on the GPU with the same repack, NVENC the default encoder where
+available; (d) parity tests against `ffmpeg.exe`, the bench, the manual plan.
+
+### 4. §3 implemented — the decoder inside the app (2026-11-30)
+
+- **The native part** (`tools/ffmpeg-minimal/aivedecode/aivedecode.c`, API 2; after the review the frame waiting in a decoder
+  goes through the same «last frame at or before the target» choice on a forward continuation, and a decoder whose card did not
+  take the stream marks itself software — the app then decodes that file in software with its threads): open (UTF-8 path, the app's graph, D3D11VA or
+  software), seek (the key frame at or before a position — or, when that key frame is not after the last picture returned, no
+  seek: decoding on, as a slow drag forward needs; the next read is the last frame at or before a target), read (a BGRA
+  picture and its pts), trim (an idle decoder gives back its frames), close. One D3D11VA device for every decoder (made once: 50–180
+  ms each before). A hardware frame is repacked into the software decoder's format (`sw_pix_fmt`) before the graph. A seek to the
+  file's start goes to its first byte where the format seeks by bytes (MPEG-TS: a time search there landed past the first key
+  frame). Rotated videos are left to `ffmpeg.exe` (`-autorotate`).
+- **The build** (`tools/ffmpeg-minimal`, «Minimal FFmpeg»): `build.sh` configures the same FFmpeg 9.0.2 tarball a second time —
+  no `--enable-gpl`, `--enable-shared`, `components-decoder.txt` only (decoders, demuxers, parsers, `buffer` / `buffersink`
+  / `scale` / `format` / `zscale` / `lut3d` / `null`, `file`, the D3D11VA hwaccels), zlib / zimg / dav1d and the toolchain
+  runtime linked into the DLLs; fails if the result is GPL, has an encoder, lacks a component or a DLL imports anything but Windows
+  and its siblings; builds `aivedecode.dll` with mingw against them; the two reproducible builds compare the DLLs too. The
+  package gets `decoder\` (the DLLs, `THIRD-PARTY-NOTICES.txt` of `make-decoder-notices.py`: the LGPL statement, the source
+  offer, the components, the texts) and `decoder-configuration.txt`; the Windows check runs `Video.Tests`' in-process tests
+  against it.
+- **The app** (`src/Video/InProcess`): `InProcessVideoDecoder` behind `IVideoDecoder` (`Yielding` → `InProcess` →
+  `FfmpegVideoDecoder`). It takes every request but `Background` and `KeyframesOnly`: the Preview's, the export's and the
+  other full-picture readers' (the hold markup, the frame samplers — `StrictEnd` decodes there on the GPU too, the same bytes); loads
+  `aivedecode` from `decoder\` beside ffmpeg's `bin\` (`AIVE_DECODER_DIR` for development); keeps up to 6 idle native decoders
+  (per file, graph, decoding); a first frame after the target is sought again earlier (1 s, ×4 up to 10 s, then the start) — the
+  preroll of `FfmpegVideoDecoder`; the GPU's failure on a file → the same decoder in software; a file it cannot open → that file
+  through `ffmpeg.exe` from then on; the library missing → everything through `ffmpeg.exe`, the export's requests in software
+  there as before. **The cache** (`FrameCache`, 1 GB): every picture decoded, with the timestamp of the one decoded after it; a
+  stream starting where a cached picture is known to be the last at or before the point serves the cached run, then decodes on.
+- **CI**: `ci.yml` has no DLLs — the in-process tests skip there with their reason (allowed by `Assert-TestResults.ps1`); the
+  «Minimal FFmpeg» workflow runs them on Windows against the built `decoder\`.
+- **The GPU by default** (Q5): `PlaybackSettings.PausedHardware` = `Auto` when the library is loaded (D084 §2's software-while-
+  paused was for the per-process GPU context); the export's pictures decoded by the GPU inside the app too
+  (`InProcessDecoderSettings.GraphicsCardForExport`: its export request still asks for software — D023 — and gets the same bytes
+  from the repacked GPU frames; on `ffmpeg.exe` it stays software). The export's encoder was already NVENC in new projects and in the owner's project (D074 §6); a project file without
+  export settings keeps D076 Q7's meaning (libx264).
+### 5. The owner's check of 1.18.0 (2026-11-30) — amendment 1
+
+The owner: (1) the playhead dragged while playing ran on as if playing; (2) ≈ 2 s before the Preview moved after Play at a new place,
+micro-stutters on the split screen of two cropped files — smoother on 1.17; (3) 10 GB of memory; (4) the window could not be closed.
+Found: the app's log showed the graphics card failing on files it had decoded in the bench («does not decode», «decode: Unknown
+error») — every open 4K HEVC decoder holds ≈ 0.46 GB of **video memory** (its full-size surfaces, measured: 10 decoders +4.6 GB),
+and with the pool, the readers, the UI and the AI models on a 12 GB card the memory ran out: the files fell back to software inside
+the app (8 threads, 0.4–0.8 GB each) — the stutters, the delays, the memory. And the .NET GC kept ≈ 5 GB committed for the 1 GB
+live of the frame cache (the pictures are 8–33 MB arrays). Changed:
+- **An idle decoder sleeps** after 3 s (`aived_sleep`, API 3): its decoder (the card's surfaces) and graph closed, its file kept
+  open; the next seek opens the decoder again (tens of ms). The pool keeps 12 (asleep they cost almost nothing): after 5 s idle
+  the video memory is back to + 1.2 GB with 12 files. `extra_hw_frames = 4` for the frames the shim keeps beside the decoder's.
+- A file the card failed on is tried on the card again after 60 s (a failure can be its memory running out), not never.
+- The cache keeps the first 120 pictures of a stream (clicks, steps, scrubbing), not a whole playing run.
+- `System.GC.ConserveMemory = 7` (the app's runtime config): the process 5.7 → 2.2 GB in the bench, the same seeks and playing, the
+  export's speed and bytes unchanged (export-bench 4k 30.9 / 31.6 fps, the same MP4).
+- **The start of playing** where a followed clip changes its decoding size: the new decoder starts `HandoverLead` = 0.4 s ahead
+  (1.5 s for `ffmpeg.exe`, which opens in 0.5–1 s): the old 4K decoder no longer has to play 1.5 s it cannot keep up with — measured
+  the worst place 1.55 s of a stopped clock → 0.4 s of an older picture, the clock running.
+- **The playhead dragged on the ruler while playing** stays under the pointer: playing holds while the ruler is pressed and goes
+  on from where it was released (`PreviewViewModel.BeginScrub` / `EndScrub`; before, the slow seeks held the clock by themselves).
+  Space during such a drag means «pause» (it stays paused when released); dropped at the end it stays there paused (Play there
+  would start again, D011); a drag while paused stays paused.
+- **Closing** waits at most 5 s for the Preview to release its decoders, then closes (the process's end frees the rest). The
+  cause of the owner's hang was not reproduced (a debug build with the project open closes in 0.5 s): most likely a reader stuck
+  in a software 4K decode under the video memory's shortage above; the bound is a safety net (the project is saved before it).
+### 6. The owner's check of 1.18.1 (2026-11-30) — amendment 2
+
+The owner: «much better»; the memory ≈ 2.2–2.5 GB; closing works. Left: a jump while playing on the two-file split screen waits
+≈ 1.5 s (one half black or still meanwhile); the first Play after the start ≈ 4 s; now and then «Буферизация» for up to 4 s.
+Measured (the bench's `playseek`, `throughput`; his log):
+- **Playing on the card inside the app is the slowest path**: 75–130 fps at the window's size (decode → download → graph, one
+  after the other on one thread) against 200–350 fps decoding on the processor inside the app (8 frame threads), for no less
+  processor time per frame (the download and the HDR graph dominate). A jump while playing on the split screen: 2.9–3.8 s.
+- **The sound**: every seek — every step of a drag, paused — rebuilt the audio pipeline, i.e. started ffmpeg.exe processes for the
+  sound (up to ≈ 290 a minute in his session; 73 in the 7 s after opening the project, when his first Play waited ≈ 4 s).
+- The phone's **rotated videos** (the «Сочи» project) all went to ffmpeg.exe.
+Changed:
+- **The card for a paused picture, a click and a drag; the processor while playing** (`PlaybackSettings.Hardware` = software,
+  `PausedHardware` = the card, inside the app only); **Play keeps the paused decoders** (`KeepDecodersOnPlay`: no hand-over, the
+  card's decoder plays on). Measured: a jump while playing median 1.06 → 0.51 s, the split screen 2.9–3.8 → 0.8–1.0 s; the start
+  of playing 0 everywhere; the cuts unchanged; a paused click unchanged (0.11–0.21 s).
+- **The export decodes on the processor inside the app** (`GraphicsCardForExport` off; the encoder stays NVENC): export-bench 4k
+  35.8 fps (the card 36.8, ffmpeg.exe 32.0), 4k-1080 114 fps (the card 88, ffmpeg.exe 104), the same MP4 in every case.
+- **Paused, the sound is prepared once the position rests 0.3 s** (`PausedAudioDelay`), and at once on Play — not at every seek.
+- **Rotated videos inside the app**: the display matrix's rotation turned by -autorotate's own filters first in the graph
+  (90° `transpose=clock`, 180° `hflip,vflip`, 270° `transpose=cclock`); the card's frame gets the software decoder's chroma siting
+  (`chroma_sample_location`) — without it 8-bit HEVC turned at full size differed by up to 13 levels. Measured on four of his
+  rotated files (90°, −90°, 180°; HLG and 8-bit), the window's size and full size, the card and the processor: 17 / 17 frames
+  byte-identical to ffmpeg.exe of the same build each. On the release build (FFmpeg 9.0.2) the decoder's DLLs lacked
+  `transpose` / `hflip` / `vflip` (now in `components-decoder.txt`) and the card's turned 8-bit HEVC could not be checked there:
+  **a turned video is decoded on the processor inside the app** (byte for byte ffmpeg.exe's, 20 / 20 on 9.0.2's processor path).
+- A drag that holds playing keeps the playing sizes (no 4K rebuild and back).
+**The owner's answer (2026-12-01): where the processor wins, the processor** («это вообще даже бесспорно») — Q5 amended: the card for
+a paused picture, a click and a drag; the processor while playing, for the export's decoding and for turned videos; NVENC encodes.
+The first Play's ≈ 4 s after the start: the bench's first picture in a fresh process is 0.9 s (ffmpeg.exe 1.4 s) — the rest was the
+sound's processes above; not measured in the app itself.
+### 7. The owner's check of 1.18.2 (2026-12-01) — amendment 3
+
+The owner: «about twice better», the split screen «much nicer». Left: on clip `video_20261125_161120` (25.11.26: V1 114.0–161.5 s,
+zoomed ×2.24, a Follow part, holds hidden behind people) the picture stood still for seconds while playing — Follow's real-time
+play showed a still frame — and dragging the playhead stalled ≈ 6 s at some places. Measured (`--range 114.5-158`): the clip's
+zoom makes its playing bound 3360 × 1890; its HDR graph (zscale + lut3d) there decodes at 56 fps on the processor (38 on the card,
+21–22 through ffmpeg.exe) — below 60: a jump while playing never reached its frame within 5 s, 94–100 % stale while playing.
+Changed: **while playing an HDR video is decoded no larger than 1920 × 1080** (`PreviewDecodeSizes.PlayingHdrBox`: 4K HLG →
+1920 × 1080, 217 fps; a 1080p HDR source as it is — the review: a share of the size would have halved those too); sharp on pause,
+as Follow's zoom (D081 §5). Measured on the clip: playing 0 % stale after the first second,
+a jump while playing 0.5–0.95 s. The paused drag's stall was not reproduced on the bench (paused seeks there median 120 ms); the
+owner's session had no log after 00:59 — the log files were not shared between two running instances: now `shared: true`.
+### Out of scope
+
+The GPU frame (FU-PV.1 C) — backlog; the browser's auto-scroll (a speed by the pointer's distance) — not chosen; the
+middle button in the other panels; MPEG-TS in the decoder (not in the minimal build's demuxers either).

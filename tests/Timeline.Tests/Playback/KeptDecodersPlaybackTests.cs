@@ -114,6 +114,30 @@ public sealed class KeptDecodersPlaybackTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task With_the_decoder_inside_the_app_play_keeps_the_paused_decoder_and_a_jump_while_playing_decodes_as_playing()   // D085 §5
+    {
+        await using var service = new PlaybackService(_decoder, _clock, NullLogger<PlaybackService>.Instance, new PlaybackSettings
+        {
+            BufferFrames = 4, PausedHardware = HardwareDecoding.Auto, Hardware = HardwareDecoding.Disabled, KeepDecodersOnPlay = true
+        });
+        Video("a.mp4", 400);
+        service.UpdateSnapshot(PlaybackSnapshotBuilder.Build(_f.Project, ++_version).WithAssets(a => a with { DecodeBound = Small }));
+        await service.SeekAsync(MediaTime.FromFrame(20, Rate));
+        while (service.Update().IsBuffering) await Task.Delay(1);
+        var opened = _decoder.Requests.Count;
+        Assert.Equal(HardwareDecoding.Auto, _decoder.Requests.Last().Hardware);     // paused: the graphics card
+
+        service.Play();
+        service.UpdateSnapshot(PlaybackSnapshotBuilder.Build(_f.Project, ++_version).WithAssets(a => a with { DecodeBound = Small }));
+        for (var i = 0; i < 10; i++) { _clock.Advance(MediaTime.FromFrame(1, Rate)); service.Update(); await Task.Delay(5); }
+        Assert.Equal(opened, _decoder.Requests.Count);                               // Play kept it: no hand-over
+
+        await service.SeekAsync(MediaTime.FromFrame(200, Rate));                     // a jump while playing
+        await Eventually(() => _decoder.Requests.Count == opened + 1, "the jump's decoder");
+        Assert.Equal(HardwareDecoding.Disabled, _decoder.Requests.Last().Hardware);  // playing: the processor
+    }
+
+    [Fact]
     public async Task Playing_past_the_handover_continues_on_the_hardware_decoder()
     {
         Video("a.mp4", 200);
@@ -206,8 +230,9 @@ public sealed class KeptDecodersPlaybackTests : IAsyncLifetime
             new PlaybackSettings { BufferFrames = 4 }, activity: activity);
         Video("a.mp4", 100);
         service.UpdateSnapshot(PlaybackSnapshotBuilder.Build(_f.Project, 1));
-        await service.SeekAsync(MediaTime.FromFrame(20, Rate));
-        Assert.True(activity.IsBusy);                                       // a seek
+        var seek = service.SeekAsync(MediaTime.FromFrame(20, Rate));
+        Assert.True(activity.IsBusy);                                       // a seek (marked as it starts: a slow runner may take longer than the hold)
+        await seek;
 
         service.Play();
         service.Update();

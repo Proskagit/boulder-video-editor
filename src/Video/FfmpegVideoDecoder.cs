@@ -165,7 +165,7 @@ public sealed class FfmpegVideoDecoder : IVideoDecoder
             : DefaultFrameTicks;
 
     /// <summary>The LUT of an HDR request (D033). Any failure is the open's failure — never a fallback to the SDR path.</summary>
-    private async Task<string> LutPathAsync(HdrConversion hdr, string filePath, CancellationToken ct)
+    internal async Task<string> LutPathAsync(HdrConversion hdr, string filePath, CancellationToken ct)
     {
         if (_luts is null)
             throw new VideoDecodeException(VideoDecodeError.DecoderFailed,
@@ -204,14 +204,9 @@ public sealed class FfmpegVideoDecoder : IVideoDecoder
         if (request.KeyframesOnly) args.AddRange(new[] { "-skip_frame", "nokey" });   // D082 §3: the key frames only
         args.AddRange(new[] { "-i", request.FilePath, "-map", "0:v:0", "-an", "-sn", "-dn" });
 
-        var w = request.MaxWidth.ToString(CultureInfo.InvariantCulture);
-        var h = request.MaxHeight.ToString(CultureInfo.InvariantCulture);
-        var filters = request.Hdr is { } hdr
-            ? HdrFilters(hdr, w, h, lutPath ?? throw new ArgumentNullException(nameof(lutPath), "An HDR request needs its LUT."))
-            : $"scale=w='min(iw,{w})':h='min(ih,{h})':force_original_aspect_ratio=decrease,format=bgra,showinfo=checksum=0";
         args.AddRange(new[]
         {
-            "-vf", filters,
+            "-vf", FilterGraph(request, lutPath) + ",showinfo=checksum=0",
             "-fps_mode", "passthrough",
             "-pix_fmt", "bgra",
             "-f", "rawvideo"
@@ -219,6 +214,17 @@ public sealed class FfmpegVideoDecoder : IVideoDecoder
         if (output != StdoutOutput) args.Add("-y");
         args.Add(output);
         return args;
+    }
+
+    /// <summary>The picture's graph (the size bound, the HDR conversion, BGRA) — the same for <c>ffmpeg.exe</c> and the decoder
+    /// inside the app (D085 §3), which runs it through libavfilter; <c>ffmpeg.exe</c> adds its <c>showinfo</c>.</summary>
+    internal static string FilterGraph(VideoDecodeRequest request, string? lutPath)
+    {
+        var w = request.MaxWidth.ToString(CultureInfo.InvariantCulture);
+        var h = request.MaxHeight.ToString(CultureInfo.InvariantCulture);
+        return request.Hdr is { } hdr
+            ? HdrFilters(hdr, w, h, lutPath ?? throw new ArgumentNullException(nameof(lutPath), "An HDR request needs its LUT."))
+            : $"scale=w='min(iw,{w})':h='min(ih,{h})':force_original_aspect_ratio=decrease,format=bgra";
     }
 
     /// <summary>ffmpeg's standard output as an output URL.</summary>
@@ -236,7 +242,7 @@ public sealed class FfmpegVideoDecoder : IVideoDecoder
         return $"scale=w='min(iw,{w})':h='min(ih,{h})':force_original_aspect_ratio=decrease:force_divisible_by=2," +
                $"zscale=min={HdrColor.Bt2020NclMatrix}:pin={HdrColor.Bt2020Primaries}:tin={transfer}:rin={range}:" +
                $"p={HdrColor.Bt2020Primaries}:t={transfer}:r=full,format=gbrpf32le," +
-               $"lut3d=file={FilterValue(lutPath)}:interp=tetrahedral,format=bgra,showinfo=checksum=0";
+               $"lut3d=file={FilterValue(lutPath)}:interp=tetrahedral,format=bgra";
     }
 
     /// <summary>

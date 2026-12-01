@@ -62,6 +62,7 @@ public static class LoggingBootstrapper
                     Path.Combine(logsFolder, "app-.log"),
                     rollingInterval: RollingInterval.Day,
                     retainedFileCountLimit: 14,
+                    shared: true,   // D085 §7: another instance (a second window, a check) must not silence this one's log
                     outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff} [{Level:u3}] ({Area}) {Message:lj}{NewLine}{Exception}"))
 
             // FFmpeg-specific log: events of Area=Ffmpeg (see LogArea.ForSource).
@@ -70,7 +71,8 @@ public static class LoggingBootstrapper
                 .WriteTo.File(
                     Path.Combine(logsFolder, "ffmpeg-.log"),
                     rollingInterval: RollingInterval.Day,
-                    retainedFileCountLimit: 14))
+                    retainedFileCountLimit: 14,
+                    shared: true))
 
             // Export pipeline log: only events explicitly tagged Area=Export.
             .WriteTo.Logger(lc => lc
@@ -78,7 +80,8 @@ public static class LoggingBootstrapper
                 .WriteTo.File(
                     Path.Combine(logsFolder, "export-.log"),
                     rollingInterval: RollingInterval.Day,
-                    retainedFileCountLimit: 14))
+                    retainedFileCountLimit: 14,
+                    shared: true))
 
             // Errors from any subsystem, collected together for quick triage.
             .WriteTo.Logger(lc => lc
@@ -86,7 +89,8 @@ public static class LoggingBootstrapper
                 .WriteTo.File(
                     Path.Combine(logsFolder, "errors-.log"),
                     rollingInterval: RollingInterval.Day,
-                    retainedFileCountLimit: 30))
+                    retainedFileCountLimit: 30,
+                    shared: true))
 
 #if DEBUG
             .WriteTo.Debug()

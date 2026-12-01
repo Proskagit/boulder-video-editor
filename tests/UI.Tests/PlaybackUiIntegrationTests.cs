@@ -136,6 +136,50 @@ public sealed class PlaybackUiIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Dragging_the_playhead_while_playing_holds_it_under_the_pointer_and_playing_goes_on_after()   // D085 §5
+    {
+        AddClip(Video("a.mp4", 250));
+        Preview.PlayPauseCommand.Execute(null);
+        AdvanceTo(0, 10);
+        await Settled(10);
+
+        Timeline.SetScrubbing(true);                 // the ruler pressed
+        Assert.False(Preview.IsPlaying);
+        Timeline.SetPlayhead(F(100));                // dragged to 100
+        _clock.Advance(2.0);                         // the pointer rests on the ruler for 2 s
+        for (var i = 0; i < 20; i++) Preview.Tick();
+        Assert.Equal(F(100), Timeline.Playhead);     // the playhead stays where the pointer is
+
+        Timeline.SetScrubbing(false);                // released: playing again from there
+        Assert.True(Preview.IsPlaying);
+        AdvanceTo(100, 110);
+        await Settled(110);
+    }
+
+    [Fact]
+    public async Task A_pause_during_the_drag_is_kept_after_it()   // D085 §5, the review
+    {
+        AddClip(Video("a.mp4", 250));
+        Preview.PlayPauseCommand.Execute(null);
+        AdvanceTo(0, 10);
+        await Settled(10);
+
+        Timeline.SetScrubbing(true);
+        Preview.PlayPauseCommand.Execute(null);      // Space while dragging: the user means paused
+        Timeline.SetScrubbing(false);
+        Assert.False(Preview.IsPlaying);
+    }
+
+    [Fact]
+    public void Dragging_while_paused_leaves_playback_paused()
+    {
+        AddClip(Video("a.mp4", 250));
+        Timeline.SetScrubbing(true);
+        Timeline.SetScrubbing(false);
+        Assert.False(Preview.IsPlaying);
+    }
+
+    [Fact]
     public async Task Pause_StopsThePlayhead_PlayAgainContinues()
     {
         AddClip(Video("a.mp4", 250));
