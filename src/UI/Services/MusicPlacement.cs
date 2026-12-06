@@ -6,9 +6,12 @@ using AiVideoEditor.Core.Music;
 namespace AiVideoEditor.UI.Services;
 
 /// <summary>
-/// D086 Q6 А: the picked tracks on the timeline — a new audio track; each segment's track from its start, as long as the segment (or
-/// the track, when it is shorter), with fades where the music changes (<see cref="JoinFade"/>), a softer start and a long end; the
-/// clips' own sound untouched. One Undo step.
+/// D086 Q6 А: the picked tracks on the timeline — each segment's track from its start, as long as the segment (or the track, when it is
+/// shorter), with fades where the music changes (<see cref="JoinFade"/>), a softer start and a long end; the clips' own sound
+/// untouched. One Undo step.
+/// <para>Amendment 3 (the owner): on the nearest free audio track — from the top, the first one free under all the music, else the first
+/// one free under each piece; a new track only when none is. Never a locked or muted track, nor one a ducking listens to (the voice).
+/// What is on the timeline is never cut.</para>
 /// </summary>
 public static class MusicPlacement
 {
@@ -33,23 +36,23 @@ public static class MusicPlacement
         var result = edit.EditAsOneStep("Add Music", null, () =>
         {
             var results = new List<TimelineEditResult>();
-            var before = project.Timeline.AudioTracks.Select(t => t.Id).ToHashSet();
-            var added = edit.AddTrack(TrackType.Audio);
-            results.Add(added);
-            if (!added.Success) return results;
-            var track = project.Timeline.AudioTracks.FirstOrDefault(t => !before.Contains(t.Id));
-            if (track is null)
-            {
-                results.Add(TimelineEditResult.Fail(Localization.Strings.Music_ApplyFailed));
-                return results;
-            }
+            // Whole frames, as the edit places them: a free span is judged on exactly the frames the clip will take.
+            var spans = ordered.Select(i => SpanOf(project, i, rate)).ToList();
+            var common = FreeTracks(project).FirstOrDefault(t => spans.All(s => IsFree(t, s, rate)));
             for (var i = 0; i < ordered.Count; i++)
             {
-                var (segment, assetId) = (ordered[i].Segment, ordered[i].AssetId);
-                var asset = project.MediaAssets.FirstOrDefault(a => a.Id == assetId);
-                var available = asset?.Metadata?.Duration ?? segment.Duration;
-                var length = available < segment.Duration ? available : segment.Duration;
-                var placed = edit.OverwriteClip(assetId, MediaTime.Zero, length, segment.Start, track.Id);
+                var (start, end) = spans[i];
+                var track = common ?? FreeTracks(project).FirstOrDefault(t => IsFree(t, spans[i], rate));
+                if (track is null)
+                {
+                    var before = project.Timeline.AudioTracks.Select(t => t.Id).ToHashSet();
+                    var added = edit.AddTrack(TrackType.Audio);
+                    results.Add(added);
+                    if (!added.Success) return results;
+                    track = project.Timeline.AudioTracks.First(t => !before.Contains(t.Id));
+                }
+                var length = MediaTime.FromFrame(end - start, rate);
+                var placed = edit.OverwriteClip(ordered[i].AssetId, MediaTime.Zero, length, MediaTime.FromFrame(start, rate), track.Id);
                 results.Add(placed);
                 if (!placed.Success || placed.ClipIds.Count == 0) return results;
                 var clipId = placed.ClipIds[0];
@@ -66,6 +69,24 @@ public static class MusicPlacement
         });
         return result.Success ? TimelineEditResult.Ok(clips, result.Message) : result;
     }
+
+    /// <summary>The audio tracks the music may go on, from the top.</summary>
+    private static IEnumerable<Track> FreeTracks(Project project)
+    {
+        var timeline = project.Timeline;
+        return timeline.AudioTracks.Where(t => !t.IsLocked && !t.IsMuted &&
+            !timeline.VideoTracks.Concat(timeline.AudioTracks).Any(d => d.Ducking?.SpeechTrackId == t.Id)).OrderBy(t => t.Order);
+    }
+
+    private static (long Start, long End) SpanOf(Project project, Item item, FrameRate rate)
+    {
+        long start = item.Segment.Start.ToNearestFrame(rate), end = item.Segment.End.ToNearestFrame(rate);
+        var available = project.MediaAssets.FirstOrDefault(a => a.Id == item.AssetId)?.Metadata?.Duration.ToFrameFloor(rate) ?? end - start;
+        return (start, start + Math.Max(1, Math.Min(end - start, available)));
+    }
+
+    private static bool IsFree(Track track, (long Start, long End) span, FrameRate rate) =>
+        track.Clips.All(c => c.TimelineEnd.ToNearestFrame(rate) <= span.Start || c.TimelineStart.ToNearestFrame(rate) >= span.End);
 
     /// <summary>A fade as whole frames of the project's rate, at most a third of the clip.</summary>
     private static MediaTime Fade(MediaTime wanted, MediaTime clip) =>

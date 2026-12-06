@@ -141,7 +141,8 @@ public sealed class MusicSuggestionsWorkflow(
             vm.Status = placed.Message ?? Strings.Music_ApplyFailed;
             return false;
         }
-        var message = string.Format(CultureInfo.CurrentCulture, Strings.Music_Applied, items.Count);
+        var message = string.Format(CultureInfo.CurrentCulture, Strings.Music_Applied, items.Count,
+            string.Join(", ", project.Timeline.AudioTracks.Where(t => t.Clips.Any(c => placed.ClipIds.Contains(c.Id))).Select(t => t.Name)));
         if (failed.Count > 0)
         {
             status.ReportWarning(message + " " + string.Format(CultureInfo.CurrentCulture, Strings.Music_NotDownloaded, string.Join(", ", failed)));

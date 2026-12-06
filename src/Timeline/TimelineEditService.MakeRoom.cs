@@ -210,6 +210,21 @@ public sealed partial class TimelineEditService
         }
     }
 
+    /// <summary>
+    /// D086 amendment 3 (the owner): the same for the audio tracks a move to another track leaves without a clip. Never the first audio
+    /// track (the topmost shown), a locked track, an empty track the user made, or one a ducking listens to.
+    /// </summary>
+    private void RemoveEmptiedAudioTracks(EditPlan plan)
+    {
+        var first = Sequence.AudioTracks.OrderBy(t => t.Order).FirstOrDefault();
+        foreach (var track in Sequence.AudioTracks)
+        {
+            if (track == first || track.IsLocked || track.Clips.Count == 0) continue;
+            if (Sequence.VideoTracks.Concat(Sequence.AudioTracks).Any(t => t.Ducking?.SpeechTrackId == track.Id)) continue;
+            if (!plan.EffectiveClips(track).Any()) plan.RemovedTracks.Add(track);
+        }
+    }
+
     /// <summary>A new video track above every track of the sequence and of the step (added to <paramref name="plan"/>).</summary>
     private Track TopNewVideoTrack(EditPlan plan)
     {

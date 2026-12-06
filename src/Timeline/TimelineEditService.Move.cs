@@ -98,7 +98,11 @@ public sealed partial class TimelineEditService
             return (null, clips, roomError);
         if (Validate(plan) is { } error)
             return (null, clips, string.Format(Messages.Edit_CantMove, error));
-        if (target is not null) RemoveEmptiedVideoTracks(plan);
+        if (target is not null)
+        {
+            RemoveEmptiedVideoTracks(plan);
+            RemoveEmptiedAudioTracks(plan);   // D086 amendment 3
+        }
 
         return (plan, clips, null);
     }

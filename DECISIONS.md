@@ -13546,3 +13546,13 @@ outside the working folder are seen by that session only — the owner's applica
 analyses). The same sandbox explains «no log»: once the session's own run wrote the day's log, the session saw its own copy of it. Not
 a product defect; the open «missing log» item is closed. The model is now in `artifacts/models/scene-v1/` (the repository's folder,
 git-ignored) for the owner to copy; a release delivers it through the models package (`models-1.1`).
+
+### 8. Amendment 3 — the owner's check of 1.19.2 with the scene model (2026-12-07)
+
+«Намного лучше с моделью». Two remarks, both fixed:
+1. **«Применить» takes the nearest free audio track** (Q6 А's «a new audio track» replaced): from the top, the first track free under all
+   the pieces, else the first one free under each piece; a new track only when none is free. Never a locked or muted track, nor one a
+   ducking listens to. Judged on the frames the clip takes; nothing on the timeline is cut. Still one Undo.
+2. **An audio track a clip's move to another track leaves empty is removed** in the same step (D071 amendment 2's rule for the video
+   tracks): never the first audio track, a locked one, an empty track the user made or one a ducking listens to. A deletion still
+   leaves the emptied audio track (its volume and ducking stay).

@@ -4525,7 +4525,7 @@
     <value>Применить</value>
   </data>
   <data name="Music_ApplyTip" xml:space="preserve">
-    <value>Скачать выбранные треки и положить их на новую аудиодорожку под их кусками</value>
+    <value>Скачать выбранные треки и положить их на ближайшую свободную аудиодорожку под их кусками</value>
   </data>
   <data name="Music_Close" xml:space="preserve">
     <value>Закрыть</value>
@@ -4543,7 +4543,7 @@
     <value>Добавление на таймлайн…</value>
   </data>
   <data name="Music_Applied" xml:space="preserve">
-    <value>Музыка добавлена: треков {0} на новой аудиодорожке.</value>
+    <value>Музыка добавлена: треков {0} (аудиодорожка {1}).</value>
   </data>
   <data name="Music_CreditsHeader" xml:space="preserve">
     <value>Музыка:</value>

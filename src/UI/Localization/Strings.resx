@@ -4521,7 +4521,7 @@ Everything else works without the models. They can also be installed later: «Se
     <value>Apply</value>
   </data>
   <data name="Music_ApplyTip" xml:space="preserve">
-    <value>Download the chosen tracks and put them on a new audio track under their pieces</value>
+    <value>Download the chosen tracks and put them on the nearest free audio track under their pieces</value>
   </data>
   <data name="Music_Close" xml:space="preserve">
     <value>Close</value>
@@ -4539,7 +4539,7 @@ Everything else works without the models. They can also be installed later: «Se
     <value>Adding to the timeline…</value>
   </data>
   <data name="Music_Applied" xml:space="preserve">
-    <value>Music added: {0} tracks on a new audio track.</value>
+    <value>Music added: {0} (audio track {1}).</value>
   </data>
   <data name="Music_CreditsHeader" xml:space="preserve">
     <value>Music:</value>
