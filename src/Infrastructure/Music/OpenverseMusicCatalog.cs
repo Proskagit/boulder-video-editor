@@ -111,8 +111,8 @@ public sealed class OpenverseMusicCatalog : IMusicCatalog
             var track = new MusicTrack(
                 Source: "jamendo",
                 Id: jamendoId,
-                Title: MusicHttp.Str(r, "title") ?? jamendoId,
-                Artist: MusicHttp.Str(r, "creator") ?? "",
+                Title: MusicHttp.Text(r, "title") ?? jamendoId,
+                Artist: MusicHttp.Text(r, "creator") ?? "",
                 Duration: MediaTime.FromSeconds((MusicHttp.Num(r, "duration") ?? 0) / 1000.0),
                 Licence: licence,
                 LicenceVersion: MusicHttp.Str(r, "license_version"),

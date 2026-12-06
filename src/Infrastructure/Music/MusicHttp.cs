@@ -51,6 +51,10 @@ internal static class MusicHttp
             }
             : null;
 
+    /// <summary>A text field with its HTML entities decoded (Jamendo writes «&amp;amp;», «&amp;#039;» into titles and names).</summary>
+    public static string? Text(JsonElement e, string name) =>
+        Str(e, name) is { } s ? System.Net.WebUtility.HtmlDecode(s).Trim() : null;
+
     public static double? Num(JsonElement e, string name) =>
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v)
             ? v.ValueKind switch
@@ -81,12 +85,13 @@ internal static class MusicHttp
         _ => "veryhigh",
     };
 
-    /// <summary>The tracks of <paramref name="query"/>'s licences, each once, at most its count; those of its speed first (the
+    /// <summary>The downloadable tracks of <paramref name="query"/>'s licences, each once, at most its count; those of its speed first (the
     /// catalogue's own order kept within each group).</summary>
     public static IReadOnlyList<MusicTrack> Pick(IEnumerable<MusicTrack> tracks, MusicQuery query, string? exceptKey = null)
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        var allowed = tracks.Where(t => (query.Licences & t.Licence) != 0 && t.Duration >= query.MinDuration &&
+        // A track that may not be downloaded can't be applied (D086 step 4): never offered.
+        var allowed = tracks.Where(t => (query.Licences & t.Licence) != 0 && t.Duration >= query.MinDuration && t.DownloadUrl is not null &&
                                         t.Key != exceptKey && seen.Add(t.Key)).ToList();
         return allowed.Where(t => t.Speed == query.Speed)
             .Concat(allowed.Where(t => t.Speed != query.Speed))

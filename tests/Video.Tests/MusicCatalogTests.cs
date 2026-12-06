@@ -26,7 +26,9 @@ public class MusicCatalogTests
          {"id":"13","name":"Slow","artist_name":"C","duration":240,"audio":"https://s/13","audiodownload":"","audiodownload_allowed":false,
           "license_ccurl":"http://creativecommons.org/licenses/by-nc-sa/3.0/","musicinfo":{"speed":"low"}},
          {"id":"14","name":"Short","artist_name":"D","duration":30,"audio":"https://s/14","audiodownload_allowed":true,
-          "license_ccurl":"http://creativecommons.org/licenses/by/4.0/","musicinfo":{"speed":"low"}}]}
+          "license_ccurl":"http://creativecommons.org/licenses/by/4.0/","musicinfo":{"speed":"low"}},
+         {"id":"15","name":"Rock &amp; Roll","artist_name":"Ann&#039;s","duration":180,"audio":"https://s/15","audiodownload":"https://d/15",
+          "audiodownload_allowed":true,"license_ccurl":"http://creativecommons.org/licenses/by-nc-sa/3.0/","musicinfo":{"speed":"low"}}]}
         """;
 
     [Fact]
@@ -34,7 +36,8 @@ public class MusicCatalogTests
     {
         using var doc = JsonDocument.Parse(JamendoAnswer);
         var tracks = JamendoMusicCatalog.Parse(doc.RootElement);
-        Assert.Equal(["11", "13", "14"], tracks.Select(t => t.Id));
+        Assert.Equal(["11", "13", "14", "15"], tracks.Select(t => t.Id));
+        Assert.Equal(("Rock & Roll", "Ann's"), (tracks[3].Title, tracks[3].Artist));   // HTML entities decoded
         var quiet = tracks[0];
         Assert.Equal(MusicLicences.By, quiet.Licence);
         Assert.Equal("3.0", quiet.LicenceVersion);
@@ -52,7 +55,7 @@ public class MusicCatalogTests
         var handler = new FakeHandler(_ => (HttpStatusCode.OK, JamendoAnswer));
         var catalog = new JamendoMusicCatalog(new HttpClient(handler), "key");
         var picked = await catalog.SearchAsync(Query(), CancellationToken.None);
-        Assert.Equal(["13", "11"], picked.Select(t => t.Id));                  // 13 is «low»; 14 shorter than 60 s
+        Assert.Equal(["15", "11"], picked.Select(t => t.Id));   // 15 is «low»; 13 may not be downloaded; 14 shorter than 60 s
         var byOnly = await catalog.SearchAsync(Query(MusicLicences.By), CancellationToken.None);
         Assert.Equal(["11"], byOnly.Select(t => t.Id));
     }
@@ -172,7 +175,7 @@ public class MusicCatalogTests
     [Fact]
     public async Task Similar_tracks_leave_out_the_track_itself()
     {
-        var answer = JamendoAnswer.Replace("\"id\":\"13\"", "\"id\":\"11b\"");
+        var answer = JamendoAnswer.Replace("\"id\":\"15\"", "\"id\":\"11b\"");
         var catalog = new JamendoMusicCatalog(new HttpClient(new FakeHandler(r =>
         {
             Assert.Contains("tracks/similar/", r.RequestUri!.ToString());
@@ -183,6 +186,70 @@ public class MusicCatalogTests
         var similar = await catalog.SimilarAsync(self, Query(), CancellationToken.None);
         Assert.DoesNotContain(similar, t => t.Id == "11");
         Assert.Contains(similar, t => t.Id == "11b");
+    }
+
+    [Fact]
+    public async Task Jamendo_similar_falls_back_to_the_seeds_tags_when_its_similar_list_is_empty()
+    {
+        var urls = new List<string>();
+        var catalog = new JamendoMusicCatalog(new HttpClient(new FakeHandler(r =>
+        {
+            var url = r.RequestUri!.ToString();
+            urls.Add(url);
+            return url.Contains("tracks/similar/")
+                ? (HttpStatusCode.OK, """{"headers":{"status":"success","code":0,"results_count":0,"results_fullcount":0},"results":[]}""")
+                : (HttpStatusCode.OK, JamendoAnswer);
+        })), "key") { RetryDelay = TimeSpan.Zero };
+        var seed = new MusicTrack("jamendo", "11", "Quiet", "A", MediaTime.FromSeconds(200), MusicLicences.By, "3.0", "p", "s", "d",
+            MusicSpeed.Medium, ["ambient", "calm"]);
+        var similar = await catalog.SimilarAsync(seed, Query(), CancellationToken.None);
+        Assert.Equal(2, urls.Count);
+        Assert.Contains("fuzzytags=ambient+calm", urls[1]);
+        Assert.Contains("speed=medium", urls[1]);
+        Assert.DoesNotContain(similar, t => t.Id == "11");
+        Assert.Contains(similar, t => t.Id == "15");
+        Assert.True(similar.Count <= Query().Count);
+    }
+
+    [Fact]
+    public void The_like_query_takes_the_seeds_tags_and_speed_or_the_segments()
+    {
+        var q = Query();
+        var tagged = new MusicTrack("jamendo", "1", "T", "A", MediaTime.FromSeconds(200), MusicLicences.By, null, "p", "s", "d", MusicSpeed.High,
+            ["a", "b", "c", "d", "e", "f", "g"]);
+        var like = JamendoMusicCatalog.LikeQuery(tagged, q);
+        Assert.Equal(new[] { "a", "b", "c", "d", "e", "f" }, like.MoodTags.ToArray());
+        Assert.Equal((MusicSpeed.High, q.Count + 1), (like.Speed, like.Count));
+        var bare = JamendoMusicCatalog.LikeQuery(tagged with { Tags = [], Speed = null }, q);
+        Assert.Equal(q.MoodTags.ToArray(), bare.MoodTags.ToArray());
+        Assert.Equal(q.Speed, bare.Speed);
+    }
+
+    private sealed class Fixed(string name, Func<IReadOnlyList<MusicTrack>> answer) : IMusicCatalog
+    {
+        public string Name => name;
+        public Task<IReadOnlyList<MusicTrack>> SearchAsync(MusicQuery query, CancellationToken cancellationToken) => Task.FromResult(answer());
+        public Task<IReadOnlyList<MusicTrack>> SimilarAsync(MusicTrack track, MusicQuery query, CancellationToken cancellationToken) =>
+            Task.FromResult(answer());
+    }
+
+    private static MusicTrack T(string id) => new("jamendo", id, id, "A", MediaTime.FromSeconds(200), MusicLicences.By, null, "p", "s", "d",
+        MusicSpeed.Low, []);
+
+    [Fact]
+    public async Task Too_few_from_jamendo_are_topped_up_from_openverse_each_once()
+    {
+        var few = new Fixed("J", () => [T("1"), T("2")]);
+        var more = new Fixed("O", () => [T("2"), T("3"), T("4"), T("5"), T("6")]);
+        var picked = await new FallbackMusicCatalog(few, more).SearchAsync(Query(count: 5), CancellationToken.None);
+        Assert.Equal(["1", "2", "3", "4", "5"], picked.Select(t => t.Id));
+
+        var failing = new Fixed("O", () => throw new MusicCatalogException(MusicCatalogFailure.RateLimited, "x"));
+        Assert.Equal(["1", "2"], (await new FallbackMusicCatalog(few, failing).SearchAsync(Query(count: 5), CancellationToken.None)).Select(t => t.Id));
+
+        var enough = new Fixed("J", () => [T("1"), T("2"), T("3")]);
+        Assert.Equal(["1", "2", "3"],
+            (await new FallbackMusicCatalog(enough, failing).SearchAsync(Query(count: 3), CancellationToken.None)).Select(t => t.Id));
     }
 
     private sealed class FakeHandler(Func<HttpRequestMessage, (HttpStatusCode Status, string Body)> answer) : HttpMessageHandler

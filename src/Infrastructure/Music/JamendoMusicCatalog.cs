@@ -40,8 +40,25 @@ public sealed class JamendoMusicCatalog : IMusicCatalog
         ArgumentNullException.ThrowIfNull(track);
         ArgumentNullException.ThrowIfNull(query);
         var url = $"{BaseUrl}tracks/similar/?{Common(query.Count * 4)}&id={Uri.EscapeDataString(track.Id)}";
-        return MusicHttp.Pick(await GetTracksAsync(url, cancellationToken).ConfigureAwait(false), query, track.Key);
+        var similar = MusicHttp.Pick(await GetTracksAsync(url, cancellationToken).ConfigureAwait(false), query, track.Key);
+        if (similar.Count > 0) return similar;
+        // Jamendo's «similar» answers nothing for every track (checked 2026-12-06): the tracks sharing the seed's own tags (genres,
+        // moods, instruments) at its speed instead, the seed left out.
+        var alike = LikeQuery(track, query);
+        return MusicHttp.Pick(await GetTracksAsync(SearchUrl(alike), cancellationToken).ConfigureAwait(false), alike, track.Key)
+            .Take(query.Count).ToList();
     }
+
+    /// <summary>The search standing in for «similar» (tested): the seed's tags (at most <see cref="MaxLikeTags"/>) or, without any,
+    /// the segment's moods; the seed's speed, else the segment's; one more track asked (the seed may come back).</summary>
+    public static MusicQuery LikeQuery(MusicTrack seed, MusicQuery query) => query with
+    {
+        MoodTags = seed.Tags.IsDefaultOrEmpty ? query.MoodTags : [.. seed.Tags.Take(MaxLikeTags)],
+        Speed = seed.Speed ?? query.Speed,
+        Count = query.Count + 1,
+    };
+
+    public const int MaxLikeTags = 6;
 
     /// <summary>How many times an empty answer without a full count is asked again.</summary>
     public const int EmptyRetries = 2;
@@ -128,8 +145,8 @@ public sealed class JamendoMusicCatalog : IMusicCatalog
             tracks.Add(new MusicTrack(
                 Source: "jamendo",
                 Id: id,
-                Title: MusicHttp.Str(r, "name") ?? id,
-                Artist: MusicHttp.Str(r, "artist_name") ?? "",
+                Title: MusicHttp.Text(r, "name") ?? id,
+                Artist: MusicHttp.Text(r, "artist_name") ?? "",
                 Duration: MediaTime.FromSeconds(MusicHttp.Num(r, "duration") ?? 0),
                 Licence: licence.Licence,
                 LicenceVersion: licence.Version,

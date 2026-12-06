@@ -13464,3 +13464,8 @@ stall on clip 161120 (D085 §7) — watched. Nothing moved without the owner's w
   its credits, in time order, CC0 left out.
 - **Settings «Музыка»**: the five licences as check boxes (ND never), the popularity month / week / none.
 - Note for the owner: through Openverse «Похожие» are related by the title and the tags, not by the sound.
+- **2026-12-06, Jamendo's search works again** (the owner: «попробуй ещё раз»): tags, speed, popularity, `search`, `id` answer; only
+  `tracks/similar` answers nothing for every track. So: Jamendo's «similar» falls back to a search by the seed's own tags at its speed
+  (`LikeQuery`); fewer than five tracks are topped up from Openverse (each once, Jamendo's first); a track Jamendo does not allow to
+  download is no longer offered; HTML entities in titles / names decoded. Checked live through the app's catalogue: 5 tracks per level,
+  5 similar.
