@@ -4586,4 +4586,7 @@ Everything else works without the models. They can also be installed later: «Se
   <data name="AppSettings_MusicPopularityNote" xml:space="preserve">
     <value>Raises the tracks popular on Jamendo in the list; the Openverse fallback has no popularity.</value>
   </data>
+  <data name="Music_VolumeTip" xml:space="preserve">
+    <value>Listening volume</value>
+  </data>
 </root>

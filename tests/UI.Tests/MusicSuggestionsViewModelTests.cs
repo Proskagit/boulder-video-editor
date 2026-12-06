@@ -41,6 +41,7 @@ public class MusicSuggestionsViewModelTests
     private sealed class Player : IMusicPreviewPlayer
     {
         public string? Playing { get; private set; }
+        public double Volume { get; set; }
         public event EventHandler? Stopped;
         public Exception? Failure { get; set; }
 
@@ -181,6 +182,20 @@ public class MusicSuggestionsViewModelTests
         Assert.NotNull(handed);
         Assert.Equal(["1", "2"], handed!.Select(p => p.Track.Id));
         Assert.Equal(MediaTime.FromSeconds(60), handed[1].Segment.Start);
+    }
+
+    [Fact]
+    public void The_volume_slider_sets_the_players_volume_and_is_kept()
+    {
+        var player = new Player();
+        double? kept = null;
+        var vm = new MusicSuggestionsViewModel((_, _) => Task.FromResult<IReadOnlyList<MusicSegment>>([]), new Catalog(), player,
+            MusicLicences.All, MusicPopularity.Month, 0.4, v => kept = v);
+        Assert.Equal(40, vm.Volume, 6);
+        Assert.Equal(0.4, player.Volume, 6);
+        vm.Volume = 85;
+        Assert.Equal(0.85, player.Volume, 6);
+        Assert.Equal(0.85, kept!.Value, 6);
     }
 
     /// <summary>The window's view loads and shows the state (the real XAML, its bindings).</summary>

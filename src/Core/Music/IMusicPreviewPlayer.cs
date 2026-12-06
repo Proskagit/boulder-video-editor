@@ -9,6 +9,9 @@ public interface IMusicPreviewPlayer : IDisposable
     /// <summary>The stream link playing now, or null.</summary>
     string? Playing { get; }
 
+    /// <summary>The listening's volume 0 … 1 (applies at once, also to what plays).</summary>
+    double Volume { get; set; }
+
     /// <summary>Starts <paramref name="streamUrl"/> (stopping what plays). Throws <see cref="MusicCatalogException"/> when the stream
     /// can't be opened (<see cref="MusicCatalogFailure.Offline"/>) or no sound device starts (<see cref="MusicCatalogFailure.Refused"/>).
     /// </summary>

@@ -4590,4 +4590,7 @@
   <data name="AppSettings_MusicPopularityNote" xml:space="preserve">
     <value>Поднимает в списке треки, популярные на Jamendo; у запасного Openverse популярности нет.</value>
   </data>
+  <data name="Music_VolumeTip" xml:space="preserve">
+    <value>Громкость прослушивания</value>
+  </data>
 </root>

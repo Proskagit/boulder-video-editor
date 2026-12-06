@@ -13469,3 +13469,21 @@ stall on clip 161120 (D085 §7) — watched. Nothing moved without the owner's w
   (`LikeQuery`); fewer than five tracks are topped up from Openverse (each once, Jamendo's first); a track Jamendo does not allow to
   download is no longer offered; HTML entities in titles / names decoded. Checked live through the app's catalogue: 5 tracks per level,
   5 similar.
+
+### 6. Amendment 1 — the owner's check of 1.19.0 (2026-12-06)
+
+The owner (project «Сочи», phone video by hand): «технически работает, но целевое ещё не достигнуто» — (a) no volume for listening;
+(b) different clips got the same five tracks; (c) the tracks do not fit the clips' dynamics (a sleeping dog came out «активно»).
+
+Found (the 1.19.0 run's cached features, 5 files): the motion per second is 0.04–0.14 median on every file — near the scale's top
+(0.15): on a hand-held phone the picture moves between key frames ≈ 1 s apart by the hand's shake alone, so the frame difference
+measures the shake, not the action; with the sound and the people every piece is «активно». (b) follows: one segment of the same level →
+the same query → Jamendo's same answer.
+
+Done: (a) a volume slider in the window (`MusicPreviewVolume` in the user's settings, 70 % by default).
+
+Proposed (the owner's decision): (1) the motion with the shake taken out (the thumbnails aligned by the best shift before comparing; a
+pan counted apart), the scales calibrated on «Сочи»; (2) variety — no track offered twice in one window, a different page of the
+catalogue per segment; (3) **the scene model (Q7 Б)** — a zero-shot image model on the key frames (SigLIP 2, Apache-2.0, already run in
+the highlights lab) naming the scene and mood («calm nature», «sleeping animal», «city street», «party», «sport»…) → the energy and the
+genres / moods asked of Jamendo; a research step first (licence, size, speed, accuracy on «Сочи»).

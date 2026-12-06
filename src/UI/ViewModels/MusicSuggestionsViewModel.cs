@@ -28,8 +28,11 @@ public sealed partial class MusicSuggestionsViewModel : ViewModelBase, IDisposab
     private CancellationTokenSource? _playing;
 
     public MusicSuggestionsViewModel(SegmentsSource segments, IMusicCatalog catalog, IMusicPreviewPlayer player, MusicLicences licences,
-        MusicPopularity popularity)
+        MusicPopularity popularity, double volume = 0.7, Action<double>? volumeChanged = null)
     {
+        _volumeChanged = volumeChanged;
+        _volume = Math.Clamp(volume * 100, 0, 100);
+        player.Volume = _volume / 100;
         _segments = segments ?? throw new ArgumentNullException(nameof(segments));
         _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
         _player = player ?? throw new ArgumentNullException(nameof(player));
@@ -50,6 +53,18 @@ public sealed partial class MusicSuggestionsViewModel : ViewModelBase, IDisposab
 
     /// <summary>The analysis's share 0 … 1 (indeterminate while searching).</summary>
     [ObservableProperty] private double _progress;
+
+    private readonly Action<double>? _volumeChanged;
+
+    /// <summary>D086 amendment 1: the listening's volume, 0 … 100 % (kept in the user's settings).</summary>
+    [ObservableProperty] private double _volume;
+
+    partial void OnVolumeChanged(double value)
+    {
+        var level = Math.Clamp(value, 0, 100) / 100;
+        _player.Volume = level;
+        _volumeChanged?.Invoke(level);
+    }
 
     /// <summary>The catalogue the tracks come from.</summary>
     public string CatalogNote { get; }

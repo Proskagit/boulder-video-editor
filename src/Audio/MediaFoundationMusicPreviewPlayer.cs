@@ -16,6 +16,8 @@ public sealed class MediaFoundationMusicPreviewPlayer : IMusicPreviewPlayer
     private readonly object _gate = new();
     private readonly ILogger _logger;
     private MediaFoundationReader? _reader;
+    private NAudio.Wave.SampleProviders.VolumeSampleProvider? _volume;
+    private double _level = 0.7;
     private WasapiOut? _output;
     private int _generation;
 
@@ -23,6 +25,16 @@ public sealed class MediaFoundationMusicPreviewPlayer : IMusicPreviewPlayer
         _logger = (ILogger?)logger ?? NullLogger.Instance;
 
     public string? Playing { get; private set; }
+
+    public double Volume
+    {
+        get => _level;
+        set
+        {
+            _level = Math.Clamp(double.IsFinite(value) ? value : 0.7, 0, 1);
+            lock (_gate) if (_volume is not null) _volume.Volume = (float)_level;
+        }
+    }
 
     public event EventHandler? Stopped;
 
@@ -61,7 +73,9 @@ public sealed class MediaFoundationMusicPreviewPlayer : IMusicPreviewPlayer
             try
             {
                 output = new WasapiOut(AudioClientShareMode.Shared, useEventSync: true, latency: 200);
-                output.Init(reader);
+                var volume = new NAudio.Wave.SampleProviders.VolumeSampleProvider(reader.ToSampleProvider()) { Volume = (float)_level };
+                output.Init(volume);
+                _volume = volume;
                 output.PlaybackStopped += (_, e) => OnStopped(generation, e.Exception);
                 output.Play();
             }
@@ -84,7 +98,7 @@ public sealed class MediaFoundationMusicPreviewPlayer : IMusicPreviewPlayer
         {
             _generation++;
             (output, reader, was) = (_output, _reader, Playing is not null);
-            (_output, _reader, Playing) = (null, null, null);
+            (_output, _reader, Playing, _volume) = (null, null, null, null);
         }
         try
         {
@@ -108,7 +122,7 @@ public sealed class MediaFoundationMusicPreviewPlayer : IMusicPreviewPlayer
         {
             if (generation != _generation) return;   // stopped by Stop() or replaced — handled there
             (output, reader) = (_output, _reader);
-            (_output, _reader, Playing) = (null, null, null);
+            (_output, _reader, Playing, _volume) = (null, null, null, null);
         }
         output?.Dispose();
         reader?.Dispose();

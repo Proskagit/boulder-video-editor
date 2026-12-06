@@ -45,7 +45,8 @@ public sealed class MusicSuggestionsWorkflow(
     {
         var current = settings.Current;
         using var vm = new MusicSuggestionsViewModel((progress, ct) => SegmentsAsync(selectedClipIds, progress, ct), catalog, player,
-            current.MusicLicences, current.MusicPopularity);
+            current.MusicLicences, current.MusicPopularity, current.MusicPreviewVolume,
+            level => settings.Update(s => s with { MusicPreviewVolume = level }));
         var applying = false;
         vm.ApplyRequested += async (_, picked) =>
         {

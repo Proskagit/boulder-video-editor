@@ -47,6 +47,13 @@
                 ToolTip.Tip="{x:Static l:Strings.Music_ApplyTip}" Classes="accent"/>
         <Button Content="{x:Static l:Strings.Music_Close}" Command="{Binding CloseCommand}" IsCancel="True"/>
       </StackPanel>
+      <!-- D086 amendment 1 (the owner): the listening's volume. -->
+      <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="0,0,16,0"
+                  ToolTip.Tip="{x:Static l:Strings.Music_VolumeTip}">
+        <TextBlock Text="🔊" VerticalAlignment="Center"/>
+        <Slider x:Name="VolumeSlider" Minimum="0" Maximum="100" Value="{Binding Volume, Mode=TwoWay}" Width="120" Focusable="False"
+                VerticalAlignment="Center"/>
+      </StackPanel>
       <TextBlock Classes="note" Text="{Binding CatalogNote}" VerticalAlignment="Center" Margin="0,0,12,0"/>
     </DockPanel>
 
