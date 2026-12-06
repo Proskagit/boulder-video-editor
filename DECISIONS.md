@@ -13502,3 +13502,7 @@ genres / moods asked of Jamendo; a research step first (licence, size, speed, ac
   a 77-s 60-fps clip): the «key frames only» of D082 does not hold for them — noted, not this phase's.
 - Next: the vision tower exported to ONNX (needs the `onnx` package in the lab), its size (fp32 ≈ 370 MB, fp16 ≈ 190 MB, int8 ≈ 95 MB) and
   speed measured; the text side computed once in the lab and shipped as a table (no tokenizer in the app).
+- **The vision tower in ONNX** (`onnx` 1.23.2 and `onnxruntime` 1.32.0 installed into the lab's venv on the owner's word, 2026-12-06):
+  fp32 372 MB, 68–74 ms a frame on the processor (8 threads); **fp16 186 MB — the same embeddings (cosine 1.0000, the top scene 100 %
+  of 63 «Сочи» frames)**, 71–73 ms; int8 (dynamic, also per-channel MatMul only) 99–102 MB, 23–29 ms, but wrong (cosine 0.78–0.82, the
+  top scene the same in 48 %) — not usable. A frame a second: about 4 minutes of the processor per hour of video (the card faster).
