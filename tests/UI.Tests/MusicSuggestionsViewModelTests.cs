@@ -185,6 +185,21 @@ public class MusicSuggestionsViewModelTests
     }
 
     [Fact]
+    public async Task No_track_is_offered_to_two_segments_and_a_scene_is_named()
+    {
+        // The catalogue honours the exclusions, as both real ones do (MusicHttp.Pick).
+        var all = Enumerable.Range(1, 12).Select(i => Track(i.ToString())).ToList();
+        var catalog = new Catalog { Search = q => all.Where(t => !q.Excludes(t)).Take(q.Count).ToList() };
+        var scene = SceneCatalog.Default.Scenes[1];
+        var vm = Vm(catalog, new Player(), [Segment(0, 60) with { Scene = scene }, Segment(60, 120)]);
+        await vm.LoadAsync();
+        Assert.Equal(["1", "2", "3", "4", "5"], vm.Segments[0].Tracks.Select(t => t.Track.Id));
+        Assert.Equal(["6", "7", "8", "9", "10"], vm.Segments[1].Tracks.Select(t => t.Track.Id));
+        Assert.EndsWith(" · " + scene.Name, vm.Segments[0].Header);
+        Assert.DoesNotContain(" · ", vm.Segments[1].Header[(vm.Segments[1].Header.LastIndexOf('·') + 1)..]);
+    }
+
+    [Fact]
     public void The_volume_slider_sets_the_players_volume_and_is_kept()
     {
         var player = new Player();

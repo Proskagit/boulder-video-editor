@@ -6,15 +6,16 @@ using AiVideoEditor.Core.Highlights;
 namespace AiVideoEditor.Core.Music;
 
 /// <summary>D086: a piece of the timeline that gets one track — its span, its mean energy (0 … 1) and what it asks of the music.</summary>
-public sealed record MusicSegment(MediaTime Start, MediaTime End, double Energy, MusicSpeed Speed, ImmutableArray<string> MoodTags)
+public sealed record MusicSegment(MediaTime Start, MediaTime End, double Energy, MusicSpeed Speed, ImmutableArray<string> MoodTags,
+    Scene? Scene = null)
 {
     public MediaTime Duration => End - Start;
 
     /// <summary>The catalogue's query of this segment under the user's settings: a track at least as long as the segment (at most
     /// <see cref="FootageSegments.LongestAsked"/>).</summary>
-    public MusicQuery Query(MusicLicences licences, MusicPopularity popularity, int count = 5) =>
+    public MusicQuery Query(MusicLicences licences, MusicPopularity popularity, int count = 5, ImmutableHashSet<string>? exclude = null) =>
         new(Speed, MoodTags, licences, popularity,
-            Duration < FootageSegments.LongestAsked ? Duration : FootageSegments.LongestAsked, count);
+            Duration < FootageSegments.LongestAsked ? Duration : FootageSegments.LongestAsked, count, exclude);
 }
 
 /// <summary>
@@ -64,11 +65,24 @@ public static class FootageSegments
         _ => MusicSpeed.VeryHigh,
     };
 
-    /// <summary>The energy of one second of a file (0 … 1).</summary>
-    public static double EnergyAt(HighlightFeatures features, int second)
+    /// <summary>D086 amendment 1: with the scenes, the energy is the scene's (its mean energy 1–5 mapped to 0 … 1) with a little of the
+    /// sound; the hand-held motion measured the shake (D086 §6) and is left out.</summary>
+    private const double SceneWeight = 0.85, SceneSoundWeight = 0.15;
+
+    /// <summary>The energy of one second of a file (0 … 1): by its scenes when the file has them, else by the motion, the sound and
+    /// the people.</summary>
+    public static double EnergyAt(HighlightFeatures features, int second, SceneCatalog? catalog = null)
     {
         ArgumentNullException.ThrowIfNull(features);
         if (second < 0 || second >= features.Seconds) return UnknownEnergy;
+        catalog ??= SceneCatalog.Default;
+        if (features.SceneCount == catalog.Count)
+        {
+            var scene = Math.Clamp((catalog.EnergyOf(features.SceneAt(second)) - 1) / 4, 0, 1);
+            var db = features.LoudnessDb[second];
+            var sound = float.IsFinite(db) ? Math.Clamp((db - LoudLow) / (LoudHigh - LoudLow), 0, 1) : 0;
+            return SceneWeight * scene + SceneSoundWeight * sound;
+        }
         var motion = features.Motion.IsDefault || features.Motion.Length != features.Seconds ? 0 : features.Motion[second];
         var m = motion <= MotionLow ? 0 : Math.Clamp(Math.Log(motion / MotionLow) / Math.Log(MotionHigh / MotionLow), 0, 1);
         var loud = features.LoudnessDb[second];
@@ -90,14 +104,16 @@ public static class FootageSegments
 
     /// <summary>The segments of <paramref name="clips"/> (each run of touching or overlapping clips cut on its own; a gap between
     /// clips always ends a segment), in time order. <paramref name="features"/> by the clip's media asset.</summary>
-    public static IReadOnlyList<MusicSegment> Of(IReadOnlyList<VideoClip> clips, IReadOnlyDictionary<Guid, HighlightFeatures> features)
+    public static IReadOnlyList<MusicSegment> Of(IReadOnlyList<VideoClip> clips, IReadOnlyDictionary<Guid, HighlightFeatures> features,
+        SceneCatalog? catalog = null)
     {
+        catalog ??= SceneCatalog.Default;
         ArgumentNullException.ThrowIfNull(clips);
         ArgumentNullException.ThrowIfNull(features);
         var segments = new List<MusicSegment>();
         foreach (var span in Spans(clips))
             segments.AddRange(OfSpan(span.Start, span.End, clips.Where(c => c.TimelineEnd > span.Start && c.TimelineStart < span.End).ToList(),
-                features));
+                features, catalog));
         return segments;
     }
 
@@ -117,10 +133,11 @@ public static class FootageSegments
     }
 
     private static IEnumerable<MusicSegment> OfSpan(MediaTime start, MediaTime end, List<VideoClip> clips,
-        IReadOnlyDictionary<Guid, HighlightFeatures> features)
+        IReadOnlyDictionary<Guid, HighlightFeatures> features, SceneCatalog catalog)
     {
         var seconds = Math.Max(1, (int)Math.Ceiling((end - start).TotalSeconds));
         var raw = new double[seconds];
+        var scenes = new float[seconds][];           // D086 amendment 1: the livelier clip's scenes of each second, or null
         for (var i = 0; i < seconds; i++)
         {
             var t = start + MediaTime.FromSeconds(i + 0.5);
@@ -129,14 +146,16 @@ public static class FootageSegments
             foreach (var c in clips)
             {
                 if (t < c.TimelineStart || t >= c.TimelineEnd) continue;
-                var e = features.TryGetValue(c.MediaAssetId, out var f)
-                    ? EnergyAt(f, (int)Math.Floor(SourceAt(c, t).TotalSeconds))
-                    : UnknownEnergy;
-                best = Math.Max(best ?? 0, e);
+                var second = (int)Math.Floor(SourceAt(c, t).TotalSeconds);
+                var e = features.TryGetValue(c.MediaAssetId, out var f) ? EnergyAt(f, second, catalog) : UnknownEnergy;
+                if (best is not null && e <= best) continue;
+                best = e;
+                scenes[i] = f is not null && f.SceneCount == catalog.Count && second >= 0 && second < f.Seconds ? f.SceneAt(second).ToArray() : null!;
             }
             raw[i] = best ?? UnknownEnergy;
         }
         var energy = Smooth(raw, SmoothSeconds);
+        var scene = Dominants(scenes, catalog.Count, SmoothSeconds);   // the scene of each second, −1 without one
 
         // The cuts: every clip start / end inside the span, as whole seconds from its start.
         var cuts = new SortedSet<int> { 0, seconds };
@@ -144,7 +163,7 @@ public static class FootageSegments
             foreach (var at in new[] { c.TimelineStart, c.TimelineEnd })
                 if (at > start && at < end) cuts.Add((int)Math.Round((at - start).TotalSeconds));
 
-        // Inside a long piece, a level held for at least MinSegment starts a new piece.
+        // Inside a long piece, a level (or, with the scenes, a scene) held for at least MinSegment starts a new piece.
         var minSeconds = (int)Math.Round(MinSegment.TotalSeconds);
         var bounds = cuts.ToList();
         foreach (var (a, b) in bounds.Zip(bounds.Skip(1)).ToList())
@@ -152,41 +171,43 @@ public static class FootageSegments
             var runStart = a;
             for (var i = a + 1; i <= b; i++)
             {
-                if (i < b && LevelOf(energy[i]) == LevelOf(energy[i - 1])) continue;
+                if (i < b && LevelOf(energy[i]) == LevelOf(energy[i - 1]) && scene[i] == scene[i - 1]) continue;
                 if (runStart > a && i - runStart >= minSeconds && runStart - a >= minSeconds) cuts.Add(runStart);
                 runStart = i;
             }
         }
 
         var pieces = cuts.Zip(cuts.Skip(1)).Where(p => p.Second > p.First)
-            .Select(p => new Piece(p.First, p.Second, Mean(energy, p.First, p.Second))).ToList();
-        Join(pieces, energy, minSeconds);
+            .Select(p => new Piece(p.First, p.Second, Mean(energy, p.First, p.Second), Dominant(scenes, catalog.Count, p.First, p.Second)))
+            .ToList();
+        Join(pieces, energy, scenes, catalog.Count, minSeconds);
 
         foreach (var p in pieces)
         {
             var level = LevelOf(p.Energy);
             var s = start + MediaTime.FromSeconds(p.From);
             var e = p.To >= seconds ? end : start + MediaTime.FromSeconds(p.To);
-            yield return new MusicSegment(s, e, p.Energy, level, MoodTagsOf(level));
+            var found = p.Scene >= 0 ? catalog.Scenes[p.Scene] : null;
+            yield return new MusicSegment(s, e, p.Energy, level, found is null ? MoodTagsOf(level) : found.Tags, found);
         }
     }
 
-    private sealed record Piece(int From, int To, double Energy)
+    private sealed record Piece(int From, int To, double Energy, int Scene)
     {
         public int Length => To - From;
     }
 
-    /// <summary>Joins neighbours of one level, then the shortest piece under the minimum into its neighbour of the nearer energy,
-    /// until neither is left.</summary>
-    private static void Join(List<Piece> pieces, double[] energy, int minSeconds)
+    /// <summary>Joins neighbours of one level and one scene, then the shortest piece under the minimum into its neighbour of the
+    /// nearer energy, until neither is left.</summary>
+    private static void Join(List<Piece> pieces, double[] energy, float[][] scenes, int sceneCount, int minSeconds)
     {
         while (pieces.Count > 1)
         {
             var same = Enumerable.Range(0, pieces.Count - 1)
-                .FirstOrDefault(i => LevelOf(pieces[i].Energy) == LevelOf(pieces[i + 1].Energy), -1);
+                .FirstOrDefault(i => LevelOf(pieces[i].Energy) == LevelOf(pieces[i + 1].Energy) && pieces[i].Scene == pieces[i + 1].Scene, -1);
             if (same >= 0)
             {
-                Merge(pieces, same, energy);
+                Merge(pieces, same, energy, scenes, sceneCount);
                 continue;
             }
             var shortest = Enumerable.Range(0, pieces.Count).Where(i => pieces[i].Length < minSeconds)
@@ -194,15 +215,41 @@ public static class FootageSegments
             if (shortest < 0) break;
             var left = shortest > 0 ? Math.Abs(pieces[shortest - 1].Energy - pieces[shortest].Energy) : double.PositiveInfinity;
             var right = shortest < pieces.Count - 1 ? Math.Abs(pieces[shortest + 1].Energy - pieces[shortest].Energy) : double.PositiveInfinity;
-            Merge(pieces, left <= right ? shortest - 1 : shortest, energy);
+            Merge(pieces, left <= right ? shortest - 1 : shortest, energy, scenes, sceneCount);
         }
     }
 
-    private static void Merge(List<Piece> pieces, int i, double[] energy)
+    private static void Merge(List<Piece> pieces, int i, double[] energy, float[][] scenes, int sceneCount)
     {
         var (a, b) = (pieces[i], pieces[i + 1]);
-        pieces[i] = new Piece(a.From, b.To, Mean(energy, a.From, b.To));
+        pieces[i] = new Piece(a.From, b.To, Mean(energy, a.From, b.To), Dominant(scenes, sceneCount, a.From, b.To));
         pieces.RemoveAt(i + 1);
+    }
+
+    /// <summary>The scene of the largest summed probability over seconds [from, to), or −1 when no second has scenes.</summary>
+    private static int Dominant(float[][] scenes, int count, int from, int to)
+    {
+        var sum = new double[count];
+        var any = false;
+        for (var i = Math.Max(0, from); i < Math.Min(to, scenes.Length); i++)
+        {
+            if (scenes[i] is not { } p) continue;
+            any = true;
+            for (var k = 0; k < count; k++) sum[k] += p[k];
+        }
+        if (!any) return -1;
+        var best = 0;
+        for (var k = 1; k < count; k++) if (sum[k] > sum[best]) best = k;
+        return best;
+    }
+
+    /// <summary>The scene of each second over a window of <paramref name="window"/> seconds around it (−1 without scenes).</summary>
+    private static int[] Dominants(float[][] scenes, int count, int window)
+    {
+        var half = window / 2;
+        var result = new int[scenes.Length];
+        for (var i = 0; i < scenes.Length; i++) result[i] = Dominant(scenes, count, i - half, i + half + 1);
+        return result;
     }
 
     private static double Mean(double[] values, int from, int to)

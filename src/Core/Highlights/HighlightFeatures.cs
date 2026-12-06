@@ -14,6 +14,8 @@ namespace AiVideoEditor.Core.Highlights;
 /// <para>D086: <see cref="Motion"/> — how much the picture changes, per second of the file: the mean difference of the luma of
 /// consecutive key frames (a <see cref="FrameActivity.ThumbLongSide"/>-px thumbnail, 0 … 1 of full scale) per second between them;
 /// a cut or a fast pan is high, a still landscape low. The music suggestions' energy; the moments' scoring does not use it.</para>
+/// <para>D086 amendment 1: <see cref="Scenes"/> — what the picture shows, per second (the scene model on the first key frame of each
+/// second): the music suggestions' energy and genres. The hand-held motion turned out to measure the shake (D086 §6).</para>
 /// </summary>
 public sealed record HighlightFeatures(
     MediaTime Duration,
@@ -23,10 +25,19 @@ public sealed record HighlightFeatures(
     ImmutableArray<float> Flux,
     string ModelId,
     ImmutableArray<byte> Climbing,
-    ImmutableArray<float> Motion = default)
+    ImmutableArray<float> Motion = default,
+    ImmutableArray<float> Scenes = default)
 {
+    /// <summary>D086 amendment 1: the scenes' probabilities per second (<see cref="Music.SceneCatalog"/>, second after second,
+    /// <see cref="SceneCount"/> values each), or none without the scene model.</summary>
+    public int SceneCount => Scenes.IsDefaultOrEmpty || Seconds == 0 ? 0 : Scenes.Length / Seconds;
+
+    /// <summary>The scenes' probabilities of second <paramref name="second"/> (empty without them).</summary>
+    public ReadOnlySpan<float> SceneAt(int second) =>
+        SceneCount == 0 || second < 0 || second >= Seconds ? ReadOnlySpan<float>.Empty : Scenes.AsSpan().Slice(second * SceneCount, SceneCount);
+
     /// <summary>The analysis's version — part of the cache key; raised whenever the features change meaning.</summary>
-    public const int AnalysisVersion = 3;
+    public const int AnalysisVersion = 4;
 
     /// <summary>The seconds of the file (the arrays' length).</summary>
     public int Seconds => People.Length;
@@ -38,5 +49,6 @@ public sealed record HighlightFeatures(
     /// <summary>The arrays all have <see cref="Seconds"/> values (<see cref="Motion"/> may be missing: read as still).</summary>
     public bool IsConsistent =>
         People.Length > 0 && PersonHeight.Length == People.Length && LoudnessDb.Length == People.Length && Flux.Length == People.Length &&
-        !Climbing.IsDefault && Climbing.Length == People.Length && (Motion.IsDefault || Motion.Length == People.Length);
+        !Climbing.IsDefault && Climbing.Length == People.Length && (Motion.IsDefault || Motion.Length == People.Length) &&
+        (Scenes.IsDefaultOrEmpty || Scenes.Length % People.Length == 0);
 }

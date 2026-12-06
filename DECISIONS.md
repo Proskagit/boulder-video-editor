@@ -13506,3 +13506,18 @@ genres / moods asked of Jamendo; a research step first (licence, size, speed, ac
   fp32 372 MB, 68–74 ms a frame on the processor (8 threads); **fp16 186 MB — the same embeddings (cosine 1.0000, the top scene 100 %
   of 63 «Сочи» frames)**, 71–73 ms; int8 (dynamic, also per-channel MatMul only) 99–102 MB, 23–29 ms, but wrong (cosine 0.78–0.82, the
   top scene the same in 48 %) — not usable. A frame a second: about 4 minutes of the processor per hour of video (the card faster).
+- **The owner's answer: fp16, 186 MB** (2026-12-06). **Implemented (amendment 1):**
+  - `scene-v1` pinned (`src/Vision/Scenes/OnnxSceneVision.cs`: `siglip2_base_vision_fp16.onnx`, 186 152 435 bytes, SHA-256 05b5c8af…3640;
+    on the graphics card by DirectML ≈ 30 ms a frame, the processor ≈ 95–150 ms as the fallback; the frame stretched to 224 by area
+    averaging, RGB in [−1, 1]) — the same scenes as the lab on «Сочи» frames; in `ModelCatalog`, `tools/models/models.json` (**version
+    1.1** — the web Setup of the next release needs the GitHub release `models-1.1`, published by the owner), the notices and the
+    Apache-2.0 text; recipes `tools/scene-models/` (the export, the scene table).
+  - The scene table `src/Core/Music/scenes-v1.json` (20 scenes: prompt, energy 1–5, Jamendo tags, short names ru / en, the text
+    embedding; logit scale 112.67) — `SceneCatalog`.
+  - The analysis (`HighlightAnalyzer`, `HighlightsCoordinator`): the scenes of the first key frame of each second when the model is
+    installed (`HighlightFeatures.Scenes`, `AnalysisVersion` 4, the cache «AIVEHLF3» with the scenes; the key names the scene model —
+    installing it analyses the files again).
+  - The energy (`FootageSegments`): with scenes 0.85 × the scene's energy + 0.15 × the loudness, the motion left out; a segment ends
+    where the level **or the scene** changes for ≥ 25 s, neighbours join only of one level and one scene; the segment asks Jamendo for
+    its scene's tags and shows its name («1. 0:53–1:20 · спокойно · животные»).
+  - Variety: no track is offered to two segments of the window (`MusicQuery.Exclude`; Jamendo asks more by the excluded count).

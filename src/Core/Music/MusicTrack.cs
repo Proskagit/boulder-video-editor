@@ -149,7 +149,12 @@ public sealed record MusicQuery(
     MusicLicences Licences,
     MusicPopularity Popularity,
     MediaTime MinDuration,
-    int Count = 5);
+    int Count = 5,
+    ImmutableHashSet<string>? Exclude = null)
+{
+    /// <summary>D086 amendment 1: the tracks never offered again (the window's other segments already show them) — by <see cref="MusicTrack.Key"/>.</summary>
+    public bool Excludes(MusicTrack track) => Exclude is { } e && e.Contains(track.Key);
+}
 
 /// <summary>Why a catalogue could not answer.</summary>
 public enum MusicCatalogFailure

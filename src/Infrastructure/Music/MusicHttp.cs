@@ -92,7 +92,7 @@ internal static class MusicHttp
         var seen = new HashSet<string>(StringComparer.Ordinal);
         // A track that may not be downloaded can't be applied (D086 step 4): never offered.
         var allowed = tracks.Where(t => (query.Licences & t.Licence) != 0 && t.Duration >= query.MinDuration && t.DownloadUrl is not null &&
-                                        t.Key != exceptKey && seen.Add(t.Key)).ToList();
+                                        t.Key != exceptKey && !query.Excludes(t) && seen.Add(t.Key)).ToList();
         return allowed.Where(t => t.Speed == query.Speed)
             .Concat(allowed.Where(t => t.Speed != query.Speed))
             .Take(query.Count)

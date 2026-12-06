@@ -22,7 +22,7 @@ public sealed class HighlightAnalysisCacheStore : IHighlightAnalysisCache
     /// <summary>About 13 bytes a second of video: thousands of hours.</summary>
     public const long DefaultMaxBytes = 64L * 1024 * 1024;
 
-    private static readonly byte[] Magic = "AIVEHLF2"u8.ToArray();
+    private static readonly byte[] Magic = "AIVEHLF3"u8.ToArray();   // D086 amendment 1: + the scenes
 
     private readonly string _folder;
     private readonly ILogger<HighlightAnalysisCacheStore> _logger;
@@ -108,6 +108,8 @@ public sealed class HighlightAnalysisCacheStore : IHighlightAnalysisCache
                 writer.Write(f.Climbing[i]);
                 writer.Write(f.Motion.IsDefault ? 0f : f.Motion[i]);
             }
+            writer.Write(f.SceneCount);                     // D086 amendment 1: the scenes, second after second
+            if (f.SceneCount > 0) foreach (var v in f.Scenes) writer.Write(v);
         }
         var body = stream.ToArray();
         return body.Concat(SHA256.HashData(body)).ToArray();
@@ -142,8 +144,13 @@ public sealed class HighlightAnalysisCacheStore : IHighlightAnalysisCache
                 climbing[i] = reader.ReadByte();
                 motion[i] = reader.ReadSingle();
             }
+            var sceneCount = reader.ReadInt32();
+            if (sceneCount < 0 || sceneCount > 1024) return null;
+            var scenes = new float[(long)sceneCount * count];
+            for (var i = 0; i < scenes.Length; i++) scenes[i] = reader.ReadSingle();
             return new HighlightFeatures(duration, people.ToImmutableArray(), height.ToImmutableArray(), level.ToImmutableArray(),
-                flux.ToImmutableArray(), model, climbing.ToImmutableArray(), motion.ToImmutableArray());
+                flux.ToImmutableArray(), model, climbing.ToImmutableArray(), motion.ToImmutableArray(),
+                sceneCount == 0 ? default : scenes.ToImmutableArray());
         }
         catch (EndOfStreamException)
         {

@@ -51,6 +51,6 @@ public sealed class FallbackMusicCatalog(IMusicCatalog? primary, IMusicCatalog f
             return found;
         }
         var keys = found.Select(t => t.Key).ToHashSet(StringComparer.Ordinal);
-        return found.Concat(more.Where(t => keys.Add(t.Key))).Take(count).ToList();
+        return found.Concat(more.Where(t => keys.Add(t.Key))).Take(count).ToList();   // each catalogue honoured the exclusions
     }
 }

@@ -14,7 +14,8 @@ namespace AiVideoEditor.Core.Highlights;
 /// the people model of D061 on each; and its sound (<see cref="SoundActivity"/>). A file without sound gets silence; a file whose
 /// picture can't be decoded throws. Cancellable between frames.
 /// </summary>
-public sealed class HighlightAnalyzer(IVideoDecoder decoder, IAudioDecoder audio, IPeopleVision vision)
+public sealed class HighlightAnalyzer(IVideoDecoder decoder, IAudioDecoder audio, IPeopleVision vision, Music.ISceneVision? scenes = null,
+    Music.SceneCatalog? catalog = null)
 {
     public const int AnalysisLongSide = 1024;
 
@@ -39,21 +40,24 @@ public sealed class HighlightAnalyzer(IVideoDecoder decoder, IAudioDecoder audio
     public async Task<HighlightFeatures> AnalyzeAsync(Source source, IProgress<double>? progress, CancellationToken cancellationToken)
     {
         var seconds = HighlightFeatures.SecondsOf(source.Duration);
-        var (people, height, climbing, motion) = await PeopleAsync(source, seconds, progress, cancellationToken);
+        var (people, height, climbing, motion, sceneProbs) = await PeopleAsync(source, seconds, progress, cancellationToken);
         progress?.Report(0.8);
         var (level, flux) = await SoundAsync(source, seconds, cancellationToken);
         progress?.Report(1);
         return new HighlightFeatures(source.Duration, people, height, level.ToImmutableArray(), flux.ToImmutableArray(), vision.ModelId,
-            climbing, motion);
+            climbing, motion, sceneProbs);
     }
 
-    private async Task<(ImmutableArray<byte>, ImmutableArray<float>, ImmutableArray<byte>, ImmutableArray<float>)> PeopleAsync(Source source, int seconds, IProgress<double>? progress,
+    private Music.SceneCatalog Catalog => catalog ?? Music.SceneCatalog.Default;
+
+    private async Task<(ImmutableArray<byte>, ImmutableArray<float>, ImmutableArray<byte>, ImmutableArray<float>, ImmutableArray<float>)> PeopleAsync(Source source, int seconds, IProgress<double>? progress,
         CancellationToken cancellationToken)
     {
         var count = new int?[seconds];
         var height = new float[seconds];
         var centre = new bool[seconds];
         var change = new float?[seconds];
+        var scene = new float[seconds][];          // D086 amendment 1: the first key frame of each second
         (float[] Thumb, MediaTime Time)? previous = null;
         await using (var stream = await decoder.OpenAsync(new VideoDecodeRequest
         {
@@ -79,6 +83,7 @@ public sealed class HighlightAnalyzer(IVideoDecoder decoder, IAudioDecoder audio
                 if (previous is { } last && time > last.Time)
                     change[s] = Math.Max(change[s] ?? 0, FrameActivity.Rate(last.Thumb, thumb, time - last.Time));
                 previous = (thumb, time);
+                if (scenes is not null && scene[s] is null) scene[s] = Catalog.Probabilities(scenes.Embed(frame));
                 var found = vision.Detect(frame, cancellationToken)
                     .Where(p => p.Score >= MinScore && p.Box.Height >= MinHeight).ToList();
                 count[s] = Math.Max(count[s] ?? 0, found.Count);
@@ -102,7 +107,29 @@ public sealed class HighlightAnalyzer(IVideoDecoder decoder, IAudioDecoder audio
             heights[s] = height[nearest];
             climbing[s] = centre[nearest] ? (byte)1 : (byte)0;
         }
-        return (people.ToImmutableArray(), heights.ToImmutableArray(), climbing.ToImmutableArray(), motion.ToImmutableArray());
+        var sceneValues = ImmutableArray<float>.Empty;
+        if (scenes is not null && scene.Any(p => p is not null))
+        {
+            var flat = new float[seconds * Catalog.Count];
+            for (var s = 0; s < seconds; s++)
+            {
+                var nearest = NearestOf(scene, s);
+                if (nearest >= 0) Array.Copy(scene[nearest], 0, flat, s * Catalog.Count, Catalog.Count);
+            }
+            sceneValues = flat.ToImmutableArray();
+        }
+        return (people.ToImmutableArray(), heights.ToImmutableArray(), climbing.ToImmutableArray(), motion.ToImmutableArray(),
+            sceneValues.IsEmpty ? default : sceneValues);
+    }
+
+    private static int NearestOf(float[]?[] values, int at)
+    {
+        for (var d = 0; d < values.Length; d++)
+        {
+            if (at + d < values.Length && values[at + d] is not null) return at + d;
+            if (at - d >= 0 && values[at - d] is not null) return at - d;
+        }
+        return -1;
     }
 
     private static int Nearest<T>(T?[] values, int at) where T : struct

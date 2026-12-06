@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using AiVideoEditor.Core.Common;
@@ -133,7 +134,21 @@ public sealed partial class MusicSuggestionsViewModel : ViewModelBase, IDisposab
         ApplyCommand.NotifyCanExecuteChanged();
     }
 
-    internal MusicQuery QueryOf(MusicSegment segment) => segment.Query(_licences, _popularity);
+    /// <summary>D086 amendment 1: the tracks the window shows (no segment is offered a track another segment shows).</summary>
+    private readonly HashSet<string> _shown = new(StringComparer.Ordinal);
+
+    internal MusicQuery QueryOf(MusicSegment segment, IEnumerable<string>? own = null)
+    {
+        var exclude = _shown.ToHashSet(StringComparer.Ordinal);
+        if (own is not null) exclude.ExceptWith(own);
+        return segment.Query(_licences, _popularity, exclude: exclude.ToImmutableHashSet(StringComparer.Ordinal));
+    }
+
+    internal void Shown(IEnumerable<MusicTrack> tracks, IEnumerable<string>? replaced = null)
+    {
+        if (replaced is not null) _shown.ExceptWith(replaced);
+        foreach (var t in tracks) _shown.Add(t.Key);
+    }
 
     internal IMusicCatalog Catalog => _catalog;
 
@@ -222,7 +237,7 @@ public sealed partial class MusicSegmentViewModel : ObservableObject
         _owner = owner;
         Segment = segment;
         Header = string.Format(CultureInfo.CurrentCulture, Strings.Music_Segment, number, Clock(segment.Start), Clock(segment.End),
-            LevelName(segment.Speed));
+            LevelName(segment.Speed)) + (segment.Scene is { } scene ? " · " + scene.Name : "");
     }
 
     public MusicSegment Segment { get; }
@@ -248,7 +263,9 @@ public sealed partial class MusicSegmentViewModel : ObservableObject
 
     /// <summary>Asks the catalogue for this segment's top; returns a failure's words (null when it answered).</summary>
     internal Task<string?> SearchAsync(CancellationToken ct) =>
-        FillAsync(c => c.SearchAsync(_owner.QueryOf(Segment), ct), ct);
+        FillAsync(c => c.SearchAsync(_owner.QueryOf(Segment, OwnKeys()), ct), ct);
+
+    private List<string> OwnKeys() => Tracks.Select(t => t.Track.Key).ToList();
 
     private bool CanSimilar() => Picked is not null && !IsSearching;
 
@@ -257,7 +274,7 @@ public sealed partial class MusicSegmentViewModel : ObservableObject
     private Task Similar()
     {
         var seed = Picked!.Track;
-        return FillAsync(c => c.SimilarAsync(seed, _owner.QueryOf(Segment), CancellationToken.None), CancellationToken.None, keep: Picked);
+        return FillAsync(c => c.SimilarAsync(seed, _owner.QueryOf(Segment, OwnKeys()), CancellationToken.None), CancellationToken.None, keep: Picked);
     }
 
     private async Task<string?> FillAsync(Func<IMusicCatalog, Task<IReadOnlyList<MusicTrack>>> ask, CancellationToken ct,
@@ -274,10 +291,12 @@ public sealed partial class MusicSegmentViewModel : ObservableObject
                 Note = Strings.Music_NoTracks;
                 return null;
             }
+            var replaced = OwnKeys();
             Tracks.Clear();
             if (keep is not null) Tracks.Add(keep);
             foreach (var t in found.Where(t => keep is null || t.Key != keep.Track.Key)) Tracks.Add(new MusicTrackViewModel(_owner, this, t));
             Picked = keep ?? Tracks.FirstOrDefault();
+            _owner.Shown(Tracks.Select(t => t.Track), replaced);
             Note = Tracks.Count == 0 ? Strings.Music_NoTracks : "";
             return null;
         }

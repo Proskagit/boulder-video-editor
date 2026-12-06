@@ -26,6 +26,7 @@ public sealed class HighlightsCoordinator : IDisposable
     private readonly IAudioDecoder _audio;
     private readonly IPeopleVision? _vision;
     private readonly IHighlightAnalysisCache? _cache;
+    private readonly Core.Music.ISceneVision? _scenes;
     private readonly StatusService _status;
     private readonly ILogger _logger;
     private readonly Dictionary<FileKey, HighlightFeatures> _features = new();
@@ -38,8 +39,10 @@ public sealed class HighlightsCoordinator : IDisposable
     private string? _lastFailure;
 
     public HighlightsCoordinator(IProjectService projects, IVideoDecoder decoder, IAudioDecoder audio, StatusService status,
-        IPeopleVision? vision = null, IHighlightAnalysisCache? cache = null, ILogger<HighlightsCoordinator>? logger = null)
+        IPeopleVision? vision = null, IHighlightAnalysisCache? cache = null, ILogger<HighlightsCoordinator>? logger = null,
+        Core.Music.ISceneVision? scenes = null)
     {
+        _scenes = scenes;   // D086 amendment 1: the scene model, when installed
         _projects = projects;
         _decoder = decoder;
         _audio = audio;
@@ -224,10 +227,14 @@ public sealed class HighlightsCoordinator : IDisposable
     private async Task<HighlightFeatures> AnalyseAsync(FileKey file, IProgress<double> progress, CancellationToken cancellationToken)
     {
         if (_vision is null) throw new PeopleModelException(string.Format(Messages.People_ModelLoadFailed, nameof(IPeopleVision)));
+        // D086 amendment 1: the scenes too when the scene model is there (else none: the music's energy falls back to the sound);
+        // the key names it, so installing the model analyses the files again.
+        var scenes = _scenes is not null && await _scenes.CheckAsync(cancellationToken) is null ? _scenes : null;
+        var sceneKey = scenes is null ? "noscene" : $"{scenes.ModelId}+{Core.Music.SceneCatalog.Default.Id}";
         var fingerprint = _cache?.Fingerprint(file.FilePath);
-        var key = fingerprint is null ? null : file.CacheKey(fingerprint, _vision.ModelId);
+        var key = fingerprint is null ? null : file.CacheKey(fingerprint, _vision.ModelId + "|" + sceneKey);
         if (key is not null && _cache!.TryLoad(key) is { IsConsistent: true } cached) return cached;
-        var features = await new HighlightAnalyzer(_decoder, _audio, _vision).AnalyzeAsync(file.Source, progress, cancellationToken);
+        var features = await new HighlightAnalyzer(_decoder, _audio, _vision, scenes).AnalyzeAsync(file.Source, progress, cancellationToken);
         if (key is not null) _cache!.Save(key, features);
         return features;
     }

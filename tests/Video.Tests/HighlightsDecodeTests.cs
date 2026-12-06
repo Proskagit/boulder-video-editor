@@ -59,7 +59,7 @@ public sealed class HighlightsDecodeTests(TestMedia media)
 
     private static HighlightFeatures Sample() => new(MediaTime.FromSeconds(3), ImmutableArray.Create<byte>(0, 1, 2),
         ImmutableArray.Create(0f, 0.4f, 0.6f), ImmutableArray.Create(-40f, -20f, -10f), ImmutableArray.Create(0f, 3.5f, 1f), "m1", ImmutableArray.Create<byte>(0, 1, 1),
-        ImmutableArray.Create(0.001f, 0.05f, 0.2f));
+        ImmutableArray.Create(0.001f, 0.05f, 0.2f), ImmutableArray.Create(0.9f, 0.1f, 0.2f, 0.8f, 0.5f, 0.5f));
 
     [Fact]
     public void The_cache_keeps_the_features_and_drops_a_damaged_or_foreign_file()
@@ -78,6 +78,8 @@ public sealed class HighlightsDecodeTests(TestMedia media)
             Assert.Equal(Sample().Flux.ToArray(), back.Flux.ToArray());
             Assert.Equal(Sample().Climbing.ToArray(), back.Climbing.ToArray());
             Assert.Equal(Sample().Motion.ToArray(), back.Motion.ToArray());   // D086
+            Assert.Equal(Sample().Scenes.ToArray(), back.Scenes.ToArray());   // D086 amendment 1
+            Assert.Equal(2, back.SceneCount);
             Assert.Equal((Sample().Duration, "m1"), (back.Duration, back.ModelId));
 
             Assert.Null(HighlightAnalysisCacheStore.Decode(HighlightAnalysisCacheStore.Encode(Sample(), "k1"), "k2"));   // another key

@@ -89,7 +89,7 @@ public sealed class JamendoMusicCatalog : IMusicCatalog
     /// <summary>The search's address (tested).</summary>
     public string SearchUrl(MusicQuery query)
     {
-        var url = $"{BaseUrl}tracks/?{Common(query.Count * 6)}&speed={MusicHttp.Word(query.Speed)}" +
+        var url = $"{BaseUrl}tracks/?{Common(query.Count * 6 + (query.Exclude?.Count ?? 0))}&speed={MusicHttp.Word(query.Speed)}" +
                   $"&durationbetween={(int)Math.Ceiling(query.MinDuration.TotalSeconds)}_3600";
         if (!query.MoodTags.IsDefaultOrEmpty)
             url += "&fuzzytags=" + string.Join('+', query.MoodTags.Select(Uri.EscapeDataString));

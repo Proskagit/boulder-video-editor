@@ -163,6 +163,9 @@ public static class ServiceCollectionExtensions
             sp.GetService<Microsoft.Extensions.Logging.ILogger<OnnxHoldSegmentationService>>()));
         services.AddSingleton<IHoldMarkupFrameSource, HoldMarkupFrameSource>();
         // D061: the people models (Follow, Occlusion) from the user's models folder, verified before the first use.
+        services.AddSingleton<AiVideoEditor.Core.Music.ISceneVision>(sp => new AiVideoEditor.Vision.Scenes.OnnxSceneVision(   // D086 amendment 1
+            Path.Combine(AppPaths.ModelsFolder, AiVideoEditor.Vision.Scenes.SceneModel.FolderName),
+            sp.GetService<Microsoft.Extensions.Logging.ILogger<AiVideoEditor.Vision.Scenes.OnnxSceneVision>>()));
         services.AddSingleton<IPeopleVision>(sp => new AiVideoEditor.Vision.People.OnnxPeopleVision(
             Path.Combine(AppPaths.ModelsFolder, AiVideoEditor.Vision.People.PeopleModel.FolderName),
             sp.GetService<Microsoft.Extensions.Logging.ILogger<AiVideoEditor.Vision.People.OnnxPeopleVision>>()));
