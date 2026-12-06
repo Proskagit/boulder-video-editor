@@ -13487,3 +13487,18 @@ pan counted apart), the scales calibrated on «Сочи»; (2) variety — no tr
 catalogue per segment; (3) **the scene model (Q7 Б)** — a zero-shot image model on the key frames (SigLIP 2, Apache-2.0, already run in
 the highlights lab) naming the scene and mood («calm nature», «sleeping animal», «city street», «party», «sport»…) → the energy and the
 genres / moods asked of Jamendo; a research step first (licence, size, speed, accuracy on «Сочи»).
+
+**Amendment 1, the owner's answer (2026-12-06): all together** — (1) motion without the shake, (2) variety, (3) the scene model. The lab
+(`C:\BoulderMusicLab`; «Сочи» read through a copy of its `project.json`, its media read only):
+- **SigLIP 2 zero-shot on «Сочи»** (the highlights lab's key-frame embeddings, 20 scene prompts with an energy 1–5 and Jamendo tags each):
+  the clips are named sensibly — the dogs «a cat or a dog» 0.7–0.98 and «a sleeping or resting animal», the sea at sunset «the sea, a
+  beach» + «a sunset», the cafe «people eating in a cafe» / «friends talking», the road «a view from a moving car» 0.99, the running
+  «sport and fast action» 0.6–0.7; the energy spreads 1.0–4.2 over the clips (the motion gave «активно» to all).
+- **The motion with the shake taken out does not help**: 2 pictures a second, 48 px, the best shift ±6 px removed — median per second:
+  the sleeping dog 0.18, the dogs 0.13, the running 0.15, the trail 0.17, the cafe 0.075, the car 0.10 — the hand-held phone moves more
+  than the subjects; the sleeping dog is «the most active». So the energy comes from the scene; the motion stays only as a minor sign
+  (or none) — to be decided on the measurements with the model in the app.
+- The minimal FFmpeg of the app has no `fps` filter, and `-skip_frame nokey` decodes every frame of these HEVC phone files (4 622 frames of
+  a 77-s 60-fps clip): the «key frames only» of D082 does not hold for them — noted, not this phase's.
+- Next: the vision tower exported to ONNX (needs the `onnx` package in the lab), its size (fp32 ≈ 370 MB, fp16 ≈ 190 MB, int8 ≈ 95 MB) and
+  speed measured; the text side computed once in the lab and shipped as a table (no tokenizer in the app).
