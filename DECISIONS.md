@@ -13539,3 +13539,10 @@ remembered (the next file tries again). Variety: the tracks offered by the earli
 not offered again. Search: a field per piece — Jamendo `search=` / Openverse `q=` by the words, the licences kept, any length, the best
 match picked (8 shown). Scrubbing: the playing track shows its outline (`MusicWaveform`, 160 peaks read from the stream once in the
 background — 1.5 s for a 5-min track), the played part in the accent colour; a press or drag moves the track there.
+
+**Amendment 2, the cause found (2026-12-06):** the owner's 1.19.2 says «scene-v1 is not installed, no siglip2_base_vision_fp16.onnx». The
+model was copied into `%LOCALAPPDATA%\BoulderVideoEditor\models\scene-v1` by the implementing session's sandboxed shell, whose writes
+outside the working folder are seen by that session only — the owner's application never had the model (hence `noscene` in his
+analyses). The same sandbox explains «no log»: once the session's own run wrote the day's log, the session saw its own copy of it. Not
+a product defect; the open «missing log» item is closed. The model is now in `artifacts/models/scene-v1/` (the repository's folder,
+git-ignored) for the owner to copy; a release delivers it through the models package (`models-1.1`).
