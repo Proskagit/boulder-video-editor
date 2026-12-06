@@ -211,7 +211,7 @@ public sealed partial class TimelineEditService
     }
 
     /// <summary>
-    /// D086 amendment 3 (the owner): the same for the audio tracks a move to another track leaves without a clip. Never the first audio
+    /// D086 amendment 3 (the owner): the same for the audio tracks a move to another track or a deletion leaves without a clip. Never the first audio
     /// track (the topmost shown), a locked track, an empty track the user made, or one a ducking listens to.
     /// </summary>
     private void RemoveEmptiedAudioTracks(EditPlan plan)

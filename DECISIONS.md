@@ -13554,5 +13554,6 @@ git-ignored) for the owner to copy; a release delivers it through the models pac
    the pieces, else the first one free under each piece; a new track only when none is free. Never a locked or muted track, nor one a
    ducking listens to. Judged on the frames the clip takes; nothing on the timeline is cut. Still one Undo.
 2. **An audio track a clip's move to another track leaves empty is removed** in the same step (D071 amendment 2's rule for the video
-   tracks): never the first audio track, a locked one, an empty track the user made or one a ducking listens to. A deletion still
-   leaves the emptied audio track (its volume and ducking stay).
+   tracks): never the first audio track, a locked one, an empty track the user made or one a ducking listens to. **A
+   deletion too** (Delete, Ripple delete, the media removed; the owner, 2026-12-07): the track goes with its volume and ducking, Undo
+   brings them back.

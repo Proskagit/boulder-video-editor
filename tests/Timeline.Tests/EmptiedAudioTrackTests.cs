@@ -4,7 +4,7 @@ using Xunit;
 
 namespace AiVideoEditor.Timeline.Tests;
 
-/// <summary>D086 amendment 3: an audio track a move to another track leaves empty goes with the move; which ones stay.</summary>
+/// <summary>D086 amendment 3: an audio track a move to another track or a deletion leaves empty goes with it; which ones stay.</summary>
 public class EmptiedAudioTrackTests
 {
     /// <summary>A1–A3 (and A4, empty, the user's); one audio clip on A3.</summary>
@@ -54,6 +54,38 @@ public class EmptiedAudioTrackTests
         Assert.True(f.Service.MoveClips(new[] { clip.Id }, 0, a3.Id).Success);
         Assert.Contains(a2, tracks);                                  // A1 listens to it
         f.AssertValid();
+    }
+
+    [Theory]
+    [InlineData("delete")]
+    [InlineData("ripple")]
+    [InlineData("media")]
+    public void The_track_whose_last_clip_is_deleted_goes_and_undo_brings_it_back_with_its_volume(string how)
+    {
+        var (f, clip, tracks) = Layout();
+        var (a1, a3, a4) = (tracks[0], tracks[2], tracks[3]);
+        a3.Volume = 0.4;
+        Assert.True(f.Service.AddClip(f.Audio(5).Id, a1.Id, MediaTime.FromSeconds(60)).Success);
+        var before = f.Snapshot();
+
+        var result = how switch
+        {
+            "delete" => f.Service.DeleteClips(new[] { clip.Id }),
+            "ripple" => f.Service.RippleDeleteClips(new[] { clip.Id }),
+            _ => f.Service.RemoveMediaMany(new[] { clip.MediaAssetId }),
+        };
+        Assert.True(result.Success, result.Message);
+        Assert.DoesNotContain(a3, tracks);
+        Assert.Contains(a4, tracks);                                  // an empty track the user made stays
+        f.AssertValid();
+
+        f.UndoRedo.Undo();
+        Assert.Equal(before, f.Snapshot());
+        Assert.Contains(a3, tracks);
+        Assert.Equal(0.4, a3.Volume);
+
+        Assert.True(f.Service.DeleteClips(a1.Clips.Select(c => c.Id).ToList()).Success);
+        Assert.Contains(a1, tracks);                                  // the first audio track stays, empty
     }
 
     [Fact]
