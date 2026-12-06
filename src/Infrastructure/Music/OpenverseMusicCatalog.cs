@@ -46,6 +46,17 @@ public sealed class OpenverseMusicCatalog : IMusicCatalog
         return MusicHttp.Pick(found, query);
     }
 
+    public async Task<IReadOnlyList<MusicTrack>> FindAsync(string text, MusicQuery query, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        if (string.IsNullOrWhiteSpace(text)) return [];
+        var licences = string.Join(',', MusicLicence.Each.Where(l => (query.Licences & l) != 0).Select(Code));
+        if (licences.Length == 0) return [];
+        var url = $"{BaseUrl}?q={Uri.EscapeDataString(text.Trim())}&source=jamendo&category=music&license={licences}&page_size={PageSize}&mature=false";
+        using var doc = await MusicHttp.GetJsonAsync(_http, url, Name, cancellationToken).ConfigureAwait(false);
+        return MusicHttp.Pick(Parse(doc.RootElement, _openverseIds), query with { MinDuration = MediaTime.Zero });
+    }
+
     public async Task<IReadOnlyList<MusicTrack>> SimilarAsync(MusicTrack track, MusicQuery query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(track);

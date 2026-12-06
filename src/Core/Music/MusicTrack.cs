@@ -185,6 +185,10 @@ public interface IMusicCatalog
     /// <see cref="MusicCatalogException"/>.</summary>
     Task<IReadOnlyList<MusicTrack>> SearchAsync(MusicQuery query, CancellationToken cancellationToken);
 
+    /// <summary>D086 amendment 2: the tracks matching the user's words (a title, an artist), best first, only of
+    /// <paramref name="query"/>'s licences (its speed and moods are not asked). Throws <see cref="MusicCatalogException"/>.</summary>
+    Task<IReadOnlyList<MusicTrack>> FindAsync(string text, MusicQuery query, CancellationToken cancellationToken);
+
     /// <summary>Tracks similar to <paramref name="track"/>, only of <paramref name="query"/>'s licences, without the track itself.
     /// Throws <see cref="MusicCatalogException"/>.</summary>
     Task<IReadOnlyList<MusicTrack>> SimilarAsync(MusicTrack track, MusicQuery query, CancellationToken cancellationToken);

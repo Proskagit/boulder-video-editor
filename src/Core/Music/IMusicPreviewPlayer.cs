@@ -17,6 +17,18 @@ public interface IMusicPreviewPlayer : IDisposable
     /// </summary>
     Task PlayAsync(string streamUrl, CancellationToken cancellationToken);
 
+    /// <summary>D086 amendment 2: where the playing track is, and how long it is (zero when nothing plays).</summary>
+    TimeSpan Position { get; }
+
+    TimeSpan Length { get; }
+
+    /// <summary>D086 amendment 2: moves the playing track to <paramref name="position"/> (nothing when nothing plays).</summary>
+    void Seek(TimeSpan position);
+
+    /// <summary>D086 amendment 2: the loudness outline of a stream — <paramref name="count"/> peaks 0 … 1 over its length (it reads the
+    /// whole stream once, in the background; nothing written to disk). Throws <see cref="MusicCatalogException"/> when it can't.</summary>
+    Task<float[]> PeaksAsync(string streamUrl, int count, CancellationToken cancellationToken);
+
     /// <summary>Stops playing (nothing when nothing plays).</summary>
     void Stop();
 

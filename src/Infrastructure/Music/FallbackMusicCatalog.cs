@@ -17,6 +17,9 @@ public sealed class FallbackMusicCatalog(IMusicCatalog? primary, IMusicCatalog f
     public Task<IReadOnlyList<MusicTrack>> SearchAsync(MusicQuery query, CancellationToken cancellationToken) =>
         Run(c => c.SearchAsync(query, cancellationToken), query.Count);
 
+    public Task<IReadOnlyList<MusicTrack>> FindAsync(string text, MusicQuery query, CancellationToken cancellationToken) =>
+        Run(c => c.FindAsync(text, query, cancellationToken), query.Count);
+
     public Task<IReadOnlyList<MusicTrack>> SimilarAsync(MusicTrack track, MusicQuery query, CancellationToken cancellationToken) =>
         Run(c => c.SimilarAsync(track, query, cancellationToken), query.Count);
 

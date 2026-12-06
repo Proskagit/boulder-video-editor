@@ -13521,3 +13521,21 @@ genres / moods asked of Jamendo; a research step first (licence, size, speed, ac
     where the level **or the scene** changes for ≥ 25 s, neighbours join only of one level and one scene; the segment asks Jamendo for
     its scene's tags and shows its name («1. 0:53–1:20 · спокойно · животные»).
   - Variety: no track is offered to two segments of the window (`MusicQuery.Exclude`; Jamendo asks more by the excluded count).
+
+### 7. Amendment 2 — the owner's check of 1.19.1 (2026-12-06)
+
+The owner: the same five tracks for every clip analysed; wanted — scrubbing a track with its outline (to jump to the middle, see its
+peaks and dynamics) and a search by name for a song the user knows.
+
+Found: every file of his 1.19.1 run was analysed **without the scenes** (the cache keys say `noscene`), so the energy fell back to the
+shaky motion — «активно» everywhere — and one query, one answer. The same code with the same model, project copy and composition gives
+the scenes here (20 per second, both the debug build and the portable's own libraries); the reason in his process is unknown: **his
+instances write no log at all** (the app log of 2026-12-06 has only the checks' starts; also 2026-12-01) — two instances of 1.19.1 were
+running, started the same second. Open: the missing log.
+
+Changed: the scene check's failure is logged (with the file) and shown in the window («Файлов без сцен: N из M … Причина: …»); a file
+analysed without the scenes while the model is wired is not cached and is analysed again by the next window; a failed model load is not
+remembered (the next file tries again). Variety: the tracks offered by the earlier windows of a project (this session, the last 80) are
+not offered again. Search: a field per piece — Jamendo `search=` / Openverse `q=` by the words, the licences kept, any length, the best
+match picked (8 shown). Scrubbing: the playing track shows its outline (`MusicWaveform`, 160 peaks read from the stream once in the
+background — 1.5 s for a 5-min track), the played part in the accent colour; a press or drag moves the track there.

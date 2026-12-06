@@ -35,6 +35,19 @@ public sealed class JamendoMusicCatalog : IMusicCatalog
         return MusicHttp.Pick(await GetTracksAsync(SearchUrl(query), cancellationToken).ConfigureAwait(false), query);
     }
 
+    public async Task<IReadOnlyList<MusicTrack>> FindAsync(string text, MusicQuery query, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        if (string.IsNullOrWhiteSpace(text)) return [];
+        var url = FindUrl(text, query);
+        return MusicHttp.Pick(await GetTracksAsync(url, cancellationToken).ConfigureAwait(false), query with { MinDuration = Core.Common.MediaTime.Zero });
+    }
+
+    /// <summary>The words' search (tested): title, artist, album and tags, the popularity weighing in.</summary>
+    public string FindUrl(string text, MusicQuery query) =>
+        $"{BaseUrl}tracks/?{Common(query.Count * 4 + (query.Exclude?.Count ?? 0))}&search={Uri.EscapeDataString(text.Trim())}" +
+        (query.Popularity == MusicPopularity.Week ? "&boost=popularity_week" : "&boost=popularity_month");
+
     public async Task<IReadOnlyList<MusicTrack>> SimilarAsync(MusicTrack track, MusicQuery query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(track);

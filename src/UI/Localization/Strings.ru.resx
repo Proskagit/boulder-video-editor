@@ -4593,4 +4593,16 @@
   <data name="Music_VolumeTip" xml:space="preserve">
     <value>Громкость прослушивания</value>
   </data>
+  <data name="Music_NoScenes" xml:space="preserve">
+    <value>Файлов без сцен: {0} из {1} — для них музыка подбирается только по звуку. Причина: {2}</value>
+  </data>
+  <data name="Music_NoSceneModel" xml:space="preserve">
+    <value>модель сцены не установлена (Настройки → ИИ-модели)</value>
+  </data>
+  <data name="Music_Find" xml:space="preserve">
+    <value>Найти</value>
+  </data>
+  <data name="Music_FindWatermark" xml:space="preserve">
+    <value>Знаете песню? Название или исполнитель</value>
+  </data>
 </root>

@@ -97,6 +97,23 @@ public sealed class HighlightsCoordinator : IDisposable
     public HighlightFeatures? FeaturesOf(Guid assetId) =>
         KeyOf(assetId) is { } key && _features.TryGetValue(key, out var f) ? f : null;
 
+    /// <summary>D086 amendment 2: the scene model is wired (the files should have their scenes).</summary>
+    public bool HasSceneModel => _scenes is not null;
+
+    /// <summary>D086 amendment 2: forgets the session's features of <paramref name="assetIds"/>' files that have no scenes while the scene
+    /// model is wired, so the next <see cref="Find"/> analyses them again; returns how many.</summary>
+    public int ForgetWithoutScenes(IEnumerable<Guid> assetIds)
+    {
+        if (_scenes is null) return 0;
+        var forgotten = 0;
+        foreach (var id in assetIds)
+            if (KeyOf(id) is { } key && _features.TryGetValue(key, out var f) && f.SceneCount == 0 && _features.Remove(key)) forgotten++;
+        return forgotten;
+    }
+
+    /// <summary>D086 amendment 2: why the last file was analysed without the scenes (the scene model wired but not usable), or null.</summary>
+    public string? SceneFailure { get; private set; }
+
     /// <summary>Whether something is analysed now or waits.</summary>
     public bool IsBusy => _running is not null || _queue.Count > 0;
 
@@ -229,13 +246,30 @@ public sealed class HighlightsCoordinator : IDisposable
         if (_vision is null) throw new PeopleModelException(string.Format(Messages.People_ModelLoadFailed, nameof(IPeopleVision)));
         // D086 amendment 1: the scenes too when the scene model is there (else none: the music's energy falls back to the sound);
         // the key names it, so installing the model analyses the files again.
-        var scenes = _scenes is not null && await _scenes.CheckAsync(cancellationToken) is null ? _scenes : null;
+        string? sceneFailure = null;
+        if (_scenes is not null)
+        {
+            try
+            {
+                sceneFailure = await _scenes.CheckAsync(cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                sceneFailure = ex.Message;
+                _logger.LogWarning(ex, "Moments: the scene model failed to start.");
+            }
+            if (sceneFailure is not null) _logger.LogWarning("Moments: {File} analysed without the scenes: {Reason}", file.FilePath, sceneFailure);
+        }
+        SceneFailure = sceneFailure;
+        var scenes = _scenes is not null && sceneFailure is null ? _scenes : null;
         var sceneKey = scenes is null ? "noscene" : $"{scenes.ModelId}+{Core.Music.SceneCatalog.Default.Id}";
         var fingerprint = _cache?.Fingerprint(file.FilePath);
         var key = fingerprint is null ? null : file.CacheKey(fingerprint, _vision.ModelId + "|" + sceneKey);
         if (key is not null && _cache!.TryLoad(key) is { IsConsistent: true } cached) return cached;
         var features = await new HighlightAnalyzer(_decoder, _audio, _vision, scenes).AnalyzeAsync(file.Source, progress, cancellationToken);
-        if (key is not null) _cache!.Save(key, features);
+        // D086 amendment 2: a file analysed without the scenes while the scene model is wired is not cached — the next analysis
+        // tries the model again (a passing failure: the card's memory, a file being installed).
+        if (key is not null && (scenes is not null || _scenes is null)) _cache!.Save(key, features);
         return features;
     }
 

@@ -36,12 +36,26 @@ public class MusicSuggestionsViewModelTests
 
         public Task<IReadOnlyList<MusicTrack>> SimilarAsync(MusicTrack track, MusicQuery query, CancellationToken cancellationToken) =>
             Task.FromResult(Similar(track));
+
+        public List<string> Words { get; } = new();
+
+        public Task<IReadOnlyList<MusicTrack>> FindAsync(string text, MusicQuery query, CancellationToken cancellationToken)
+        {
+            Words.Add(text);
+            return Task.FromResult<IReadOnlyList<MusicTrack>>([Track("w1"), Track("w2")]);
+        }
     }
 
     private sealed class Player : IMusicPreviewPlayer
     {
         public string? Playing { get; private set; }
         public double Volume { get; set; }
+        public TimeSpan Position { get; set; }
+        public TimeSpan Length { get; set; } = TimeSpan.FromSeconds(200);
+        public TimeSpan? Sought { get; private set; }
+        public void Seek(TimeSpan position) => Sought = position;
+        public Task<float[]> PeaksAsync(string streamUrl, int count, CancellationToken cancellationToken) =>
+            Task.FromResult(Enumerable.Range(0, count).Select(i => i / (float)count).ToArray());
         public event EventHandler? Stopped;
         public Exception? Failure { get; set; }
 
@@ -198,6 +212,58 @@ public class MusicSuggestionsViewModelTests
         Assert.EndsWith(" · " + scene.Name, vm.Segments[0].Header);
         Assert.DoesNotContain(" · ", vm.Segments[1].Header[(vm.Segments[1].Header.LastIndexOf('·') + 1)..]);
     }
+
+    [Fact]
+    public async Task A_search_by_words_lists_the_matches_and_picks_the_best()
+    {
+        var catalog = new Catalog();
+        var vm = Vm(catalog, new Player(), [Segment(0, 60)]);
+        await vm.LoadAsync();
+        var row = vm.Segments[0];
+        Assert.False(row.FindCommand.CanExecute(null));
+        row.SearchText = "  groove city ";
+        await row.FindCommand.ExecuteAsync(null);
+        Assert.Equal(["groove city"], catalog.Words);
+        Assert.Equal(["1", "w1", "w2"], row.Tracks.Select(t => t.Track.Id));   // the picked one kept first
+        Assert.Equal("w1", row.Picked!.Track.Id);                             // the best match picked
+    }
+
+    [Fact]
+    public async Task The_playing_track_gets_its_outline_and_can_be_moved()
+    {
+        var player = new Player();
+        var vm = Vm(new Catalog(), player, [Segment(0, 60)]);
+        await vm.LoadAsync();
+        var t = vm.Segments[0].Tracks[0];
+        await t.PlayCommand.ExecuteAsync(null);
+        for (var i = 0; i < 50 && t.Peaks is null; i++) await Task.Delay(10);
+        Assert.Equal(MusicSuggestionsViewModel.PeakCount, t.Peaks!.Length);
+        t.SeekCommand.Execute(0.5);
+        Assert.Equal(TimeSpan.FromSeconds(100), player.Sought);
+        Assert.Equal(0.5, t.Progress, 6);
+        var other = vm.Segments[0].Tracks[1];
+        other.SeekCommand.Execute(0.9);                                     // not playing: nothing
+        Assert.Equal(TimeSpan.FromSeconds(100), player.Sought);
+        vm.Dispose();
+    }
+
+    [Fact]
+    public async Task The_tracks_of_earlier_windows_are_not_offered_again()
+    {
+        var all = Enumerable.Range(1, 12).Select(i => Track(i.ToString())).ToList();
+        var catalog = new Catalog { Search = q => all.Where(t => !q.Excludes(t)).Take(q.Count).ToList() };
+        var first = Vm(catalog, new Player(), [Segment(0, 60)]);
+        await first.LoadAsync();
+        var second = new MusicSuggestionsViewModel((_, _) => Task.FromResult<IReadOnlyList<MusicSegment>>([Segment(0, 60)]), catalog, new Player(),
+            MusicLicences.All, MusicPopularity.Month, recent: first.ShownKeys);
+        await second.LoadAsync();
+        Assert.Equal(["6", "7", "8", "9", "10"], second.Segments[0].Tracks.Select(x => x.Track.Id));
+    }
+
+    [Fact]
+    public void The_outline_maps_a_press_to_a_fraction() =>
+        Assert.Equal((0.0, 0.25, 1.0), (AiVideoEditor.UI.Controls.MusicWaveform.FractionAt(-5, 200),
+            AiVideoEditor.UI.Controls.MusicWaveform.FractionAt(50, 200), AiVideoEditor.UI.Controls.MusicWaveform.FractionAt(500, 200)));
 
     [Fact]
     public void The_volume_slider_sets_the_players_volume_and_is_kept()

@@ -44,9 +44,16 @@ public sealed class MusicSuggestionsWorkflow(
     public async Task ShowAsync(IReadOnlyCollection<Guid>? selectedClipIds)
     {
         var current = settings.Current;
-        using var vm = new MusicSuggestionsViewModel((progress, ct) => SegmentsAsync(selectedClipIds, progress, ct), catalog, player,
+        MusicSuggestionsViewModel? window = null;
+        using var vm = new MusicSuggestionsViewModel(async (progress, ct) =>
+        {
+            var segments = await SegmentsAsync(selectedClipIds, progress, ct);
+            if (window is not null) window.SceneNote = SceneNote ?? "";
+            return segments;
+        }, catalog, player,
             current.MusicLicences, current.MusicPopularity, current.MusicPreviewVolume,
-            level => settings.Update(s => s with { MusicPreviewVolume = level }));
+            level => settings.Update(s => s with { MusicPreviewVolume = level }), RecentOf(projects.Current.Id));
+        window = vm;
         var applying = false;
         vm.ApplyRequested += async (_, picked) =>
         {
@@ -70,6 +77,7 @@ public sealed class MusicSuggestionsWorkflow(
         };
         var load = vm.LoadAsync();
         await dialog.ShowAsync(vm);
+        Remember(projects.Current.Id, vm.ShownKeys);
         try
         {
             await load;
@@ -142,6 +150,24 @@ public sealed class MusicSuggestionsWorkflow(
         return true;
     }
 
+    /// <summary>D086 amendment 2: the tracks the windows of a project offered this session (the newest last), so a next window offers
+    /// others; at most <see cref="RecentLimit"/> per project.</summary>
+    private readonly Dictionary<Guid, List<string>> _recent = new();
+
+    public const int RecentLimit = 80;
+
+    private IReadOnlyList<string> RecentOf(Guid projectId) => _recent.TryGetValue(projectId, out var list) ? list.ToList() : [];
+
+    private void Remember(Guid projectId, IEnumerable<string> keys)
+    {
+        if (!_recent.TryGetValue(projectId, out var list)) _recent[projectId] = list = new List<string>();
+        foreach (var k in keys) { list.Remove(k); list.Add(k); }
+        if (list.Count > RecentLimit) list.RemoveRange(0, list.Count - RecentLimit);
+    }
+
+    /// <summary>D086 amendment 2: the window's note when files have no scenes, or null.</summary>
+    internal string? SceneNote { get; private set; }
+
     /// <summary>The clips' files analysed (those not yet), then the segments.</summary>
     private async Task<IReadOnlyList<MusicSegment>> SegmentsAsync(IReadOnlyCollection<Guid>? selected, IProgress<(int, int)> progress,
         CancellationToken ct)
@@ -151,6 +177,7 @@ public sealed class MusicSuggestionsWorkflow(
         var assets = clips.Select(c => c.MediaAssetId).Distinct().ToList();
         int Done() => assets.Count(a => highlights.FeaturesOf(a) is not null);
 
+        highlights.ForgetWithoutScenes(assets);   // D086 amendment 2: a file analysed without its scenes is analysed again
         highlights.Find(clips.Select(c => c.Id).ToList());
         progress.Report((Done(), assets.Count));
         void OnStatus(object? s, EventArgs e) => progress.Report((Done(), assets.Count));
@@ -173,6 +200,12 @@ public sealed class MusicSuggestionsWorkflow(
             if (highlights.FeaturesOf(a) is { } f) features[a] = f;
         if (features.Count < assets.Count)
             _logger.LogInformation("Music: {Missing} of {All} files not analysed — counted as the middle.", assets.Count - features.Count, assets.Count);
+        // D086 amendment 2: say so when the scenes are missing — the suggestions then follow the sound only.
+        var withoutScenes = features.Values.Count(f => f.SceneCount == 0);
+        SceneNote = withoutScenes == 0 ? null
+            : string.Format(CultureInfo.CurrentCulture, Strings.Music_NoScenes, withoutScenes, features.Count,
+                highlights.SceneFailure ?? (highlights.HasSceneModel ? "?" : Strings.Music_NoSceneModel));
+        if (SceneNote is not null) _logger.LogWarning("Music: {Note}", SceneNote);
         return FootageSegments.Of(clips, features);
     }
 }

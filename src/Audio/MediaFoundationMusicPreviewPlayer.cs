@@ -38,6 +38,88 @@ public sealed class MediaFoundationMusicPreviewPlayer : IMusicPreviewPlayer
 
     public event EventHandler? Stopped;
 
+    public TimeSpan Position
+    {
+        get
+        {
+            lock (_gate)
+            {
+                try { return _reader?.CurrentTime ?? TimeSpan.Zero; }
+                catch (Exception) { return TimeSpan.Zero; }
+            }
+        }
+    }
+
+    public TimeSpan Length
+    {
+        get
+        {
+            lock (_gate)
+            {
+                try { return _reader?.TotalTime ?? TimeSpan.Zero; }
+                catch (Exception) { return TimeSpan.Zero; }
+            }
+        }
+    }
+
+    public void Seek(TimeSpan position)
+    {
+        lock (_gate)
+        {
+            if (_reader is null) return;
+            try
+            {
+                var total = _reader.TotalTime;
+                _reader.CurrentTime = position < TimeSpan.Zero ? TimeSpan.Zero : position > total ? total : position;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogDebug(ex, "Music: seeking the preview failed.");
+            }
+        }
+    }
+
+    public Task<float[]> PeaksAsync(string streamUrl, int count, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(streamUrl);
+        if (count <= 0) throw new ArgumentOutOfRangeException(nameof(count));
+        return Task.Run(() =>
+        {
+            try
+            {
+                using var reader = new MediaFoundationReader(streamUrl);
+                var samples = reader.ToSampleProvider();
+                var channels = reader.WaveFormat.Channels;
+                var total = Math.Max(1, (long)(reader.TotalTime.TotalSeconds * reader.WaveFormat.SampleRate) * channels);
+                var peaks = new float[count];
+                var buffer = new float[reader.WaveFormat.SampleRate * channels];
+                long at = 0;
+                int read;
+                while ((read = samples.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    for (var i = 0; i < read; i++)
+                    {
+                        var bucket = (int)Math.Min(count - 1, (at + i) * count / total);
+                        var v = Math.Abs(buffer[i]);
+                        if (v > peaks[bucket]) peaks[bucket] = v;
+                    }
+                    at += read;
+                }
+                return peaks;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Music: the outline of {Url} can't be read.", streamUrl);
+                throw new MusicCatalogException(MusicCatalogFailure.Offline, "The track's outline can't be read.", ex);
+            }
+        }, cancellationToken);
+    }
+
     public async Task PlayAsync(string streamUrl, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(streamUrl);

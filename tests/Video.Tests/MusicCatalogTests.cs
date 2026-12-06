@@ -231,6 +231,27 @@ public class MusicCatalogTests
         public Task<IReadOnlyList<MusicTrack>> SearchAsync(MusicQuery query, CancellationToken cancellationToken) => Task.FromResult(answer());
         public Task<IReadOnlyList<MusicTrack>> SimilarAsync(MusicTrack track, MusicQuery query, CancellationToken cancellationToken) =>
             Task.FromResult(answer());
+        public Task<IReadOnlyList<MusicTrack>> FindAsync(string text, MusicQuery query, CancellationToken cancellationToken) =>
+            Task.FromResult(answer());
+    }
+
+    [Fact]
+    public void Jamendo_finds_by_the_words_with_the_popularity()
+    {
+        var catalog = new JamendoMusicCatalog(new HttpClient(), "k");
+        var url = catalog.FindUrl("  Groove City ", Query(popularity: MusicPopularity.Week));
+        Assert.Contains("&search=Groove%20City", url);
+        Assert.Contains("&boost=popularity_week", url);
+        Assert.DoesNotContain("speed=", url);
+    }
+
+    [Fact]
+    public async Task The_words_search_keeps_the_licences_and_drops_none_by_length()
+    {
+        var catalog = new JamendoMusicCatalog(new HttpClient(new FakeHandler(_ => (HttpStatusCode.OK, JamendoAnswer))), "k") { RetryDelay = TimeSpan.Zero };
+        var found = await catalog.FindAsync("x", Query(MusicLicences.By), CancellationToken.None);
+        Assert.Equal(["11"], found.Select(t => t.Id));   // the BY ones that may be downloaded (14 has no download link)
+        Assert.Empty(await catalog.FindAsync("  ", Query(), CancellationToken.None));
     }
 
     private static MusicTrack T(string id) => new("jamendo", id, id, "A", MediaTime.FromSeconds(200), MusicLicences.By, null, "p", "s", "d",

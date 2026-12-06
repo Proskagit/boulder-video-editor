@@ -29,8 +29,11 @@ public sealed partial class MusicSuggestionsViewModel : ViewModelBase, IDisposab
     private CancellationTokenSource? _playing;
 
     public MusicSuggestionsViewModel(SegmentsSource segments, IMusicCatalog catalog, IMusicPreviewPlayer player, MusicLicences licences,
-        MusicPopularity popularity, double volume = 0.7, Action<double>? volumeChanged = null)
+        MusicPopularity popularity, double volume = 0.7, Action<double>? volumeChanged = null, IEnumerable<string>? recent = null)
     {
+        // D086 amendment 2: the tracks the earlier windows of this project offered are not offered again (the owner: «одни и те же 5
+        // песен на любой клип»); the catalogue tops up from the next ones.
+        if (recent is not null) _shown.UnionWith(recent);
         _volumeChanged = volumeChanged;
         _volume = Math.Clamp(volume * 100, 0, 100);
         player.Volume = _volume / 100;
@@ -48,6 +51,9 @@ public sealed partial class MusicSuggestionsViewModel : ViewModelBase, IDisposab
 
     /// <summary>What the window is doing / found, one line.</summary>
     [ObservableProperty] private string _status = Strings.Music_Analysing0;
+
+    /// <summary>D086 amendment 2: why the pieces have no scenes (the suggestions follow the sound only), or empty.</summary>
+    [ObservableProperty] private string _sceneNote = "";
 
     /// <summary>True while the footage is analysed or the tracks are asked for.</summary>
     [ObservableProperty] [NotifyCanExecuteChangedFor(nameof(ApplyCommand))] private bool _isBusy = true;
@@ -144,6 +150,9 @@ public sealed partial class MusicSuggestionsViewModel : ViewModelBase, IDisposab
         return segment.Query(_licences, _popularity, exclude: exclude.ToImmutableHashSet(StringComparer.Ordinal));
     }
 
+    /// <summary>The tracks this window offered (the workflow keeps them for the next windows).</summary>
+    public IReadOnlyCollection<string> ShownKeys => _shown;
+
     internal void Shown(IEnumerable<MusicTrack> tracks, IEnumerable<string>? replaced = null)
     {
         if (replaced is not null) _shown.ExceptWith(replaced);
@@ -159,6 +168,51 @@ public sealed partial class MusicSuggestionsViewModel : ViewModelBase, IDisposab
         MusicCatalogFailure.RateLimited => Strings.Music_RateLimited,
         _ => string.Format(CultureInfo.CurrentCulture, Strings.Music_Refused, e.Message),
     };
+
+    /// <summary>D086 amendment 2: the playing track's progress, refreshed a few times a second.</summary>
+    private Timer? _ticker;
+
+    /// <summary>The outline's resolution (bars).</summary>
+    public const int PeakCount = 160;
+
+    private void Tick(object? state)
+    {
+        void Update()
+        {
+            var length = _player.Length;
+            var playing = AllTracks().FirstOrDefault(t => t.IsPlaying);
+            if (playing is not null && length > TimeSpan.Zero) playing.Progress = _player.Position / length;
+        }
+        if (_ui is null) Update();
+        else _ui.Post(_ => Update(), null);
+    }
+
+    /// <summary>D086 amendment 2: moves the playing track to <paramref name="fraction"/> of its length.</summary>
+    internal void SeekTo(MusicTrackViewModel track, double fraction)
+    {
+        if (!track.IsPlaying) return;
+        var length = _player.Length;
+        if (length <= TimeSpan.Zero) return;
+        fraction = Math.Clamp(fraction, 0, 1);
+        _player.Seek(length * fraction);
+        track.Progress = fraction;
+    }
+
+    private async Task LoadPeaksAsync(MusicTrackViewModel track, CancellationToken ct)
+    {
+        if (track.Peaks is not null) return;
+        try
+        {
+            track.Peaks = await _player.PeaksAsync(track.Track.StreamUrl, PeakCount, ct);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (MusicCatalogException)
+        {
+            // no outline: the bar still shows the position
+        }
+    }
 
     /// <summary>Plays <paramref name="track"/>, or stops it when it plays.</summary>
     internal async Task TogglePlayAsync(MusicTrackViewModel track)
@@ -176,6 +230,12 @@ public sealed partial class MusicSuggestionsViewModel : ViewModelBase, IDisposab
         {
             await _player.PlayAsync(track.Track.StreamUrl, cancel.Token);
             if (!cancel.IsCancellationRequested) track.IsPlaying = _player.Playing == track.Track.StreamUrl;
+            if (track.IsPlaying)
+            {
+                track.Progress = 0;
+                _ticker ??= new Timer(Tick, null, 250, 250);
+                _ = LoadPeaksAsync(track, _closing.Token);
+            }
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested)
         {
@@ -222,6 +282,7 @@ public sealed partial class MusicSuggestionsViewModel : ViewModelBase, IDisposab
     public void Dispose()
     {
         _player.Stopped -= OnPlayerStopped;
+        _ticker?.Dispose();
         _closing.Cancel();
         _player.Stop();
     }
@@ -259,13 +320,30 @@ public sealed partial class MusicSegmentViewModel : ObservableObject
     /// <summary>The row's note: «searching…», «nothing found», a failure.</summary>
     [ObservableProperty] private string _note = Strings.Music_Searching;
 
-    [ObservableProperty] [NotifyCanExecuteChangedFor(nameof(SimilarCommand))] private bool _isSearching;
+    [ObservableProperty] [NotifyCanExecuteChangedFor(nameof(SimilarCommand), nameof(FindCommand))] private bool _isSearching;
 
     /// <summary>Asks the catalogue for this segment's top; returns a failure's words (null when it answered).</summary>
     internal Task<string?> SearchAsync(CancellationToken ct) =>
         FillAsync(c => c.SearchAsync(_owner.QueryOf(Segment, OwnKeys()), ct), ct);
 
     private List<string> OwnKeys() => Tracks.Select(t => t.Track.Key).ToList();
+
+    /// <summary>D086 amendment 2: the user's words — a song they know (title, artist).</summary>
+    [ObservableProperty] [NotifyCanExecuteChangedFor(nameof(FindCommand))] private string _searchText = "";
+
+    private bool CanFind() => !IsSearching && !string.IsNullOrWhiteSpace(SearchText);
+
+    /// <summary>D086 amendment 2: «Найти»: the list replaced by the tracks matching the words (the picked one kept first).</summary>
+    [RelayCommand(CanExecute = nameof(CanFind))]
+    private Task Find()
+    {
+        var text = SearchText.Trim();
+        return FillAsync(c => c.FindAsync(text, _owner.QueryOf(Segment, OwnKeys()) with { Count = FoundCount }, CancellationToken.None),
+            CancellationToken.None, keep: Picked, byWords: true);
+    }
+
+    /// <summary>How many tracks a search by the words shows.</summary>
+    public const int FoundCount = 8;
 
     private bool CanSimilar() => Picked is not null && !IsSearching;
 
@@ -278,7 +356,7 @@ public sealed partial class MusicSegmentViewModel : ObservableObject
     }
 
     private async Task<string?> FillAsync(Func<IMusicCatalog, Task<IReadOnlyList<MusicTrack>>> ask, CancellationToken ct,
-        MusicTrackViewModel? keep = null)
+        MusicTrackViewModel? keep = null, bool byWords = false)
     {
         IsSearching = true;
         Note = Strings.Music_Searching;
@@ -295,7 +373,8 @@ public sealed partial class MusicSegmentViewModel : ObservableObject
             Tracks.Clear();
             if (keep is not null) Tracks.Add(keep);
             foreach (var t in found.Where(t => keep is null || t.Key != keep.Track.Key)) Tracks.Add(new MusicTrackViewModel(_owner, this, t));
-            Picked = keep ?? Tracks.FirstOrDefault();
+            // A search by the words picks its best match (the user asked for it); «Похожие» keeps the picked one.
+            Picked = byWords && Tracks.Count > (keep is null ? 0 : 1) ? Tracks[keep is null ? 0 : 1] : keep ?? Tracks.FirstOrDefault();
             _owner.Shown(Tracks.Select(t => t.Track), replaced);
             Note = Tracks.Count == 0 ? Strings.Music_NoTracks : "";
             return null;
@@ -368,6 +447,15 @@ public sealed partial class MusicTrackViewModel : ObservableObject
     [ObservableProperty] private bool _isLoading;
 
     [ObservableProperty] private bool _isPicked;
+
+    /// <summary>D086 amendment 2: the track's loudness outline (0 … 1 per bar), once read; null before.</summary>
+    [ObservableProperty] private float[]? _peaks;
+
+    /// <summary>D086 amendment 2: where the playing track is, 0 … 1.</summary>
+    [ObservableProperty] private double _progress;
+
+    [RelayCommand]
+    private void Seek(double fraction) => _owner.SeekTo(this, fraction);
 
     [RelayCommand]
     private Task Play() => _owner.TogglePlayAsync(this);

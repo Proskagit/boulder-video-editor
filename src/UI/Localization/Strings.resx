@@ -4589,4 +4589,16 @@ Everything else works without the models. They can also be installed later: «Se
   <data name="Music_VolumeTip" xml:space="preserve">
     <value>Listening volume</value>
   </data>
+  <data name="Music_NoScenes" xml:space="preserve">
+    <value>{0} of {1} files have no scenes — the music follows only their sound. Why: {2}</value>
+  </data>
+  <data name="Music_NoSceneModel" xml:space="preserve">
+    <value>the scene model is not installed (Settings → AI models)</value>
+  </data>
+  <data name="Music_Find" xml:space="preserve">
+    <value>Find</value>
+  </data>
+  <data name="Music_FindWatermark" xml:space="preserve">
+    <value>A song you know: its title or artist</value>
+  </data>
 </root>

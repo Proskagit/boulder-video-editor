@@ -36,7 +36,6 @@ public sealed class OnnxSceneVision : ISceneVision, IDisposable
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly object _run = new();
     private InferenceSession? _session;
-    private string? _failure;
 
     public OnnxSceneVision(string folder, ILogger<OnnxSceneVision>? logger = null)
     {
@@ -53,7 +52,6 @@ public sealed class OnnxSceneVision : ISceneVision, IDisposable
         try
         {
             if (_session is not null) return null;
-            if (_failure is not null) return _failure;
             var status = await _verifier.VerifyAsync(null, cancellationToken).ConfigureAwait(false);
             if (!status.IsReady) return status.Message;   // not kept: the user may install it meanwhile
             try
@@ -61,10 +59,12 @@ public sealed class OnnxSceneVision : ISceneVision, IDisposable
                 _session = Open(gpu: true) ?? Open(gpu: false);
                 return null;
             }
-            catch (OnnxRuntimeException ex)
+            catch (Exception ex) when (ex is OnnxRuntimeException or OutOfMemoryException or System.Runtime.InteropServices.SEHException
+                                           or System.Runtime.InteropServices.COMException)
             {
+                // D086 amendment 2: not kept — the next file tries again (the card's or the computer's memory may free).
                 _logger.LogError(ex, "The scene model failed to load.");
-                return _failure = ex.Message;
+                return ex.Message;
             }
         }
         finally
@@ -89,7 +89,8 @@ public sealed class OnnxSceneVision : ISceneVision, IDisposable
                 _onGpu = true;
                 return session;
             }
-            catch (Exception ex) when (ex is OnnxRuntimeException or EntryPointNotFoundException or DllNotFoundException)
+            catch (Exception ex) when (ex is OnnxRuntimeException or EntryPointNotFoundException or DllNotFoundException
+                                           or System.Runtime.InteropServices.SEHException or System.Runtime.InteropServices.COMException)
             {
                 _logger.LogWarning(ex, "The scene model can't run on the graphics card; the processor runs it.");
                 options.Dispose();

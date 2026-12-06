@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:l="using:AiVideoEditor.UI.Localization"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:AiVideoEditor.UI.Controls"
              x:Class="AiVideoEditor.UI.Views.MusicSuggestionsView">
 
   <!-- D086: «Моменты ▾ → Подобрать музыку…» — the pieces of the footage, each with its top tracks: ▶ listens (streamed), a click on a
@@ -38,6 +39,8 @@
   <DockPanel Margin="16">
     <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,10">
       <TextBlock x:Name="StatusText" Text="{Binding Status}" TextWrapping="Wrap"/>
+      <TextBlock x:Name="SceneNoteText" Text="{Binding SceneNote}" TextWrapping="Wrap" Foreground="{DynamicResource DangerTextBrush}"
+                 IsVisible="{Binding SceneNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
       <ProgressBar IsVisible="{Binding IsBusy}" Minimum="0" Maximum="1" Value="{Binding Progress}" Height="4"/>
     </StackPanel>
 
@@ -68,12 +71,24 @@
                           ToolTip.Tip="{x:Static l:Strings.Music_SimilarTip}" FontSize="{DynamicResource FontSizeCaption}"/>
                   <TextBlock Classes="segment" Text="{Binding Header}"/>
                 </DockPanel>
+                <!-- D086 amendment 2 (the owner): a song the user knows — by its title or artist. -->
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Content="{x:Static l:Strings.Music_Find}" Command="{Binding FindCommand}" Margin="6,0,0,0"
+                          FontSize="{DynamicResource FontSizeCaption}"/>
+                  <TextBox Text="{Binding SearchText, Mode=TwoWay}" Watermark="{x:Static l:Strings.Music_FindWatermark}"
+                           FontSize="{DynamicResource FontSizeCaption}">
+                    <TextBox.KeyBindings>
+                      <KeyBinding Gesture="Enter" Command="{Binding FindCommand}"/>
+                    </TextBox.KeyBindings>
+                  </TextBox>
+                </DockPanel>
                 <TextBlock Classes="note" Text="{Binding Note}"
                            IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                 <ItemsControl ItemsSource="{Binding Tracks}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                      <DockPanel Margin="0,1">
+                      <StackPanel Margin="0,1" Spacing="2">
+                      <DockPanel>
                         <Button DockPanel.Dock="Left" Classes="play" Command="{Binding PlayCommand}" Margin="0,0,6,0"
                                 ToolTip.Tip="{x:Static l:Strings.Music_PlayTip}">
                           <Panel>
@@ -97,6 +112,11 @@
                           </Grid>
                         </Button>
                       </DockPanel>
+                      <!-- D086 amendment 2 (the owner): the playing track's outline; a press or a drag moves it there. -->
+                      <controls:MusicWaveform Height="28" Margin="38,0,0,2" IsVisible="{Binding IsPlaying}"
+                                              Peaks="{Binding Peaks}" Progress="{Binding Progress}" SeekCommand="{Binding SeekCommand}"
+                                              Played="{DynamicResource AccentBrush}" Rest="{DynamicResource TextMutedBrush}"/>
+                      </StackPanel>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
