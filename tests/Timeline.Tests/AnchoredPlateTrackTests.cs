@@ -116,6 +116,33 @@ public class AnchoredPlateTrackTests
     }
 
     [Fact]
+    public void A_clip_pasted_with_its_plate_and_the_sound_of_a_gone_track_gets_a_video_and_an_audio_track()
+    {
+        // D086 amendment 7: the new audio track (a high order) must not be taken for the plate, nor its order for the new video track.
+        var (f, _, c, _, plateC) = Layout();
+        var (video, audio) = (f.Project.Timeline.VideoTracks, f.Project.Timeline.AudioTracks);
+        var other = f.Place<VideoClip>(f.V1, f.Video(60, Rate, "other.mp4"), F(500).Ticks, F(600).Ticks);
+        video[3].Clips.Add(new TemplateClip { Kind = TemplateKind.Boulder, TimelineStart = F(510), Duration = F(50), AnchorClipId = other.Id });
+        for (var i = 0; i < 6; i++) Ok(f.Service.AddTrack(TrackType.Audio));
+        var sound = f.Place<AudioClip>(audio[^1], f.Audio(60), F(300).Ticks, F(400).Ticks);
+        var copied = f.Service.CopyClips(new[] { c.Id, sound.Id })!;
+        Ok(f.Service.DeleteClips(new[] { sound.Id }));
+        foreach (var t in audio) t.IsLocked = true;
+        var (videos, audios) = (video.Count, audio.Count);
+
+        Ok(f.Service.PasteClips(copied, F(500)));
+
+        Assert.Equal((videos + 1, audios + 1), (video.Count, audio.Count));
+        Assert.IsType<AudioClip>(Assert.Single(audio[^1].Clips));
+        Assert.IsType<TemplateClip>(Assert.Single(video[^1].Clips));                  // the plate's own place was taken
+        Assert.Equal(video.Count, video.Select(t => t.Order).Distinct().Count());
+        Assert.Contains(plateC, video[3].Clips);
+        f.AssertValid();
+        f.UndoRedo.Undo();
+        Assert.Equal((videos, audios), (video.Count, audio.Count));
+    }
+
+    [Fact]
     public void An_empty_track_the_user_made_and_a_move_in_time_keep_their_tracks()
     {
         var (f, a, c, _, plateC) = Layout();

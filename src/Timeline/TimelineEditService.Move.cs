@@ -253,18 +253,19 @@ public sealed partial class TimelineEditService
             var spans = clipboard.Entries.Where(e => e.TrackId == gone).Select(e => (Start: e.Clip.TimelineStart.ToNearestFrame(rate) - earliest + atFrame,
                 End: e.Clip.TimelineEnd.ToNearestFrame(rate) - earliest + atFrame)).ToList();
             var free = Sequence.AudioTracks.OrderBy(t => t.Order).FirstOrDefault(t => !t.IsLocked && !t.IsMuted && !instead.ContainsValue(t) &&
+                !Sequence.VideoTracks.Concat(Sequence.AudioTracks).Any(d => d.Ducking?.SpeechTrackId == t.Id) &&
                 clipboard.Entries.All(e => e.TrackId != t.Id) && t.Clips.All(c => spans.All(s =>
                     c.TimelineEnd.ToNearestFrame(rate) <= s.Start || c.TimelineStart.ToNearestFrame(rate) >= s.End)));
             if (free is null)
             {
                 free = NewTrack(TrackType.Audio);
-                if (plan.NewTracks.Count > 0)
+                if (plan.NewAudioTracks.Count > 0)
                 {
-                    var number = Sequence.AudioTracks.Count + plan.NewTracks.Count + 1;
-                    while (Sequence.AudioTracks.Concat(plan.NewTracks).Any(t => t.Name == $"A{number}")) number++;
-                    free = new Track { Type = TrackType.Audio, Name = $"A{number}", Order = plan.NewTracks.Max(t => t.Order) + 1 };
+                    var number = Sequence.AudioTracks.Count + plan.NewAudioTracks.Count + 1;
+                    while (Sequence.AudioTracks.Concat(plan.NewAudioTracks).Any(t => t.Name == $"A{number}")) number++;
+                    free = new Track { Type = TrackType.Audio, Name = $"A{number}", Order = plan.NewAudioTracks.Max(t => t.Order) + 1 };
                 }
-                plan.NewTracks.Add(free);
+                plan.NewAudioTracks.Add(free);
             }
             return instead[gone] = free;
         }
