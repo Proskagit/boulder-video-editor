@@ -612,6 +612,6 @@ src/Infrastructure/Music/MusicHttp.cs	{catalog}: no connection ({e.Message}).
 src/Infrastructure/Music/MusicHttp.cs	{catalog}: too many requests.
 src/Infrastructure/Music/MusicHttp.cs	{catalog}: not a JSON answer.
 src/Infrastructure/Music/MusicLibrary.cs	«{track.Title}» may not be downloaded.
-src/Infrastructure/Music/MusicLibrary.cs	An empty file.
+src/Infrastructure/Music/MusicLibrary.cs	Not a sound file.
 src/UI/Services/MusicPlacement.cs	Add Music
 src/Audio/MediaFoundationMusicPreviewPlayer.cs	The track's outline can't be read.

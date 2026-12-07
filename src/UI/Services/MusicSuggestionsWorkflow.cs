@@ -47,7 +47,16 @@ public sealed class MusicSuggestionsWorkflow(
         MusicSuggestionsViewModel? window = null;
         using var vm = new MusicSuggestionsViewModel(async (progress, ct) =>
         {
-            var segments = await SegmentsAsync(selectedClipIds, progress, ct);
+            IReadOnlyList<MusicSegment> segments;
+            try
+            {
+                segments = await SegmentsAsync(selectedClipIds, progress, ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogError(ex, "Music: the footage's pieces failed.");
+                throw;
+            }
             if (window is not null) window.SceneNote = SceneNote ?? "";
             return segments;
         }, catalog, player,
@@ -63,6 +72,9 @@ public sealed class MusicSuggestionsWorkflow(
             try
             {
                 if (await ApplyAsync(vm, picked)) vm.CloseCommand.Execute(null);
+            }
+            catch (OperationCanceledException) when (vm.Closing.IsCancellationRequested)
+            {
             }
             catch (Exception ex)
             {
@@ -93,9 +105,11 @@ public sealed class MusicSuggestionsWorkflow(
     /// on the nearest free audio track under their segments (<see cref="MusicPlacement"/>, one Undo). A track that can't be downloaded is left
     /// out and named; true when something was placed (the window closes).
     /// </summary>
+    /// <remarks>Closing the window ends it: nothing is put on the timeline afterwards (the user may edit or export by then, D023).</remarks>
     private async Task<bool> ApplyAsync(MusicSuggestionsViewModel vm, IReadOnlyList<(MusicSegment Segment, MusicTrack Track)> picked)
     {
         if (import is null || picked.Count == 0) return false;
+        var closing = vm.Closing;
         var project = projects.Current;
         var folder = library.FolderFor(project.ProjectFolderPath);
         var files = new List<(MusicSegment Segment, string Path)>();
@@ -105,7 +119,7 @@ public sealed class MusicSuggestionsWorkflow(
             vm.Status = string.Format(CultureInfo.CurrentCulture, Strings.Music_Downloading, i + 1, picked.Count);
             try
             {
-                files.Add((picked[i].Segment, await library.DownloadAsync(picked[i].Track, folder, CancellationToken.None)));
+                files.Add((picked[i].Segment, await library.DownloadAsync(picked[i].Track, folder, closing)));
             }
             catch (MusicCatalogException e)
             {
@@ -113,6 +127,7 @@ public sealed class MusicSuggestionsWorkflow(
                 failed.Add(picked[i].Track.Title);
             }
         }
+        closing.ThrowIfCancellationRequested();
         if (!ReferenceEquals(project, projects.Current)) return false;   // another project opened meanwhile
         if (files.Count == 0)
         {
@@ -121,7 +136,9 @@ public sealed class MusicSuggestionsWorkflow(
         }
 
         vm.Status = Strings.Music_Importing;
-        await import.ImportForTimelineAsync(files.Select(f => f.Path).Distinct(StringComparer.OrdinalIgnoreCase).ToList());
+        await import.ImportForTimelineAsync(files.Select(f => f.Path).Distinct(StringComparer.OrdinalIgnoreCase).ToList(), ct: closing);
+        closing.ThrowIfCancellationRequested();
+        if (!ReferenceEquals(project, projects.Current)) return false;
         var byPath = project.MediaAssets.GroupBy(a => a.FilePath, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
         var items = new List<MusicPlacement.Item>();
@@ -176,9 +193,9 @@ public sealed class MusicSuggestionsWorkflow(
         var clips = FootageSegments.ClipsOf(projects.Current, selected);
         if (clips.Count == 0) return [];
         var assets = clips.Select(c => c.MediaAssetId).Distinct().ToList();
-        int Done() => assets.Count(a => highlights.FeaturesOf(a) is not null);
+        int Done() => assets.Count(a => highlights.FeaturesOf(a) is not null && !highlights.IsToRescan(a));
 
-        highlights.ForgetWithoutScenes(assets);   // D086 amendment 2: a file analysed without its scenes is analysed again
+        await highlights.RescanWithoutScenesAsync(assets, ct);   // D086 amendment 2: the scene model is here now — its files again
         highlights.Find(clips.Select(c => c.Id).ToList());
         progress.Report((Done(), assets.Count));
         void OnStatus(object? s, EventArgs e) => progress.Report((Done(), assets.Count));
@@ -243,7 +260,7 @@ public sealed class AvaloniaMusicSuggestionsDialog : IMusicSuggestionsDialog
         finally
         {
             suggestions.CloseRequested -= Close;
-            suggestions.Dispose();   // the analysis and the searches stop, the track stops
+            suggestions.Dispose();   // the searches and the track stop; a running analysis goes on in the background (cached for the next time)
         }
     }
 

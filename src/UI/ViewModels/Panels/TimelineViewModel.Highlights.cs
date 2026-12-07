@@ -111,7 +111,7 @@ public sealed partial class TimelineViewModel
 
     private MusicSuggestionsWorkflow? _music;
 
-    private bool CanSuggestMusic() => _music is not null && _highlights is not null;
+    private bool CanSuggestMusic() => CanEdit() && _music is not null && _highlights is not null;
 
     /// <summary>D086: «Подобрать музыку…» — the selected video clips, else the whole timeline (never the moments).</summary>
     [RelayCommand(CanExecute = nameof(CanSuggestMusic))]

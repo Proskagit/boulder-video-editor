@@ -10,8 +10,8 @@ Boulder Video Editor is distributed for Windows 10 / 11 x64 in two ways, built t
 | `aive-ffmpeg-minimal-<ffmpeg>-sources.tar` | The complete corresponding source of the bundled FFmpeg (GPL-2.0-or-later, D066 §6). |
 | `SHA256SUMS` | The checksums of the files above. |
 
-Nothing is downloaded by the application, the full Setup or the Portable archive; only the web Setup downloads the models,
-from the separate GitHub release `models-<models.json version>` (now `models-1.0`), whose assets are the pinned files.
+No part of the program is downloaded by the application, the full Setup or the Portable archive (the application itself goes online only for the music suggestions, D086); only the web Setup downloads the models,
+from the separate GitHub release `models-<models.json version>` (now `models-1.1`), whose assets are the pinned files.
 There is no automatic update.
 
 ## Where things live
@@ -84,12 +84,12 @@ pwsh -File tools/installer/Test-Installer.ps1 -Stage artifacts/release/<version>
 and run `docs/PHASE51_MANUAL_TEST_PLAN.md` on a clean Windows account.
 
 **The models release** (once per models version; the web Setup downloads from it): a published GitHub release with the tag
-`models-1.0` whose assets are the files of `artifacts/release/<version>/models-1.0-assets\` (13 model files, `SHA256SUMS`,
+`models-1.1` whose assets are the files of `artifacts/release/<version>/models-1.1-assets\` (14 model files, `SHA256SUMS`,
 `MODELS-THIRD-PARTY-NOTICES.txt` and the licence texts). It must be **published** (not a draft) in the **public** repository:
 the web Setup downloads anonymously.
 
 ```
-gh release create models-1.0 artifacts/release/1.3.0/models-1.0-assets/* --title "AI models 1.0" --notes "The AI models of Boulder Video Editor (for the web Setup)."
+gh release create models-1.1 artifacts/release/<version>/models-1.1-assets/* --title "AI models 1.1" --notes "The AI models of Boulder Video Editor (for the web Setup)."
 ```
 
 Never delete or replace it while a web Setup that points at it is published; a new model is a new models release. The GitHub Release (a tag `v<version>`: the setup, the web

@@ -40,6 +40,7 @@ public sealed class HighlightAnalyzer(IVideoDecoder decoder, IAudioDecoder audio
     public async Task<HighlightFeatures> AnalyzeAsync(Source source, IProgress<double>? progress, CancellationToken cancellationToken)
     {
         var seconds = HighlightFeatures.SecondsOf(source.Duration);
+        SceneError = null;
         var (people, height, climbing, motion, sceneProbs) = await PeopleAsync(source, seconds, progress, cancellationToken);
         progress?.Report(0.8);
         var (level, flux) = await SoundAsync(source, seconds, cancellationToken);
@@ -47,6 +48,9 @@ public sealed class HighlightAnalyzer(IVideoDecoder decoder, IAudioDecoder audio
         return new HighlightFeatures(source.Duration, people, height, level.ToImmutableArray(), flux.ToImmutableArray(), vision.ModelId,
             climbing, motion, sceneProbs);
     }
+
+    /// <summary>D086 amendment 7: why the scene model gave up on the file (its other features are whole, without scenes), or null.</summary>
+    public Exception? SceneError { get; private set; }
 
     private Music.SceneCatalog Catalog => catalog ?? Music.SceneCatalog.Default;
 
@@ -83,7 +87,17 @@ public sealed class HighlightAnalyzer(IVideoDecoder decoder, IAudioDecoder audio
                 if (previous is { } last && time > last.Time)
                     change[s] = Math.Max(change[s] ?? 0, FrameActivity.Rate(last.Thumb, thumb, time - last.Time));
                 previous = (thumb, time);
-                if (scenes is not null && scene[s] is null) scene[s] = Catalog.Probabilities(scenes.Embed(frame));
+                if (scenes is not null && SceneError is null && scene[s] is null)
+                {
+                    try
+                    {
+                        scene[s] = Catalog.Probabilities(scenes.Embed(frame));
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        SceneError = ex;   // the highlights need no scenes
+                    }
+                }
                 var found = vision.Detect(frame, cancellationToken)
                     .Where(p => p.Score >= MinScore && p.Box.Height >= MinHeight).ToList();
                 count[s] = Math.Max(count[s] ?? 0, found.Count);
@@ -108,7 +122,7 @@ public sealed class HighlightAnalyzer(IVideoDecoder decoder, IAudioDecoder audio
             climbing[s] = centre[nearest] ? (byte)1 : (byte)0;
         }
         var sceneValues = ImmutableArray<float>.Empty;
-        if (scenes is not null && scene.Any(p => p is not null))
+        if (scenes is not null && SceneError is null && scene.Any(p => p is not null))
         {
             var flat = new float[seconds * Catalog.Count];
             for (var s = 0; s < seconds; s++)

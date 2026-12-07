@@ -186,6 +186,12 @@ public interface IMusicCatalog
     /// <summary>The catalogue's name, as the credits and the log write it.</summary>
     string Name { get; }
 
+    /// <summary>D086 amendment 7: the catalogue knows <see cref="MusicFilter"/>.</summary>
+    bool HasFilters => false;
+
+    /// <summary>D086 amendment 7: the catalogue said that <paramref name="track"/> may not be downloaded.</summary>
+    bool Forbids(MusicTrack track) => false;
+
     /// <summary>The tracks fitting <paramref name="query"/>, best first, only of its licences. Throws
     /// <see cref="MusicCatalogException"/>.</summary>
     Task<IReadOnlyList<MusicTrack>> SearchAsync(MusicQuery query, CancellationToken cancellationToken);

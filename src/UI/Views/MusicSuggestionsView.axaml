@@ -58,7 +58,7 @@
       <Button x:Name="SearchAgainButton" DockPanel.Dock="Right" Content="{x:Static l:Strings.Music_SearchAgain}" Command="{Binding SearchAgainCommand}"
               ToolTip.Tip="{x:Static l:Strings.Music_SearchAgainTip}" FontSize="{DynamicResource FontSizeCaption}" VerticalAlignment="Center"/>
       <!-- D086 amendment 5 (the owner): Jamendo's other filters in a panel of their own. -->
-      <Button x:Name="FiltersButton" DockPanel.Dock="Right" Content="{Binding FiltersText}" ToolTip.Tip="{x:Static l:Strings.Music_FiltersTip}"
+      <Button x:Name="FiltersButton" DockPanel.Dock="Right" IsVisible="{Binding CanFilter}" Content="{Binding FiltersText}" ToolTip.Tip="{x:Static l:Strings.Music_FiltersTip}"
               FontSize="{DynamicResource FontSizeCaption}" VerticalAlignment="Center" Margin="0,0,6,0">
         <Button.Flyout>
           <Flyout Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="filters">

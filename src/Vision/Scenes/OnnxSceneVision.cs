@@ -111,15 +111,17 @@ public sealed class OnnxSceneVision : ISceneVision, IDisposable
         var input = Preprocess(frame);
         lock (_run)
         {
+            var session = _session ?? throw new InvalidOperationException("The scene model is not loaded (CheckAsync first).");
             try
             {
-                return Run(_session, input);
+                return Run(session, input);
             }
-            catch (OnnxRuntimeException ex) when (_onGpu)
+            catch (Exception ex) when (_onGpu)
             {
                 // The card failed (removed, reset, out of memory): the processor from now on.
                 _logger.LogWarning(ex, "The scene model failed on the graphics card; the processor runs it from now on.");
-                _session.Dispose();
+                _session = null;   // if the processor can't either, the next CheckAsync starts anew
+                session.Dispose();
                 _session = Open(gpu: false);
                 return Run(_session!, input);
             }

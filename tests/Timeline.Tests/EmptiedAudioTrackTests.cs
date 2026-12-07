@@ -89,6 +89,28 @@ public class EmptiedAudioTrackTests
     }
 
     [Fact]
+    public void Clips_cut_off_a_track_that_went_with_them_are_pasted_on_a_free_track_or_a_new_one()
+    {
+        var (f, clip, tracks) = Layout();
+        var (a1, a2) = (tracks[0], tracks[1]);
+        Assert.True(f.Service.AddClip(f.Audio(10).Id, a1.Id, MediaTime.Zero).Success);          // A1 busy at 0–10 s
+        var cut = f.Service.CopyClips(new[] { clip.Id })!;
+        Assert.True(f.Service.DeleteClips(new[] { clip.Id }).Success);
+
+        var first = f.Service.PasteClips(cut, MediaTime.Zero);
+        Assert.True(first.Success, first.Message);
+        Assert.Contains(a2.Clips, c => c.Id == first.ClipIds.Single());                       // the nearest free there
+        Assert.True(f.Service.PasteClips(cut, MediaTime.Zero).Success);                        // A4, empty
+        var count = tracks.Count;
+        var last = f.Service.PasteClips(cut, MediaTime.Zero);
+        Assert.True(last.Success, last.Message);
+        Assert.Equal(count + 1, tracks.Count);                                                  // none free: a new one
+        f.AssertValid();
+        f.UndoRedo.Undo();
+        Assert.Equal(count, tracks.Count);
+    }
+
+    [Fact]
     public void A_move_in_time_keeps_the_track()
     {
         var (f, clip, tracks) = Layout();

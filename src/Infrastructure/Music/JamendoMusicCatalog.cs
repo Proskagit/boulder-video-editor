@@ -29,6 +29,14 @@ public sealed class JamendoMusicCatalog : IMusicCatalog
 
     public string Name => "Jamendo";
 
+    public bool HasFilters => true;
+
+    /// <summary>The tracks met that Jamendo does not let be downloaded (<c>audiodownload_allowed</c>): Openverse, which can't tell, must not
+    /// bring them back.</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> _forbidden = new(StringComparer.Ordinal);
+
+    public bool Forbids(MusicTrack track) => _forbidden.ContainsKey(track.Key);
+
     public async Task<IReadOnlyList<MusicTrack>> SearchAsync(MusicQuery query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
@@ -52,7 +60,7 @@ public sealed class JamendoMusicCatalog : IMusicCatalog
             {
                 // Each combination's best in turn, so every chosen tag is heard.
                 var offset = page == 0 ? "" : $"&offset={page * FullPage}";
-                var answers = await Task.WhenAll(step.Select(url => GetTracksAsync(url + offset, cancellationToken))).ConfigureAwait(false);
+                var answers = await Task.WhenAll(step.Select(url => byCountry ? PageAsync(url + offset, cancellationToken) : GetTracksAsync(url + offset, cancellationToken))).ConfigureAwait(false);
                 var longest = answers.Max(x => x.Count);
                 var tracks = new List<MusicTrack>();
                 for (var i = 0; i < longest; i++) tracks.AddRange(answers.Where(x => i < x.Count).Select(x => x[i]));
@@ -67,6 +75,18 @@ public sealed class JamendoMusicCatalog : IMusicCatalog
             }
         }
         return MusicHttp.Pick(found, query, exceptKey);
+    }
+
+    /// <summary>A country's pages are large and asked again with other exclusions: the last ones are kept in memory.</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, IReadOnlyList<MusicTrack>> _pages = new(StringComparer.Ordinal);
+
+    private async Task<IReadOnlyList<MusicTrack>> PageAsync(string url, CancellationToken cancellationToken)
+    {
+        if (_pages.TryGetValue(url, out var known)) return known;
+        var page = await GetTracksAsync(url, cancellationToken).ConfigureAwait(false);
+        if (_pages.Count >= 40) _pages.Clear();
+        if (page.Count > 0) _pages[url] = page;
+        return page;
     }
 
     /// <summary>D086 amendment 6: the countries of the artists met this session.</summary>
@@ -103,7 +123,7 @@ public sealed class JamendoMusicCatalog : IMusicCatalog
     /// <summary>The words' search (tested): title, artist, album and tags, the popularity weighing in.</summary>
     public string FindUrl(string text, MusicQuery query) =>
         $"{BaseUrl}tracks/?{Common(query.Count * 4 + (query.Exclude?.Count ?? 0), query.Licences)}&search={Uri.EscapeDataString(text.Trim())}" +
-        (query.Popularity == MusicPopularity.Week ? "&boost=popularity_week" : "&boost=popularity_month");
+        query.Popularity switch { MusicPopularity.Week => "&boost=popularity_week", MusicPopularity.Month => "&boost=popularity_month", _ => "&order=relevance" };
 
     public async Task<IReadOnlyList<MusicTrack>> SimilarAsync(MusicTrack track, MusicQuery query, CancellationToken cancellationToken)
     {
@@ -148,6 +168,7 @@ public sealed class JamendoMusicCatalog : IMusicCatalog
         {
             using var doc = await MusicHttp.GetJsonAsync(_http, url, Name, cancellationToken).ConfigureAwait(false);
             var tracks = Parse(doc.RootElement);
+            foreach (var t in tracks.Where(t => t.DownloadUrl is null)) _forbidden[t.Key] = true;
             if (tracks.Count > 0 || HasFullCount(doc.RootElement) || attempt >= EmptyRetries) return tracks;
             await Task.Delay(RetryDelay, cancellationToken).ConfigureAwait(false);
         }

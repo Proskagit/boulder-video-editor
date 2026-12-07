@@ -2,6 +2,8 @@
 
 ## Current phase
 
+**Phase 66 / D086 §12 — accepted by the owner (2026-12-08, 1.19.6); the closing review.** Release on `82662b5` (`--no-incremental -warnaserror` 0 / 0, `AIVE_HEAVY_TESTS=1`, the in-app decoder): all suites green. `phase-reviewer`: FAIL (music applied during an export; the highlights never cached without the scene model) → amendment 7 with tests. Re-review and the Release gates of the fixes: RESULT.
+
 **Phase 66 / D086 §11 — amendment 6 (2026-12-08, the owner's check of 1.19.5):** the filter panel's button searches (it closed the panel before its command ran) and is «Применить фильтры»; the artist's country (23). Checked live by pressing the real button. Portable 1.19.6. Gates (Debug `--no-incremental -warnaserror` 0 / 0): UI 1 477, Core 2 116, Project 792, Timeline 1 306, Export 153, Rendering 290, Vision 41, Video 487 (+12 skips), ExportEndToEnd 188 (+3) — all green. Not pushed; the Release gates and the `phase-reviewer` review not run yet.
 
 **Phase 66 / D086 §9–§10 — amendments 4–5 (2026-12-08, the owner's check of 1.19.4: «всё ок»; wishes for the window):** the window as tall as its list, licence buttons and «Подобрать заново», «Моменты» → «Хайлайты», Jamendo filters the licences itself (about 90 % of its answers were ND); «Фильтры» — genre, mood, instruments, tempo, singing, sound. The real window looked at with live tracks (a scratch program). Gates (Debug, `--no-incremental -warnaserror` 0 / 0) all green: UI 1 477, Core 2 116, Project 792, Timeline 1 306, Export 153, Rendering 290, Vision 41, Video 486 (+12 skips), ExportEndToEnd 188 (+3). Portable 1.19.5. Not pushed; the Release gates and the `phase-reviewer` review not run yet.

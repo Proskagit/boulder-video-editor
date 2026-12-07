@@ -311,6 +311,16 @@ public class MusicCatalogTests
     }
 
     [Fact]
+    public async Task Openverse_never_brings_back_a_track_jamendo_forbids_to_download()
+    {
+        var jamendo = new JamendoMusicCatalog(new HttpClient(new FakeHandler(_ => (HttpStatusCode.OK, JamendoAnswer))), "k");   // 13 may not be downloaded
+        var picked = await new FallbackMusicCatalog(jamendo, new Fixed("O", () => [T("13"), T("77")])).SearchAsync(Query(count: 5), CancellationToken.None);
+        Assert.Equal(["15", "11", "77"], picked.Select(t => t.Id));
+        Assert.True(new FallbackMusicCatalog(jamendo, new Fixed("O", () => [])).HasFilters);
+        Assert.False(new FallbackMusicCatalog(null, new Fixed("O", () => [])).HasFilters);
+    }
+
+    [Fact]
     public async Task With_a_filter_openverse_offers_nothing_and_jamendos_failure_is_told()
     {
         var query = Query() with { Filter = MusicFilter.None with { Genres = ["rock"] } };

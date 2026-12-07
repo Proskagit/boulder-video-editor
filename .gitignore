@@ -39,5 +39,5 @@ artifacts/
 __pycache__/
 *.pyc
 
-## D086: local secrets (the Jamendo client id for development); the release build gets it from a CI secret
+## D086: local secrets (the Jamendo client id for development); the release build publishes it from here
 src/App/appsettings.Local.json

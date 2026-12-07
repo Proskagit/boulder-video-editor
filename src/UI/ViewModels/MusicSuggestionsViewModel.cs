@@ -127,6 +127,11 @@ public sealed partial class MusicSuggestionsViewModel : ViewModelBase, IDisposab
         {
             return;
         }
+        catch (Exception)
+        {
+            Finish(Strings.Music_Failed);   // logged by the source
+            return;
+        }
         if (segments.Count == 0)
         {
             Finish(Strings.Music_NoClips);
@@ -166,6 +171,12 @@ public sealed partial class MusicSuggestionsViewModel : ViewModelBase, IDisposab
             return on == MusicLicences.None ? MusicLicences.All : on;
         }
     }
+
+    /// <summary>The filters are Jamendo's: without it the button is hidden.</summary>
+    public bool CanFilter => _catalog.HasFilters;
+
+    /// <summary>Cancelled when the window closes.</summary>
+    internal CancellationToken Closing => _closing.Token;
 
     private readonly MusicFilterGroup _genres, _moods, _instruments, _speeds, _voice, _sound, _countries;
 
@@ -241,6 +252,9 @@ public sealed partial class MusicSuggestionsViewModel : ViewModelBase, IDisposab
         if (own is not null) exclude.ExceptWith(own);
         return segment.Query(ChosenLicences, _popularity, exclude: exclude.ToImmutableHashSet(StringComparer.Ordinal), filter: ChosenFilter);
     }
+
+    /// <summary>A song the user names is found wherever it was offered before.</summary>
+    internal MusicQuery WordsQueryOf(MusicSegment segment) => segment.Query(ChosenLicences, _popularity);
 
     /// <summary>The same without the tracks offered earlier: only those the other pieces show now are left out.</summary>
     internal MusicQuery WideQueryOf(MusicSegmentViewModel segment) => segment.Segment.Query(ChosenLicences, _popularity,
@@ -382,7 +396,7 @@ public sealed partial class MusicSuggestionsViewModel : ViewModelBase, IDisposab
     [RelayCommand]
     private void Close() => CloseRequested?.Invoke(this, EventArgs.Empty);
 
-    /// <summary>The window closed: the analysis and the searches stop, the track stops.</summary>
+    /// <summary>The window closed: the searches, «Применить» and the track stop.</summary>
     public void Dispose()
     {
         _player.Stopped -= OnPlayerStopped;
@@ -522,7 +536,7 @@ public sealed partial class MusicSegmentViewModel : ObservableObject
     private Task Find()
     {
         var text = SearchText.Trim();
-        return FillAsync(c => c.FindAsync(text, _owner.QueryOf(Segment, OwnKeys()) with { Count = FoundCount }, CancellationToken.None),
+        return FillAsync(c => c.FindAsync(text, _owner.WordsQueryOf(Segment) with { Count = FoundCount }, CancellationToken.None),
             CancellationToken.None, keep: Picked, byWords: true);
     }
 

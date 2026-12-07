@@ -143,7 +143,7 @@ public sealed class MediaFoundationMusicPreviewPlayer : IMusicPreviewPlayer
             throw new MusicCatalogException(MusicCatalogFailure.Offline, "The track's stream can't be opened.", ex);
         }
 
-        WasapiOut output;
+        WasapiOut? output = null;
         lock (_gate)
         {
             if (generation != _generation || cancellationToken.IsCancellationRequested)
@@ -163,6 +163,8 @@ public sealed class MediaFoundationMusicPreviewPlayer : IMusicPreviewPlayer
             }
             catch (Exception ex)
             {
+                _volume = null;
+                output?.Dispose();
                 reader.Dispose();
                 _logger.LogWarning(ex, "Music: no sound device started.");
                 throw new MusicCatalogException(MusicCatalogFailure.Refused, "No sound device started.", ex);
@@ -206,9 +208,20 @@ public sealed class MediaFoundationMusicPreviewPlayer : IMusicPreviewPlayer
             (output, reader) = (_output, _reader);
             (_output, _reader, Playing, _volume) = (null, null, null, null);
         }
-        output?.Dispose();
-        reader?.Dispose();
         Stopped?.Invoke(this, EventArgs.Empty);
+        // This is the output's own thread: disposing here would wait for itself when the device was lost while playing.
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                output?.Dispose();
+                reader?.Dispose();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogDebug(ex, "Music: releasing the stopped preview failed.");
+            }
+        });
     }
 
     public void Dispose() => Stop();

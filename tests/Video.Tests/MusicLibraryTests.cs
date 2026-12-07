@@ -74,6 +74,61 @@ public sealed class MusicLibraryTests : IDisposable
     }
 
     [Fact]
+    public async Task A_page_instead_of_the_track_is_refused_and_one_saved_before_is_replaced()
+    {
+        HttpResponseMessage Page() => new(HttpStatusCode.OK) { Content = new StringContent("  <!doctype html>sign in") };
+        var portal = new MusicLibrary(new HttpClient(new Handler(_ => Page())));
+        Assert.Equal(MusicCatalogFailure.Refused,
+            (await Assert.ThrowsAsync<MusicCatalogException>(() => portal.DownloadAsync(Track(), _folder, CancellationToken.None))).Failure);
+        Assert.Empty(Directory.GetFiles(_folder));
+
+        var path = Path.Combine(_folder, MusicLibrary.FileNameOf(Track()));
+        await File.WriteAllTextAsync(path, "<html>");
+        await new MusicLibrary(new HttpClient(new Handler(_ => Bytes(500)))).DownloadAsync(Track(), _folder, CancellationToken.None);
+        Assert.Equal(500, new FileInfo(path).Length);
+    }
+
+    /// <summary>A body that never comes.</summary>
+    private sealed class Stalled : Stream
+    {
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return 0;
+        }
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => 0; set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    [Fact]
+    public async Task A_stalled_download_ends_by_itself_or_with_the_window()
+    {
+        HttpClient Http() => new(new Handler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new Stalled()) }));
+        var library = new MusicLibrary(Http()) { IdleTimeout = TimeSpan.FromMilliseconds(100) };
+        Assert.Equal(MusicCatalogFailure.Offline,
+            (await Assert.ThrowsAsync<MusicCatalogException>(() => library.DownloadAsync(Track(), _folder, CancellationToken.None))).Failure);
+        using var closing = new CancellationTokenSource(100);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new MusicLibrary(Http()).DownloadAsync(Track(), _folder, closing.Token));
+        Assert.Empty(Directory.GetFiles(_folder));
+    }
+
+    [Fact]
+    public void A_long_name_is_never_cut_inside_an_emoji_and_the_id_is_cleaned()
+    {
+        var name = MusicLibrary.FileNameOf(Track() with { Artist = "", Title = new string('a', 99) + "🎸x", Id = "1/..\\2" });
+        Assert.Equal(new string('a', 99) + " [jamendo 1_.._2].mp3", name);
+    }
+
+    [Fact]
     public void The_folder_is_the_projects_music_or_the_users_own()
     {
         var library = new MusicLibrary(new HttpClient(), userFolder: @"C:\u\music");

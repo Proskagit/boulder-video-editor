@@ -85,6 +85,7 @@ public sealed partial class TimelineViewModel
         OnPropertyChanged(nameof(IsEditingAllowed));
         NotifyKeyframeCommands();
         NotifyLinkCommands();
+        SuggestMusicCommand.NotifyCanExecuteChanged();   // D086: it changes the project (D023)
         SplitAtPlayheadCommand.NotifyCanExecuteChanged();
         TrimStartToPlayheadCommand.NotifyCanExecuteChanged();
         TrimEndToPlayheadCommand.NotifyCanExecuteChanged();

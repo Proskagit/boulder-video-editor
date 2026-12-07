@@ -38,10 +38,12 @@ public class MusicSuggestionsViewModelTests
             Task.FromResult(Similar(track));
 
         public List<string> Words { get; } = new();
+        public MusicQuery? WordsQuery { get; private set; }
 
         public Task<IReadOnlyList<MusicTrack>> FindAsync(string text, MusicQuery query, CancellationToken cancellationToken)
         {
             Words.Add(text);
+            WordsQuery = query;
             return Task.FromResult<IReadOnlyList<MusicTrack>>([Track("w1"), Track("w2")]);
         }
     }
@@ -226,6 +228,27 @@ public class MusicSuggestionsViewModelTests
         Assert.Equal(["groove city"], catalog.Words);
         Assert.Equal(["1", "w1", "w2"], row.Tracks.Select(t => t.Track.Id));   // the picked one kept first
         Assert.Equal("w1", row.Picked!.Track.Id);                             // the best match picked
+    }
+
+    [Fact]
+    public async Task A_named_song_is_found_even_when_it_was_offered_before()
+    {
+        var catalog = new Catalog();
+        var vm = new MusicSuggestionsViewModel((_, _) => Task.FromResult<IReadOnlyList<MusicSegment>>([Segment(0, 60)]), catalog, new Player(),
+            MusicLicences.All, MusicPopularity.Month, recent: [Track("w1").Key]);
+        await vm.LoadAsync();
+        vm.Segments[0].SearchText = "w";
+        await vm.Segments[0].FindCommand.ExecuteAsync(null);
+        Assert.False(catalog.WordsQuery!.Excludes(Track("w1")));
+        Assert.Equal("w1", vm.Segments[0].Picked!.Track.Id);
+    }
+
+    [Fact]
+    public async Task The_pieces_failing_end_the_search_with_words()
+    {
+        var vm = new MusicSuggestionsViewModel((_, _) => throw new InvalidOperationException("x"), new Catalog(), new Player(), MusicLicences.All, MusicPopularity.Month);
+        await vm.LoadAsync();
+        Assert.Equal((Strings.Music_Failed, false), (vm.Status, vm.IsBusy));
     }
 
     [Fact]

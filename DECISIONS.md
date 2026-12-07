@@ -13365,7 +13365,7 @@ middle button in the other panels; MPEG-TS in the decoder (not in the minimal bu
 
 ## D086 — Phase 66: music suggestions for the timeline's footage (FU-MU.1) *(set by the owner on 2026-12-01)*
 
-**Status: Step 0 done; §1 researched 2026-12-01; the owner answered Q1–Q9 the same day (§3a); implemented 2026-12-01 (§5), the owner's manual check open (`docs/PHASE66_MANUAL_TEST_PLAN.md`)** on
+**Status: Step 0 done; §1 researched 2026-12-01; the owner answered Q1–Q9 the same day (§3a); implemented 2026-12-01 (§5) with amendments 1–6 (§6–§11); accepted by the owner on 2026-12-08** (his check of the portable 1.19.6; «всё, что хотели, сделали»); amendment 7 (§12) — the review's fixes after it. Manual plan: `docs/PHASE66_MANUAL_TEST_PLAN.md`. **Branch** on
 `feat/phase-66-music` (from `main` `cd57037`). Research: `docs/MUSIC_SUGGESTIONS.md`.
 
 ### 0. Step 0
@@ -13423,9 +13423,9 @@ any segment's track replaceable by a similar one; popularity may weight the orde
   BY-NC-SA; all on by default); ND is never offered.
 - **Q9 — one application key** (2026-12-01): the owner registers the application at Jamendo once; its `client_id` goes with the
   editor; users sign in nowhere; no sign-in window. The key is not kept in the repository (a public key is easily reused and the
-  application suspended, as Jamendo's test key is) — it is put into the build by the release script / CI secret, and read from the
+  application suspended, as Jamendo's test key is) — it is published with the build from the local file (releases are built on this machine; no CI secret), and read from the
   user's environment or the local settings for development; without a key the editor uses Openverse.
-- **Q5 А** — automatic segments by the energy, the user moves / joins / splits them.
+- **Q5 А** — automatic segments by the energy, the user moves / joins / splits them. *(The editing of the pieces was not made: backlog FU-MU.2.)*
 - **Q6 А** — a new audio track with cross-fades; the clips' sound untouched (lowered separately if ever).
 - **Q7 А now, Б needed** — motion + sound + people first; a scene model (landscape / city / sport…) wanted — a later step after a
   licence and size check.
@@ -13593,3 +13593,20 @@ with hundreds of usable tracks, one of each set of Jamendo's synonyms (calm = re
 3. **The artist's country** — 23 countries, several at once. Jamendo's tracks have no country, its artists do (`artists/locations`, 50 ids a
    request): pages of 200 fitting tracks are read (at most 4) until five are found, the artists' countries remembered for the session.
    0.8–2 s a piece live. «Похожие» keeps the country. A rare country with narrow filters may find nothing.
+
+### 12. Amendment 7 — the independent review (2026-12-08, `phase-reviewer`: FAIL → fixed)
+
+1. «Подобрать музыку…» is off while an export runs (D023). Closing the window ends «Применить»: nothing lands on the timeline afterwards;
+   the project is checked again after the import.
+2. **Without the scene model «Найти хайлайты» is cached again** (amendment 2 did not cache it, so every session analysed every file). The
+   music window analyses such files again only when the model is usable; the old highlights hold until then.
+3. «Найти» by the words finds a song offered before. 4. A scene model failing on a picture leaves the file's highlights whole, and the
+   model starts anew next time.
+5. A download without data for 30 s fails; a page saved instead of the track (a sign-in page) is refused and replaced; file names are
+   never cut inside an emoji, the track's id is cleaned.
+6. Openverse does not bring back a track Jamendo said may not be downloaded. Known gap: a track Jamendo was not asked about (no key, an
+   outage) can't be judged.
+7. A sound device lost while listening no longer hangs the preview.
+Also: audio clips cut off a track that went with them are pasted on the nearest free audio track, else a new one; «Фильтры» is hidden
+without a Jamendo key; a Jamendo failure is told for «Похожие» with filters too; a country's pages are not asked twice.
+Closing the window does not stop a running analysis: it goes on in the background and shows its highlights.

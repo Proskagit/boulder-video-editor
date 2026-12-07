@@ -27,11 +27,23 @@ public sealed class MusicLibrary(HttpClient http, ILogger<MusicLibrary>? logger 
     public static string FileNameOf(MusicTrack track)
     {
         ArgumentNullException.ThrowIfNull(track);
-        var name = string.IsNullOrWhiteSpace(track.Artist) ? track.Title : $"{track.Artist} – {track.Title}";
         var invalid = Path.GetInvalidFileNameChars();
-        var clean = new string(name.Select(c => invalid.Contains(c) ? '_' : c).ToArray()).Trim().TrimEnd('.');
-        if (clean.Length > 100) clean = clean[..100].TrimEnd();
-        return $"{clean} [{track.Source} {track.Id}].mp3";
+        string Clean(string s) => new(s.Select(c => invalid.Contains(c) ? '_' : c).ToArray());
+        var clean = Clean(string.IsNullOrWhiteSpace(track.Artist) ? track.Title : $"{track.Artist} – {track.Title}").Trim().TrimEnd('.');
+        if (clean.Length > 100) clean = clean[..(char.IsHighSurrogate(clean[99]) ? 99 : 100)].TrimEnd();   // never half an emoji
+        return $"{clean} [{Clean(track.Source)} {Clean(track.Id)}].mp3";
+    }
+
+    /// <summary>A download that brings nothing for this long has failed (tests shorten it).</summary>
+    internal TimeSpan IdleTimeout { get; init; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>An error or a sign-in page saved as the track (it starts as HTML, XML or JSON), or an empty file.</summary>
+    private static bool IsNoSound(string path)
+    {
+        using var file = File.OpenRead(path);
+        var first = file.ReadByte();
+        while (first is ' ' or '\r' or '\n' or '\t') first = file.ReadByte();
+        return first is -1 or '<' or '{';
     }
 
     public async Task<string> DownloadAsync(MusicTrack track, string folder, CancellationToken cancellationToken)
@@ -43,27 +55,37 @@ public sealed class MusicLibrary(HttpClient http, ILogger<MusicLibrary>? logger 
 
         Directory.CreateDirectory(folder);
         var path = Path.Combine(folder, FileNameOf(track));
-        if (!File.Exists(path) || new FileInfo(path).Length == 0)
+        if (!File.Exists(path) || IsNoSound(path))
         {
             var temp = path + $".{Guid.NewGuid():N}.part";
+            using var idle = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);   // HttpClient's timeout ends with the headers
+            idle.CancelAfter(IdleTimeout);
             try
             {
-                using var response = await http.GetAsync(track.DownloadUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+                using var response = await http.GetAsync(track.DownloadUrl, HttpCompletionOption.ResponseHeadersRead, idle.Token)
                     .ConfigureAwait(false);
                 if (!response.IsSuccessStatusCode)
                     throw new MusicCatalogException(MusicCatalogFailure.Refused, $"HTTP {(int)response.StatusCode}.");
-                await using (var source = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false))
+                await using (var source = await response.Content.ReadAsStreamAsync(idle.Token).ConfigureAwait(false))
                 await using (var target = File.Create(temp))
-                    await source.CopyToAsync(target, cancellationToken).ConfigureAwait(false);
-                if (new FileInfo(temp).Length == 0)
-                    throw new MusicCatalogException(MusicCatalogFailure.Refused, "An empty file.");
+                {
+                    var buffer = new byte[81920];
+                    int read;
+                    while ((read = await source.ReadAsync(buffer, idle.Token).ConfigureAwait(false)) > 0)
+                    {
+                        idle.CancelAfter(IdleTimeout);
+                        await target.WriteAsync(buffer.AsMemory(0, read), idle.Token).ConfigureAwait(false);
+                    }
+                }
+                if (IsNoSound(temp))
+                    throw new MusicCatalogException(MusicCatalogFailure.Refused, "Not a sound file.");
                 File.Move(temp, path, overwrite: true);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 throw;
             }
-            catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException)
+            catch (Exception e) when (e is HttpRequestException or OperationCanceledException or IOException)
             {
                 _logger.LogWarning(e, "Music: downloading {Track} failed.", track.Key);
                 throw new MusicCatalogException(MusicCatalogFailure.Offline, $"Downloading «{track.Title}» failed.", e);

@@ -14,6 +14,8 @@ public sealed class FallbackMusicCatalog(IMusicCatalog? primary, IMusicCatalog f
 
     public string Name => primary is null ? _fallback.Name : $"{primary.Name} / {_fallback.Name}";
 
+    public bool HasFilters => primary?.HasFilters ?? false;
+
     public Task<IReadOnlyList<MusicTrack>> SearchAsync(MusicQuery query, CancellationToken cancellationToken) =>
         Run(c => c.SearchAsync(query, cancellationToken), query.Count, strict: !query.Asked.IsNone);
 
@@ -21,7 +23,7 @@ public sealed class FallbackMusicCatalog(IMusicCatalog? primary, IMusicCatalog f
         Run(c => c.FindAsync(text, query, cancellationToken), query.Count);
 
     public Task<IReadOnlyList<MusicTrack>> SimilarAsync(MusicTrack track, MusicQuery query, CancellationToken cancellationToken) =>
-        Run(c => c.SimilarAsync(track, query, cancellationToken), query.Count);
+        Run(c => c.SimilarAsync(track, query, cancellationToken), query.Count, strict: !query.Asked.ForSimilar().IsNone);
 
     /// <summary>The primary's answer; with fewer than <paramref name="count"/> tracks (none at all: seen 2026-12-01, when Jamendo's
     /// search engine answered nothing) topped up from the fallback, each track once (both serve Jamendo's ids), the primary's first.
@@ -36,6 +38,7 @@ public sealed class FallbackMusicCatalog(IMusicCatalog? primary, IMusicCatalog f
             {
                 found = await call(primary).ConfigureAwait(false);
                 if (found.Count >= count) return found;
+                if (strict) return found;   // the fallback knows no filters
                 logger?.LogInformation("Music: {Catalog} found {Found} of {Count}; topping up from {Fallback}",
                     primary.Name, found.Count, count, _fallback.Name);
             }
@@ -55,6 +58,6 @@ public sealed class FallbackMusicCatalog(IMusicCatalog? primary, IMusicCatalog f
             return found;
         }
         var keys = found.Select(t => t.Key).ToHashSet(StringComparer.Ordinal);
-        return found.Concat(more.Where(t => keys.Add(t.Key))).Take(count).ToList();   // each catalogue honoured the exclusions
+        return found.Concat(more.Where(t => primary?.Forbids(t) != true && keys.Add(t.Key))).Take(count).ToList();   // each catalogue honoured the exclusions
     }
 }

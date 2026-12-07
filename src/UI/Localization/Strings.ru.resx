@@ -4941,4 +4941,7 @@
   <data name="Music_FiltersApply" xml:space="preserve">
     <value>Применить фильтры</value>
   </data>
+  <data name="Music_Failed" xml:space="preserve">
+    <value>Не удалось подобрать музыку (подробности в логе).</value>
+  </data>
 </root>
