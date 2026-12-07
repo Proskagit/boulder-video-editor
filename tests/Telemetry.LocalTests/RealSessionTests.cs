@@ -84,8 +84,11 @@ public class RealSessionTests
         Assert.Equal(
             new long[] { 20170, 27300, 22400, 17500, 32500, 36200, 51600, 3600, 10300, 17800, 7000, 14800, 11130, 22510 },
             climbs.Select(c => c.Elapsed.Ticks / TimeSpan.TicksPerMillisecond));
-        Assert.Equal(Utc(7, 2, 39), climbs[0].StartUtc);
-        Assert.Equal(Utc(7, 3, 0), climbs[0].EndUtc);
+        // Stated at the training's start, placed where the rest begins (D062 amendment 2).
+        Assert.Equal(new WorkoutInterval(Utc(7, 2, 39), Utc(7, 3, 0)), climbs[0].Stated);
+        Assert.Equal(Utc(7, 5, 2), climbs[0].EndUtc);
+        Assert.Equal(Utc(7, 5, 2).AddMilliseconds(-20_170), climbs[0].StartUtc);
+        Assert.All(workout.Segments.Skip(1), s => Assert.Null(s.Stated));
         Assert.Equal(Utc(7, 6, 57), climbs[1].StartUtc);
     }
 
@@ -94,7 +97,7 @@ public class RealSessionTests
     {
         // The one boundary rule (D050 amendment B8): a split ends at start + elapsed (ms). The file's start (field 9) and
         // end (field 27) are both whole seconds of the watch's instants: on this export the stated end lies within
-        // −0.6…+0.83 s of start + elapsed, never a second or more away, and 30 of 32 splits start at the previous one's
+        // −0.6…+0.83 s of start + elapsed, never a second or more away, and 31 of 32 splits start at the previous one's
         // stated end. So the true interval may begin up to 1 s after StartUtc — a quantisation Step 35.3 must allow for.
         var workout = Load();
         foreach (var s in workout.Segments)
@@ -102,8 +105,8 @@ public class RealSessionTests
             Assert.Equal(s.StartUtc.AddTicks(s.Elapsed.Ticks), s.End);
             Assert.True((s.EndUtc - s.End).Duration() < TimeSpan.FromSeconds(1), $"split {s.Index}: {s.EndUtc:O} vs {s.End:O}");
         }
-        Assert.Equal(new DateTimeOffset(2026, 9, 27, 7, 2, 59, 170, TimeSpan.Zero), workout.Climbs.First().End);
-        Assert.Equal(30, workout.Segments.Zip(workout.Segments.Skip(1)).Count(p => p.First.EndUtc == p.Second.StartUtc));
+        Assert.Equal(Utc(7, 5, 2), workout.Climbs.First().End);   // moved to the rest's start (D062 amendment 2)
+        Assert.Equal(31, workout.Segments.Zip(workout.Segments.Skip(1)).Count(p => p.First.EndUtc == p.Second.StartUtc));
     }
 
     [Fact]

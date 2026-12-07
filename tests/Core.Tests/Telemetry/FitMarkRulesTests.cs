@@ -203,6 +203,23 @@ public class FitMarkRulesTests
     }
 
     [Fact]
+    public void An_untouched_mark_proposed_by_the_files_wrong_time_of_a_moved_climb_is_not_observed()
+    {
+        // D062 amendment 2: the climb stated at W0 is at W0 + 40 s; the mark of a project saved before lies at W0 − 12 s.
+        var climb = Climb(0, W0.AddSeconds(40)) with { Stated = new WorkoutInterval(W0, W0.AddSeconds(30)) };
+        var training = Training(climb);
+        var project = ProjectWith(training, out var v, out _, W0.AddSeconds(-60), W0);
+        var old = new FitMark(new ClimbIdentity(0, 1, W0), W0.AddSeconds(-12), 12 * S, 0, v.Id, FitMarkPosition.Proposed, W0);
+        training.Marks.Add(old);
+        Assert.Empty(FitMarkRules.Observations(project));
+
+        training.Marks[0] = old with { Position = FitMarkPosition.Moved(MediaTime.FromSeconds(90)) };   // W0 + 30 s, by hand
+        Assert.Equal(10 * S, Assert.Single(FitMarkRules.Observations(project)).Value);
+        training.Marks[0] = old with { AutoStartUtc = W0.AddSeconds(28) };                              // proposed by the new time
+        Assert.Equal(12 * S, Assert.Single(FitMarkRules.Observations(project)).Value);
+    }
+
+    [Fact]
     public void A_link_to_an_animation_on_another_video_uses_that_videos_zero_once()
     {
         var climb = Climb(0, W0.AddSeconds(60));
