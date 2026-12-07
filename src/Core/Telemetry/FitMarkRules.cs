@@ -186,10 +186,10 @@ public static class FitMarkRules
     /// <summary>Whether a mark counts for the calibration (D051 §5.8): a <c>clamped</c> mark without a link does not.</summary>
     public static bool IsUsable(FitMark mark) => mark.LinkedClipId is not null || mark.Position.Kind != FitMarkPositionKind.Clamped;
 
-    /// <summary>A mark nobody touched, proposed by the file's wrong time of a climb the import moves now (D062 amendment 2):
-    /// it says nothing about the climb's start.</summary>
-    private static bool IsProposedByStatedTime(FitMark mark, WorkoutSegment climb) =>
-        climb.Stated is { } stated && mark.LinkedClipId is null && mark.Position.Kind == FitMarkPositionKind.Proposed &&
+    /// <summary>A mark nobody touched (proposed or clamped, not linked) made by the file's wrong time of a climb the import
+    /// moves now (D062 amendment 2): it says nothing about the climb's start — neither to the calibration nor to an area.</summary>
+    public static bool IsMadeByStatedTime(FitMark mark, WorkoutSegment climb) =>
+        climb.Stated is { } stated && mark.LinkedClipId is null && mark.Position.Kind != FitMarkPositionKind.Moved &&
         mark.AutoStartUtc == stated.Start.AddTicks(-mark.StartCorrectionTicks);
 
     /// <summary>The observations of a save (D051 §5.8): one per usable mark whose climb is in the training's FIT —
@@ -201,7 +201,7 @@ public static class FitMarkRules
         var observations = new List<CalibrationObservation>();
         foreach (var mark in training.Marks)
         {
-            if (!IsUsable(mark) || ClimbOf(workout, mark.Climb) is not { } climb || IsProposedByStatedTime(mark, climb)) continue;
+            if (!IsUsable(mark) || ClimbOf(workout, mark.Climb) is not { } climb || IsMadeByStatedTime(mark, climb)) continue;
             var key = new CalibrationKey(training.Activity, mark.Climb);
             long? value = WatchTimeOfStart(mark, project) is { } w ? climb.StartUtc.UtcTicks - w.UtcTicks : null;
             observations.Add(new CalibrationObservation(key, value, mark.PositionChangedAt));

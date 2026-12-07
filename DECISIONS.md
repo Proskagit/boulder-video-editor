@@ -10441,13 +10441,14 @@ the climb belongs to it) but states the climb's own duration, so the climb lay t
 504 s (25.11). Its video got no area; a video of the training's start could get a false one.
 
 1. The import moves **the first climb of a COROS file** to end where the next split begins, only when **two signs agree**: more than 3 s
-   between its stated place and the new one that no pause explains, and the altitude — at most 0.4 m at the stated time, at least 1 m at
-   the new one. Otherwise (no altitude, no next split, a pause inside the climb, a start of its own) the file's time stays. An exception
+   between its stated place and the new one that no pause explains, and the altitude — at most 0.4 m at the stated time (up to 3 s before
+   the new one, when the two overlap), at least 1 m at the new one. Otherwise (no altitude, no next split, a pause inside the climb, a start of its own) the file's time stays. An exception
    by the maker to §1's one reader.
 2. The stated interval is kept (`WorkoutSegment.Stated`) and still names the climb (`ClimbIdentity`): saved marks, declined climbs and
    areas keep their climb; the sync study records the file as stated. No `project.json` change.
 3. Areas and marks made earlier are not moved. «Распознать прохождения из FIT» gives the right video its area; a false one is deleted by
-   hand. An untouched mark proposed by the old time no longer counts for the calibration.
+   hand. An untouched mark made by the old time gives neither an area its start nor the calibration a value. A video whose `Z` was set by
+   climb 1 needs it set again.
 4. The route fields are confirmed on three COROS trainings: the result in 36 of 36 climbs, the grade in 27 of 27 (08.08, 25.11). §3's
    doubt about 27.09 was a misread screenshot (5 onsights + 1 redpoint = 6 completed). Flash / Onsight / Redpoint / Repeat are not in the
    file: all are «completed».

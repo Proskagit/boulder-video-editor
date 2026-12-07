@@ -102,6 +102,33 @@ public sealed class FitAutoBindingTests
         _f.AssertValid();
     }
 
+    [Theory]
+    [InlineData(FitMarkPositionKind.Proposed, 275, 1260)]
+    [InlineData(FitMarkPositionKind.Clamped, 275, 1260)]
+    [InlineData(FitMarkPositionKind.Moved, 75, 1260)]              // T = 10 s, set by hand
+    public void An_old_mark_of_a_moved_first_climb_gives_the_areas_start_only_when_moved_by_hand(FitMarkPositionKind kind, long start, long end)
+    {
+        // D062 amendment 2: the climb stated at [W0 − 5, W0 + 15] lies at [W0 + 30, W0 + 50]; the project's mark is from before.
+        var asset = VideoA();
+        Add(asset);
+        asset.RecordingZeroOverrideUtc = W0;
+        var training = Training(Climb(0, 30, 20) with { Stated = new WorkoutInterval(W0.AddSeconds(-5), W0.AddSeconds(15)) });
+        var position = kind switch
+        {
+            FitMarkPositionKind.Proposed => FitMarkPosition.Proposed,
+            FitMarkPositionKind.Clamped => FitMarkPosition.Clamped(MediaTime.Zero),
+            _ => FitMarkPosition.Moved(MediaTime.FromSeconds(10))
+        };
+        training.Marks.Add(new FitMark(new ClimbIdentity(0, 1, W0.AddSeconds(-5)), W0.AddSeconds(-17), MediaTime.FromSeconds(12).Ticks, 0, asset.Id, position, W0));
+
+        Assert.True(_f.Service.CreateRoutesFromFit().Success);
+        Assert.Equal((start, end), (F(Assert.Single(Areas()).TimelineStart), F(Areas()[0].TimelineEnd)));
+
+        if (kind == FitMarkPositionKind.Moved) return;
+        Assert.True(_f.Service.SetRecordingZeroOverride(asset.Id, W0.AddSeconds(-10)).Success);     // laid out again by the new Z
+        Assert.Equal((start + 250, end + 250), (F(Assert.Single(Areas()).TimelineStart), F(Areas()[0].TimelineEnd)));
+    }
+
     [Fact]
     public void The_grade_and_status_the_watch_recorded_fill_the_new_area_and_a_climb_without_them_stays_empty()
     {

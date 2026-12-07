@@ -240,7 +240,7 @@ public sealed partial class TimelineEditService : IFitMarkEditService
             var identity = FitMarkRules.IdentityOf(segment);
             // T: the effective start of the climb's mark when it lies on this video, else W_auto by the binding time.
             var mark = training.Marks.FirstOrDefault(m => m.Climb == identity);
-            var own = mark is not null && FitMarkRules.EffectiveStart(mark, Project) is { SourceTime: { } markStart } effective &&
+            var own = mark is not null && !FitMarkRules.IsMadeByStatedTime(mark, segment) && FitMarkRules.EffectiveStart(mark, Project) is { SourceTime: { } markStart } effective &&
                       effective.AssetId == clip.MediaAssetId ? markStart : (MediaTime?)null;
             if (FitAreaFrames(clip, segment, time, own, training.ClockCorrection, estimate, rate) is { } frames) planned.Add((clip, segment, time, frames));
         }
@@ -392,6 +392,7 @@ public sealed partial class TimelineEditService : IFitMarkEditService
         // T by a new time: the mark's own start only when it does not hang on Z (moved, clamped, linked); else W_auto.
         MediaTime? OwnStart(ClimbIdentity climb, VideoClip clip) =>
             training.Marks.FirstOrDefault(m => m.Climb == climb) is { } mark && (mark.LinkedClipId is not null || mark.Position.SourceTime is not null) &&
+            FitMarkRules.ClimbOf(workout, climb) is { } of && !FitMarkRules.IsMadeByStatedTime(mark, of) &&
             FitMarkRules.EffectiveStart(mark, Project) is { SourceTime: { } own } effective && effective.AssetId == clip.MediaAssetId ? own : null;
 
         var plan = new EditPlan(Sequence, Settings);

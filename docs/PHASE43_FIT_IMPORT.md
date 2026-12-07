@@ -76,8 +76,8 @@ their enums — on a synthetic `GarminFixture` shaped like the real file), `Clim
 | G6 | Garmin with a video of the training (if any): heart-rate overlay | The BPM shows continuously (no blinking between Garmin's sparse samples), nothing in pauses or outside the training |
 | G7 | Change a FIT area's grade / status by hand, run «Распознать…» again | Nothing changes (areas made earlier are never touched) |
 | G8 | A FIT of another sport without splits but with heart rate | Accepted, 0 подъёмов; a FIT with neither: «в тренировке нет ни пульса, ни подъёмов.» |
-| G10 | COROS 25.11: «Распознать прохождения из FIT» with a video of the first climb (15:56) | The video gets climb 1's area, «7A», «Попытка»; a video of the training's start (15:47) gets none (D062 amendment 2) |
 | G9 | Settings → «FIT-тренировки» | The section's title and the heart-rate offset work as before |
+| G10 | COROS 25.11: «Распознать прохождения из FIT» with a video of the first climb (15:56) | The video gets climb 1's area, «7A», «Попытка»; a video of the training's start (15:47) gets none (D062 amendment 2) |
 
 ### Amendment 1 (D062 amendment 1, 2026-11-17) — rows after the owner's check
 
