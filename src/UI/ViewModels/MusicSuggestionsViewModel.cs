@@ -49,7 +49,8 @@ public sealed partial class MusicSuggestionsViewModel : ViewModelBase, IDisposab
         _speeds = new MusicFilterGroup(Strings.Music_FilterTempo, [Strings.Music_Tempo1, Strings.Music_Tempo2, Strings.Music_Tempo3, Strings.Music_Tempo4, Strings.Music_Tempo5]);
         _voice = new MusicFilterGroup(Strings.Music_FilterVoice, [Strings.Music_VoiceNone, Strings.Music_VoiceAny, Strings.Music_VoiceFemale, Strings.Music_VoiceMale], single: true);
         _sound = new MusicFilterGroup(Strings.Music_FilterSound, [Strings.Music_SoundAcoustic, Strings.Music_SoundElectric], single: true);
-        Filters = [_genres, _moods, _instruments, _speeds, _voice, _sound];
+        _countries = MusicFilterGroup.Of(Strings.Music_FilterCountries, MusicFilter.AllCountries, "MusicCountry_");
+        Filters = [_genres, _moods, _instruments, _speeds, _voice, _sound, _countries];
         foreach (var option in Filters.SelectMany(g => g.Options)) option.PropertyChanged += (_, _) => FiltersChanged();
         _ui = SynchronizationContext.Current;
         _player.Stopped += OnPlayerStopped;
@@ -166,9 +167,9 @@ public sealed partial class MusicSuggestionsViewModel : ViewModelBase, IDisposab
         }
     }
 
-    private readonly MusicFilterGroup _genres, _moods, _instruments, _speeds, _voice, _sound;
+    private readonly MusicFilterGroup _genres, _moods, _instruments, _speeds, _voice, _sound, _countries;
 
-    /// <summary>D086 amendment 5 (the owner): «Фильтры» — genre, mood, instruments, tempo, singing, sound.</summary>
+    /// <summary>D086 amendment 5 (the owner): «Фильтры» — genre, mood, instruments, tempo, singing, sound, the artist's country.</summary>
     public IReadOnlyList<MusicFilterGroup> Filters { get; }
 
     private int FilterCount => Filters.Sum(g => g.Options.Count(o => o.IsOn));
@@ -200,7 +201,7 @@ public sealed partial class MusicSuggestionsViewModel : ViewModelBase, IDisposab
             static int Single(MusicFilterGroup g) => g.Options.Select((o, i) => o.IsOn ? i + 1 : 0).Max();
             return new MusicFilter(Tags(_genres), Tags(_moods), Tags(_instruments),
                 [.. _speeds.Options.Select((o, i) => (o.IsOn, Speed: (MusicSpeed)(i + 1))).Where(x => x.IsOn).Select(x => x.Speed)],
-                (MusicVoice)Single(_voice), (MusicSound)Single(_sound));
+                (MusicVoice)Single(_voice), (MusicSound)Single(_sound), Tags(_countries));
         }
     }
 
@@ -431,9 +432,9 @@ public sealed class MusicFilterGroup
             };
     }
 
-    /// <summary>A group of the catalogue's tags, named by the resources <c>MusicTag_…</c>.</summary>
-    public static MusicFilterGroup Of(string title, IEnumerable<string> tags) =>
-        new(title, tags.Select(t => new MusicFilterOption(Strings.ResourceManager.GetString("MusicTag_" + t, Strings.Culture) ?? t, t)), false);
+    /// <summary>A group of the catalogue's tags, named by the resources <c>MusicTag_…</c> (the countries: <c>MusicCountry_…</c>).</summary>
+    public static MusicFilterGroup Of(string title, IEnumerable<string> tags, string prefix = "MusicTag_") =>
+        new(title, tags.Select(t => new MusicFilterOption(Strings.ResourceManager.GetString(prefix + t, Strings.Culture) ?? t, t)), false);
 
     public string Title { get; }
 

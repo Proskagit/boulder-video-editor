@@ -4810,7 +4810,7 @@
     <value>Фильтры</value>
   </data>
   <data name="Music_FiltersTip" xml:space="preserve">
-    <value>Жанр, настроение, инструменты, темп, голос — затем «Подобрать заново»</value>
+    <value>Жанр, настроение, инструменты, темп, голос, страна</value>
   </data>
   <data name="Music_FiltersClear" xml:space="preserve">
     <value>Сбросить</value>
@@ -4865,5 +4865,80 @@
   </data>
   <data name="Music_SoundElectric" xml:space="preserve">
     <value>Электрическое</value>
+  </data>
+  <data name="MusicCountry_RUS" xml:space="preserve">
+    <value>Россия</value>
+  </data>
+  <data name="MusicCountry_UKR" xml:space="preserve">
+    <value>Украина</value>
+  </data>
+  <data name="MusicCountry_BLR" xml:space="preserve">
+    <value>Беларусь</value>
+  </data>
+  <data name="MusicCountry_KAZ" xml:space="preserve">
+    <value>Казахстан</value>
+  </data>
+  <data name="MusicCountry_FRA" xml:space="preserve">
+    <value>Франция</value>
+  </data>
+  <data name="MusicCountry_USA" xml:space="preserve">
+    <value>США</value>
+  </data>
+  <data name="MusicCountry_DEU" xml:space="preserve">
+    <value>Германия</value>
+  </data>
+  <data name="MusicCountry_ITA" xml:space="preserve">
+    <value>Италия</value>
+  </data>
+  <data name="MusicCountry_ESP" xml:space="preserve">
+    <value>Испания</value>
+  </data>
+  <data name="MusicCountry_PRT" xml:space="preserve">
+    <value>Португалия</value>
+  </data>
+  <data name="MusicCountry_GBR" xml:space="preserve">
+    <value>Великобритания</value>
+  </data>
+  <data name="MusicCountry_POL" xml:space="preserve">
+    <value>Польша</value>
+  </data>
+  <data name="MusicCountry_BGR" xml:space="preserve">
+    <value>Болгария</value>
+  </data>
+  <data name="MusicCountry_GRC" xml:space="preserve">
+    <value>Греция</value>
+  </data>
+  <data name="MusicCountry_SWE" xml:space="preserve">
+    <value>Швеция</value>
+  </data>
+  <data name="MusicCountry_NLD" xml:space="preserve">
+    <value>Нидерланды</value>
+  </data>
+  <data name="MusicCountry_CHE" xml:space="preserve">
+    <value>Швейцария</value>
+  </data>
+  <data name="MusicCountry_ISR" xml:space="preserve">
+    <value>Израиль</value>
+  </data>
+  <data name="MusicCountry_JPN" xml:space="preserve">
+    <value>Япония</value>
+  </data>
+  <data name="MusicCountry_CAN" xml:space="preserve">
+    <value>Канада</value>
+  </data>
+  <data name="MusicCountry_BRA" xml:space="preserve">
+    <value>Бразилия</value>
+  </data>
+  <data name="MusicCountry_ARG" xml:space="preserve">
+    <value>Аргентина</value>
+  </data>
+  <data name="MusicCountry_MEX" xml:space="preserve">
+    <value>Мексика</value>
+  </data>
+  <data name="Music_FilterCountries" xml:space="preserve">
+    <value>Страна исполнителя</value>
+  </data>
+  <data name="Music_FiltersApply" xml:space="preserve">
+    <value>Применить фильтры</value>
   </data>
 </root>

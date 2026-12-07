@@ -13583,3 +13583,13 @@ with hundreds of usable tracks, one of each set of Jamendo's synonyms (calm = re
 - For this window only. «Найти» by the words ignores them; «Похожие» keeps the singing and the sound.
 - Openverse does not know them: with a filter on it adds nothing, and Jamendo's failure is told.
 - Checked live: rock / jazz by the scene; with happy / epic and no words; an impossible set says «Ничего не нашлось».
+
+### 11. Amendment 6 — the owner's check of 1.19.5 (2026-12-08)
+
+1. **The filter panel's button searched nothing**: its Click closed the panel before the button's command ran. The panel closes after the
+   command now (checked by pressing the real button; the old way reproduced).
+2. The panel's green button is **«Применить фильтры»**; «Подобрать заново» in the window stays neutral (the window's green one is
+   «Применить»).
+3. **The artist's country** — 23 countries, several at once. Jamendo's tracks have no country, its artists do (`artists/locations`, 50 ids a
+   request): pages of 200 fitting tracks are read (at most 4) until five are found, the artists' countries remembered for the session.
+   0.8–2 s a piece live. «Похожие» keeps the country. A rare country with narrow filters may find nothing.

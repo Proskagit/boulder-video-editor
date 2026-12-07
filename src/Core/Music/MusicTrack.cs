@@ -130,7 +130,8 @@ public sealed record MusicTrack(
     string StreamUrl,
     string? DownloadUrl,
     MusicSpeed? Speed,
-    ImmutableArray<string> Tags)
+    ImmutableArray<string> Tags,
+    string? ArtistId = null)
 {
     /// <summary>The track's licence's short name.</summary>
     public string LicenceName => MusicLicence.Name(Licence, LicenceVersion);

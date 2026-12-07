@@ -34,7 +34,7 @@
     </Style>
     <Style Selector="FlyoutPresenter.filters">
       <Setter Property="MaxWidth" Value="640"/>
-      <Setter Property="MaxHeight" Value="680"/>
+      <Setter Property="MaxHeight" Value="800"/>
     </Style>
     <Style Selector="Button.play">
       <Setter Property="Width" Value="32"/>
@@ -62,9 +62,9 @@
               FontSize="{DynamicResource FontSizeCaption}" VerticalAlignment="Center" Margin="0,0,6,0">
         <Button.Flyout>
           <Flyout Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="filters">
-            <DockPanel Width="560" MaxHeight="620" Margin="4">
+            <DockPanel x:Name="FiltersPanel" Width="560" MaxHeight="740" Margin="4">
               <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
-                <Button DockPanel.Dock="Right" x:Name="FiltersSearchButton" Content="{x:Static l:Strings.Music_SearchAgain}" Command="{Binding SearchAgainCommand}" Classes="accent"/>
+                <Button DockPanel.Dock="Right" x:Name="FiltersSearchButton" Content="{x:Static l:Strings.Music_FiltersApply}" Command="{Binding SearchAgainCommand}" Classes="accent"/>
                 <Button HorizontalAlignment="Right" Margin="0,0,8,0" Content="{x:Static l:Strings.Music_FiltersClear}" Command="{Binding ClearFiltersCommand}"/>
               </DockPanel>
               <ScrollViewer>

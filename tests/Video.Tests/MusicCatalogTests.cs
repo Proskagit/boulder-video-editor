@@ -281,6 +281,36 @@ public class MusicCatalogTests
     }
 
     [Fact]
+    public async Task A_country_is_looked_up_by_the_artists_in_fifties_once_and_the_next_page_read_when_too_few()
+    {
+        var urls = new List<string>();
+        var catalog = new JamendoMusicCatalog(new HttpClient(new FakeHandler(r =>
+        {
+            var url = r.RequestUri!.ToString();
+            lock (urls) urls.Add(url);
+            if (url.Contains("artists/locations"))
+            {
+                // Artist n lives in Russia when n ends in 99, else in France; artist 5 has no place.
+                var ids = url.Split("&id=")[1].Split('+');
+                return (HttpStatusCode.OK, $"{{\"headers\":{{\"status\":\"success\"}},\"results\":[{string.Join(',', ids.Where(i => i != "5").Select(i =>
+                    $"{{\"id\":\"{i}\",\"locations\":[{{\"country\":\"{(i.EndsWith("99", StringComparison.Ordinal) ? "RUS" : "FRA")}\"}}]}}"))}]}}");
+            }
+            var first = url.Contains("&offset=200") ? 100 : 0;
+            return (HttpStatusCode.OK, $"{{\"headers\":{{\"status\":\"success\",\"results_fullcount\":999}},\"results\":[{string.Join(',', Enumerable.Range(first, 100).Select(i =>
+                $"{{\"id\":\"{i}\",\"artist_id\":\"{i}\",\"duration\":200,\"audio\":\"s\",\"audiodownload\":\"d\",\"audiodownload_allowed\":true,\"license_ccurl\":\"http://creativecommons.org/licenses/by/3.0/\"}}"))}]}}");
+        })), "k") { RetryDelay = TimeSpan.Zero };
+        var russia = Query() with { Filter = MusicFilter.None with { Countries = ["RUS"] } };
+        Assert.False(russia.Asked.IsNone);
+        Assert.Equal(["99", "199"], (await catalog.SearchAsync(russia, CancellationToken.None)).Select(t => t.Id));
+        Assert.Equal(2, urls.Count(u => u.Contains("/tracks/?") && u.Contains("&limit=200")));
+        Assert.Equal(4, urls.Count(u => u.Contains("artists/locations")));                        // 200 artists, 50 at a time
+
+        var france = russia with { Filter = MusicFilter.None with { Countries = ["FRA"] } };
+        Assert.Equal(["0", "1"], (await catalog.SearchAsync(france, CancellationToken.None)).Select(t => t.Id));
+        Assert.Equal(4, urls.Count(u => u.Contains("artists/locations")));                        // remembered
+    }
+
+    [Fact]
     public async Task With_a_filter_openverse_offers_nothing_and_jamendos_failure_is_told()
     {
         var query = Query() with { Filter = MusicFilter.None with { Genres = ["rock"] } };

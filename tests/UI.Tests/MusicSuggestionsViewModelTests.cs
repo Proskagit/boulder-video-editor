@@ -324,13 +324,14 @@ public class MusicSuggestionsViewModelTests
         Option(4, Strings.Music_VoiceFemale).IsOn = true;
         Option(4, Strings.Music_VoiceNone).IsOn = true;                          // one of the group: the female voice is released
         Option(5, Strings.Music_SoundAcoustic).IsOn = true;
-        Assert.Equal(Strings.Music_Filters + " (7)", vm.FiltersText);
+        Option(6, Strings.MusicCountry_RUS).IsOn = true;
+        Assert.Equal(Strings.Music_Filters + " (8)", vm.FiltersText);
         await vm.SearchAgainCommand.ExecuteAsync(null);
         var asked = catalog.Queries[^1].Asked;
         Assert.Equal(new[] { "rock", "jazz" }, asked.Genres.ToArray());
         Assert.Equal(new[] { "happy", "piano" }, asked.Moods.Concat(asked.Instruments).ToArray());
         Assert.Equal(new[] { MusicSpeed.High }, asked.Speeds.ToArray());
-        Assert.Equal((MusicVoice.Instrumental, MusicSound.Acoustic), (asked.Voice, asked.Sound));
+        Assert.Equal((MusicVoice.Instrumental, MusicSound.Acoustic, "RUS"), (asked.Voice, asked.Sound, asked.Countries.Single()));
 
         vm.ClearFiltersCommand.Execute(null);
         Assert.True(vm.ChosenFilter.IsNone);
@@ -338,9 +339,12 @@ public class MusicSuggestionsViewModelTests
     }
 
     [Fact]
-    public void Every_filter_tag_has_its_name() =>
+    public void Every_filter_tag_and_country_has_its_name()
+    {
+        Assert.All(MusicFilter.AllCountries, t => Assert.NotNull(Strings.ResourceManager.GetString("MusicCountry_" + t, Strings.Culture)));
         Assert.All(MusicFilter.AllGenres.Concat(MusicFilter.AllMoods).Concat(MusicFilter.AllInstruments),
             t => Assert.NotNull(Strings.ResourceManager.GetString("MusicTag_" + t, Strings.Culture)));
+    }
 
     [Fact]
     public async Task A_chosen_track_stays_while_its_licence_fits()

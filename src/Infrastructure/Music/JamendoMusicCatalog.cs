@@ -32,15 +32,64 @@ public sealed class JamendoMusicCatalog : IMusicCatalog
     public async Task<IReadOnlyList<MusicTrack>> SearchAsync(MusicQuery query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
+        return await SearchAsync(query, null, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Jamendo's largest page and the most pages read for a country (D086 amendment 6).</summary>
+    private const int FullPage = 200;
+
+    public const int MaxCountryPages = 4;
+
+    private async Task<IReadOnlyList<MusicTrack>> SearchAsync(MusicQuery query, string? exceptKey, CancellationToken cancellationToken)
+    {
+        var countries = query.Asked.Countries;
+        var byCountry = !countries.IsDefaultOrEmpty;
         var found = new List<MusicTrack>();
         foreach (var step in SearchSteps(query))
         {
-            // Each combination's best in turn, so every chosen tag is heard.
-            var answers = await Task.WhenAll(step.Select(url => GetTracksAsync(url, cancellationToken))).ConfigureAwait(false);
-            for (var i = 0; i < answers.Max(x => x.Count); i++) found.AddRange(answers.Where(x => i < x.Count).Select(x => x[i]));
-            if (MusicHttp.Pick(found, query) is var picked && picked.Count >= query.Count) return picked;
+            var pages = byCountry ? Math.Max(1, MaxCountryPages / step.Count) : 1;
+            for (var page = 0; page < pages; page++)
+            {
+                // Each combination's best in turn, so every chosen tag is heard.
+                var offset = page == 0 ? "" : $"&offset={page * FullPage}";
+                var answers = await Task.WhenAll(step.Select(url => GetTracksAsync(url + offset, cancellationToken))).ConfigureAwait(false);
+                var longest = answers.Max(x => x.Count);
+                var tracks = new List<MusicTrack>();
+                for (var i = 0; i < longest; i++) tracks.AddRange(answers.Where(x => i < x.Count).Select(x => x[i]));
+                if (byCountry)
+                {
+                    await LearnCountriesAsync(tracks, cancellationToken).ConfigureAwait(false);
+                    tracks.RemoveAll(t => t.ArtistId is null || !_countries.TryGetValue(t.ArtistId, out var of) || !of.Any(x => countries.Contains(x)));
+                }
+                found.AddRange(tracks);
+                if (MusicHttp.Pick(found, query, exceptKey) is var picked && picked.Count >= query.Count) return picked;
+                if (longest == 0) break;
+            }
         }
-        return MusicHttp.Pick(found, query);
+        return MusicHttp.Pick(found, query, exceptKey);
+    }
+
+    /// <summary>D086 amendment 6: the countries of the artists met this session.</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, IReadOnlyList<string>> _countries = new(StringComparer.Ordinal);
+
+    /// <summary>The most ids one Jamendo request takes.</summary>
+    private const int MaxIds = 50;
+
+    /// <summary>Jamendo's tracks have no country; its artists do (<c>artists/locations</c>): asked for the artists not met yet.</summary>
+    private async Task LearnCountriesAsync(IEnumerable<MusicTrack> tracks, CancellationToken cancellationToken)
+    {
+        var unknown = tracks.Select(t => t.ArtistId).OfType<string>().Distinct().Where(id => !_countries.ContainsKey(id)).Chunk(MaxIds);
+        await Task.WhenAll(unknown.Select(async ids =>
+        {
+            var url = $"{BaseUrl}artists/locations/?client_id={Uri.EscapeDataString(_clientId)}&format=json&limit={FullPage}&id={string.Join('+', ids)}";
+            using var doc = await MusicHttp.GetJsonAsync(_http, url, Name, cancellationToken).ConfigureAwait(false);
+            ThrowIfFailed(doc.RootElement);
+            if (doc.RootElement.TryGetProperty("results", out var artists) && artists.ValueKind == JsonValueKind.Array)
+                foreach (var a in artists.EnumerateArray())
+                    if (MusicHttp.Str(a, "id") is { } id && a.TryGetProperty("locations", out var places) && places.ValueKind == JsonValueKind.Array)
+                        _countries[id] = places.EnumerateArray().Select(l => MusicHttp.Str(l, "country")).OfType<string>().ToList();
+            foreach (var id in ids) _countries.TryAdd(id, []);   // an artist without a place
+        })).ConfigureAwait(false);
     }
 
     public async Task<IReadOnlyList<MusicTrack>> FindAsync(string text, MusicQuery query, CancellationToken cancellationToken)
@@ -60,14 +109,16 @@ public sealed class JamendoMusicCatalog : IMusicCatalog
     {
         ArgumentNullException.ThrowIfNull(track);
         ArgumentNullException.ThrowIfNull(query);
-        var url = $"{BaseUrl}tracks/similar/?{Common(query.Count * 4, query.Licences)}&id={Uri.EscapeDataString(track.Id)}" + SoundOf(query.Asked);
-        var similar = MusicHttp.Pick(await GetTracksAsync(url, cancellationToken).ConfigureAwait(false), query, track.Key);
-        if (similar.Count > 0) return similar;
+        if (query.Asked.Countries.IsDefaultOrEmpty)   // «similar» knows no country
+        {
+            var url = $"{BaseUrl}tracks/similar/?{Common(query.Count * 4, query.Licences)}&id={Uri.EscapeDataString(track.Id)}" + SoundOf(query.Asked);
+            var similar = MusicHttp.Pick(await GetTracksAsync(url, cancellationToken).ConfigureAwait(false), query, track.Key);
+            if (similar.Count > 0) return similar;
+        }
         // Jamendo's «similar» answers nothing for every track (checked 2026-12-06): the tracks sharing the seed's own tags (genres,
         // moods, instruments) at its speed instead, the seed left out.
         var alike = LikeQuery(track, query);
-        return MusicHttp.Pick(await GetTracksAsync(SearchUrl(alike), cancellationToken).ConfigureAwait(false), alike, track.Key)
-            .Take(query.Count).ToList();
+        return (await SearchAsync(alike, track.Key, cancellationToken).ConfigureAwait(false)).Take(query.Count).ToList();
     }
 
     /// <summary>The search standing in for «similar» (tested): the seed's tags (at most <see cref="MaxLikeTags"/>) or, without any,
@@ -138,7 +189,7 @@ public sealed class JamendoMusicCatalog : IMusicCatalog
     private string Address(MusicQuery query, IReadOnlyList<string> required, System.Collections.Immutable.ImmutableArray<string> any)
     {
         var speeds = query.Asked.Speeds.IsDefaultOrEmpty ? [query.Speed] : query.Asked.Speeds;
-        var url = $"{BaseUrl}tracks/?{Common(query.Count * 6 + (query.Exclude?.Count ?? 0), query.Licences)}" +
+        var url = $"{BaseUrl}tracks/?{Common(query.Asked.Countries.IsDefaultOrEmpty ? query.Count * 6 + (query.Exclude?.Count ?? 0) : FullPage, query.Licences)}" +
                   $"&speed={string.Join('+', speeds.Select(MusicHttp.Word))}{SoundOf(query.Asked)}" +
                   $"&durationbetween={(int)Math.Ceiling(query.MinDuration.TotalSeconds)}_3600";
         if (required.Count > 0) url += "&tags=" + string.Join('+', required.Select(Uri.EscapeDataString));
@@ -179,8 +230,7 @@ public sealed class JamendoMusicCatalog : IMusicCatalog
         $"client_id={Uri.EscapeDataString(_clientId)}&format=json&limit={Math.Clamp(limit, 1, 200)}" +
         "&include=musicinfo+licenses&audioformat=mp32&audiodlformat=mp32&fullcount=true" + LicenceFlags(licences);
 
-    /// <summary>The tracks of an answer, the ones never offered left out (tested). An answer with a failed status throws.</summary>
-    public static IReadOnlyList<MusicTrack> Parse(JsonElement root)
+    private static void ThrowIfFailed(JsonElement root)
     {
         if (root.TryGetProperty("headers", out var headers) && MusicHttp.Str(headers, "status") is { } status &&
             !status.Equals("success", StringComparison.OrdinalIgnoreCase))
@@ -190,7 +240,12 @@ public sealed class JamendoMusicCatalog : IMusicCatalog
             throw new MusicCatalogException(code == 6 ? MusicCatalogFailure.RateLimited : MusicCatalogFailure.Refused,
                 $"Jamendo: {message} (code {code?.ToString(CultureInfo.InvariantCulture) ?? "?"}).");
         }
+    }
 
+    /// <summary>The tracks of an answer, the ones never offered left out (tested). An answer with a failed status throws.</summary>
+    public static IReadOnlyList<MusicTrack> Parse(JsonElement root)
+    {
+        ThrowIfFailed(root);
         var tracks = new List<MusicTrack>();
         if (!root.TryGetProperty("results", out var results) || results.ValueKind != JsonValueKind.Array) return tracks;
         foreach (var r in results.EnumerateArray())
@@ -227,7 +282,8 @@ public sealed class JamendoMusicCatalog : IMusicCatalog
                 StreamUrl: stream,
                 DownloadUrl: string.IsNullOrWhiteSpace(download) ? null : download,
                 Speed: speed,
-                Tags: tags.ToImmutable()));
+                Tags: tags.ToImmutable(),
+                ArtistId: MusicHttp.Str(r, "artist_id")));
         }
         return tracks;
     }

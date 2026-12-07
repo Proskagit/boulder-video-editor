@@ -4806,7 +4806,7 @@ Everything else works without the models. They can also be installed later: «Se
     <value>Filters</value>
   </data>
   <data name="Music_FiltersTip" xml:space="preserve">
-    <value>Genre, mood, instruments, tempo, singing — then «Search again»</value>
+    <value>Genre, mood, instruments, tempo, singing, country</value>
   </data>
   <data name="Music_FiltersClear" xml:space="preserve">
     <value>Clear</value>
@@ -4861,5 +4861,80 @@ Everything else works without the models. They can also be installed later: «Se
   </data>
   <data name="Music_SoundElectric" xml:space="preserve">
     <value>Electric</value>
+  </data>
+  <data name="MusicCountry_RUS" xml:space="preserve">
+    <value>Russia</value>
+  </data>
+  <data name="MusicCountry_UKR" xml:space="preserve">
+    <value>Ukraine</value>
+  </data>
+  <data name="MusicCountry_BLR" xml:space="preserve">
+    <value>Belarus</value>
+  </data>
+  <data name="MusicCountry_KAZ" xml:space="preserve">
+    <value>Kazakhstan</value>
+  </data>
+  <data name="MusicCountry_FRA" xml:space="preserve">
+    <value>France</value>
+  </data>
+  <data name="MusicCountry_USA" xml:space="preserve">
+    <value>USA</value>
+  </data>
+  <data name="MusicCountry_DEU" xml:space="preserve">
+    <value>Germany</value>
+  </data>
+  <data name="MusicCountry_ITA" xml:space="preserve">
+    <value>Italy</value>
+  </data>
+  <data name="MusicCountry_ESP" xml:space="preserve">
+    <value>Spain</value>
+  </data>
+  <data name="MusicCountry_PRT" xml:space="preserve">
+    <value>Portugal</value>
+  </data>
+  <data name="MusicCountry_GBR" xml:space="preserve">
+    <value>United Kingdom</value>
+  </data>
+  <data name="MusicCountry_POL" xml:space="preserve">
+    <value>Poland</value>
+  </data>
+  <data name="MusicCountry_BGR" xml:space="preserve">
+    <value>Bulgaria</value>
+  </data>
+  <data name="MusicCountry_GRC" xml:space="preserve">
+    <value>Greece</value>
+  </data>
+  <data name="MusicCountry_SWE" xml:space="preserve">
+    <value>Sweden</value>
+  </data>
+  <data name="MusicCountry_NLD" xml:space="preserve">
+    <value>Netherlands</value>
+  </data>
+  <data name="MusicCountry_CHE" xml:space="preserve">
+    <value>Switzerland</value>
+  </data>
+  <data name="MusicCountry_ISR" xml:space="preserve">
+    <value>Israel</value>
+  </data>
+  <data name="MusicCountry_JPN" xml:space="preserve">
+    <value>Japan</value>
+  </data>
+  <data name="MusicCountry_CAN" xml:space="preserve">
+    <value>Canada</value>
+  </data>
+  <data name="MusicCountry_BRA" xml:space="preserve">
+    <value>Brazil</value>
+  </data>
+  <data name="MusicCountry_ARG" xml:space="preserve">
+    <value>Argentina</value>
+  </data>
+  <data name="MusicCountry_MEX" xml:space="preserve">
+    <value>Mexico</value>
+  </data>
+  <data name="Music_FilterCountries" xml:space="preserve">
+    <value>The artist's country</value>
+  </data>
+  <data name="Music_FiltersApply" xml:space="preserve">
+    <value>Apply the filters</value>
   </data>
 </root>

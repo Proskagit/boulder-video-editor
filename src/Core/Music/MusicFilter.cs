@@ -26,7 +26,8 @@ public enum MusicSound
 /// mood the scene still weighs in, without a tempo the piece's.
 /// </summary>
 public sealed record MusicFilter(ImmutableArray<string> Genres, ImmutableArray<string> Moods, ImmutableArray<string> Instruments,
-    ImmutableArray<MusicSpeed> Speeds, MusicVoice Voice = MusicVoice.Any, MusicSound Sound = MusicSound.Any)
+    ImmutableArray<MusicSpeed> Speeds, MusicVoice Voice = MusicVoice.Any, MusicSound Sound = MusicSound.Any,
+    ImmutableArray<string> Countries = default)
 {
     public static readonly MusicFilter None = new([], [], [], []);
 
@@ -49,8 +50,16 @@ public sealed record MusicFilter(ImmutableArray<string> Genres, ImmutableArray<s
         "flute", "accordion",
     ];
 
-    public bool IsNone => Genres.IsEmpty && Moods.IsEmpty && Instruments.IsEmpty && Speeds.IsEmpty && Voice == MusicVoice.Any && Sound == MusicSound.Any;
+    /// <summary>D086 amendment 6: the artists' countries offered (ISO 3166-1 alpha-3, as Jamendo writes them): those with enough usable tracks.</summary>
+    public static readonly ImmutableArray<string> AllCountries =
+    [
+        "RUS", "UKR", "BLR", "KAZ", "FRA", "USA", "DEU", "ITA", "ESP", "PRT", "GBR", "POL",
+        "BGR", "GRC", "SWE", "NLD", "CHE", "ISR", "JPN", "CAN", "BRA", "ARG", "MEX",
+    ];
 
-    /// <summary>What still holds for tracks similar to a chosen one: the singing and the sound (its own tags and tempo lead).</summary>
-    public MusicFilter ForSimilar() => None with { Voice = Voice, Sound = Sound };
+    public bool IsNone => Genres.IsEmpty && Moods.IsEmpty && Instruments.IsEmpty && Speeds.IsEmpty && Voice == MusicVoice.Any && Sound == MusicSound.Any &&
+        Countries.IsDefaultOrEmpty;
+
+    /// <summary>What still holds for tracks similar to a chosen one: the singing, the sound and the country (its own tags and tempo lead).</summary>
+    public MusicFilter ForSimilar() => None with { Voice = Voice, Sound = Sound, Countries = Countries };
 }
