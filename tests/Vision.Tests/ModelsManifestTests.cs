@@ -27,6 +27,7 @@ public class ModelsManifestTests
             (HoldModel.FolderName, new[] { HoldModel.Encoder, HoldModel.Decoder }),
             (PeopleModel.FolderName, PeopleModel.DetectionFiles.Concat(PeopleModel.SegmentationFiles)),
             (AudioModel.FolderName, new[] { AudioModel.Voice, AudioModel.Speech }),
+            (AiVideoEditor.Vision.Scenes.SceneModel.FolderName, new[] { AiVideoEditor.Vision.Scenes.SceneModel.Vision }),   // D086
         }.SelectMany(f => f.Files.Select(file => $"{f.Folder}/{file.Name} {file.Length} {file.Sha256}")).OrderBy(s => s, StringComparer.Ordinal);
 
         var listed = Manifest().GetProperty("folders").EnumerateArray()

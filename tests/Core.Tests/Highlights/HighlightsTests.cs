@@ -230,6 +230,46 @@ public class HighlightsTests
         };
     }
 
+    /// <summary>D086 amendment 1: a scene model whose embedding is the frame's second along three axes (0 s → axis 0, …).</summary>
+    private sealed class Scenes : AiVideoEditor.Core.Music.ISceneVision
+    {
+        public int Calls { get; private set; }
+        public string ModelId => "fake-scenes";
+        public Task<string?> CheckAsync(CancellationToken cancellationToken) => Task.FromResult<string?>(null);
+
+        public float[] Embed(DecodedFrame frame)
+        {
+            Calls++;
+            var e = new float[3];
+            e[(int)(frame.Timestamp.Pts / 30) % 3] = 1;
+            return e;
+        }
+    }
+
+    private static AiVideoEditor.Core.Music.SceneCatalog ThreeScenes() => AiVideoEditor.Core.Music.SceneCatalog.Parse(new MemoryStream(
+        System.Text.Encoding.UTF8.GetBytes("""
+        {"id":"t","logitScale":100,"scenes":[
+         {"prompt":"a","energy":1,"tags":["x"],"ru":"а","en":"a","embedding":[1,0,0]},
+         {"prompt":"b","energy":3,"tags":["y"],"ru":"б","en":"b","embedding":[0,1,0]},
+         {"prompt":"c","energy":5,"tags":["z"],"ru":"в","en":"c","embedding":[0,0,1]}]}
+        """)));
+
+    [Fact]
+    public async Task The_analyser_names_the_scene_once_a_second_and_fills_the_gaps()
+    {
+        var scenes = new Scenes();
+        var analyzer = new HighlightAnalyzer(new KeyframeDecoder(), new NoSound(), new Vision(), scenes, ThreeScenes());
+        var f = await analyzer.AnalyzeAsync(new HighlightAnalyzer.Source("a.mp4", MediaTime.Zero, null, null, MediaTime.FromSeconds(7)), null,
+            CancellationToken.None);
+        Assert.Equal(5, scenes.Calls);                                   // the key frames at 0, 1, 3, 5, 6 s
+        Assert.Equal(3, f.SceneCount);
+        int Top(int s) => f.SceneAt(s).ToArray().Select((p, i) => (p, i)).MaxBy(x => x.p).i;
+        Assert.Equal(new[] { 0, 1, 0, 0, 2, 2, 0 }, Enumerable.Range(0, 7).Select(Top).ToArray());   // 2 s ← 3 s (a tie: the later), 4 s ← 5 s
+        var none = await new HighlightAnalyzer(new KeyframeDecoder(), new NoSound(), new Vision())
+            .AnalyzeAsync(new HighlightAnalyzer.Source("a.mp4", MediaTime.Zero, null, null, MediaTime.FromSeconds(7)), null, CancellationToken.None);
+        Assert.Equal(0, none.SceneCount);
+    }
+
     private sealed class NoSound : IAudioDecoder
     {
         public Task<IAudioSampleStream> OpenAsync(AudioDecodeRequest request, CancellationToken ct = default) =>
@@ -252,6 +292,8 @@ public class HighlightsTests
         Assert.Equal(0, f.Flux.Sum());
         Assert.Equal("fake-model", f.ModelId);
         Assert.Equal(new byte[] { 0, 0, 0, 0, 1, 1, 0 }, f.Climbing.ToArray());   // the tall person at 5 s stands in the centre, off the bottom
+        Assert.Equal(7, f.Motion.Length);                                           // D086: the motion per second, the gaps filled
+        Assert.All(f.Motion, m => Assert.True(m >= 0 && float.IsFinite(m)));
     }
 
     /// <summary>A sound that delivers a little and then fails (a decoder dying midway).</summary>

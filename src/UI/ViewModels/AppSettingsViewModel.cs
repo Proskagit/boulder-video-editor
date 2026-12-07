@@ -15,7 +15,10 @@ public enum AppSettingsSection
     CorosFit,
 
     /// <summary>D070 §3: the AI models — their state, the Portable package's installation.</summary>
-    Models
+    Models,
+
+    /// <summary>D086 Q3 / Q8: the music suggestions — the licences offered, the popularity.</summary>
+    Music
 }
 
 /// <summary>D062 amendment 1: the project's training clock correction as the settings window edits it — the toolbar's
@@ -87,7 +90,7 @@ public sealed partial class AppSettingsViewModel : ViewModelBase
     public IReadOnlyList<string> SectionNames { get; } = new[]
     {
         Strings.AppSettings_NavGeneral, Strings.AppSettings_NavFfmpeg, Strings.AppSettings_NavTimelineAndMarkup, Strings.AppSettings_NavCorosFit,
-        Strings.AppSettings_NavModels
+        Strings.AppSettings_NavModels, Strings.AppSettings_NavMusic
     };
 
     /// <summary>D070 §3: the models' state and installation; null without the service (tests).</summary>
@@ -135,7 +138,7 @@ public sealed partial class AppSettingsViewModel : ViewModelBase
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsGeneral), nameof(ShowsFfmpeg), nameof(ShowsTimelineAndMarkup), nameof(ShowsCorosFit), nameof(ShowsModels))]
+    [NotifyPropertyChangedFor(nameof(ShowsGeneral), nameof(ShowsFfmpeg), nameof(ShowsTimelineAndMarkup), nameof(ShowsCorosFit), nameof(ShowsModels), nameof(ShowsMusic))]
     private int _selectedSectionIndex;
 
     public AppSettingsSection SelectedSection => (AppSettingsSection)Math.Clamp(SelectedSectionIndex, 0, SectionNames.Count - 1);
@@ -145,6 +148,47 @@ public sealed partial class AppSettingsViewModel : ViewModelBase
     public bool ShowsTimelineAndMarkup => SelectedSection == AppSettingsSection.TimelineAndMarkup;
     public bool ShowsCorosFit => SelectedSection == AppSettingsSection.CorosFit;
     public bool ShowsModels => SelectedSection == AppSettingsSection.Models;
+    public bool ShowsMusic => SelectedSection == AppSettingsSection.Music;
+
+    /// <summary>D086 Q3: the licences offered — one check box each (a multiple choice).</summary>
+    public bool MusicCc0 { get => Has(Core.Music.MusicLicences.Cc0); set => SetLicence(Core.Music.MusicLicences.Cc0, value); }
+    public bool MusicBy { get => Has(Core.Music.MusicLicences.By); set => SetLicence(Core.Music.MusicLicences.By, value); }
+    public bool MusicBySa { get => Has(Core.Music.MusicLicences.BySa); set => SetLicence(Core.Music.MusicLicences.BySa, value); }
+    public bool MusicByNc { get => Has(Core.Music.MusicLicences.ByNc); set => SetLicence(Core.Music.MusicLicences.ByNc, value); }
+    public bool MusicByNcSa { get => Has(Core.Music.MusicLicences.ByNcSa); set => SetLicence(Core.Music.MusicLicences.ByNcSa, value); }
+
+    private bool Has(Core.Music.MusicLicences licence) => (_settings.Current.MusicLicences & licence) != 0;
+
+    private void SetLicence(Core.Music.MusicLicences licence, bool on)
+    {
+        if (Has(licence) == on) return;
+        _settings.Update(s => s with { MusicLicences = on ? s.MusicLicences | licence : s.MusicLicences & ~licence });
+        OnPropertyChanged(licence switch
+        {
+            Core.Music.MusicLicences.Cc0 => nameof(MusicCc0),
+            Core.Music.MusicLicences.By => nameof(MusicBy),
+            Core.Music.MusicLicences.BySa => nameof(MusicBySa),
+            Core.Music.MusicLicences.ByNc => nameof(MusicByNc),
+            _ => nameof(MusicByNcSa),
+        });
+    }
+
+    /// <summary>D086 Q8: the popularity — of the month, of the week, not considered (the order of <see cref="Core.Music.MusicPopularity"/>).</summary>
+    public IReadOnlyList<string> MusicPopularityOptions { get; } = new[]
+    {
+        Strings.AppSettings_MusicPopularityMonth, Strings.AppSettings_MusicPopularityWeek, Strings.AppSettings_MusicPopularityNone
+    };
+
+    public int MusicPopularityIndex
+    {
+        get => (int)_settings.Current.MusicPopularity;
+        set
+        {
+            if (value < 0 || value >= MusicPopularityOptions.Count || value == MusicPopularityIndex) return;
+            _settings.Update(s => s with { MusicPopularity = (Core.Music.MusicPopularity)value });
+            OnPropertyChanged();
+        }
+    }
 
     public event EventHandler? CloseRequested;
 

@@ -26,6 +26,7 @@ public sealed class HighlightsCoordinator : IDisposable
     private readonly IAudioDecoder _audio;
     private readonly IPeopleVision? _vision;
     private readonly IHighlightAnalysisCache? _cache;
+    private readonly Core.Music.ISceneVision? _scenes;
     private readonly StatusService _status;
     private readonly ILogger _logger;
     private readonly Dictionary<FileKey, HighlightFeatures> _features = new();
@@ -38,8 +39,10 @@ public sealed class HighlightsCoordinator : IDisposable
     private string? _lastFailure;
 
     public HighlightsCoordinator(IProjectService projects, IVideoDecoder decoder, IAudioDecoder audio, StatusService status,
-        IPeopleVision? vision = null, IHighlightAnalysisCache? cache = null, ILogger<HighlightsCoordinator>? logger = null)
+        IPeopleVision? vision = null, IHighlightAnalysisCache? cache = null, ILogger<HighlightsCoordinator>? logger = null,
+        Core.Music.ISceneVision? scenes = null)
     {
+        _scenes = scenes;   // D086 amendment 1: the scene model, when installed
         _projects = projects;
         _decoder = decoder;
         _audio = audio;
@@ -89,6 +92,46 @@ public sealed class HighlightsCoordinator : IDisposable
     /// <summary>Whether <paramref name="assetId"/>'s file is analysed (its moments, if any, are in <see cref="Moments"/>).</summary>
     public bool IsAnalysed(Guid assetId) => KeyOf(assetId) is { } key && _features.ContainsKey(key);
 
+    /// <summary>D086: the features of <paramref name="assetId"/>'s file, or null while it is not analysed (the music suggestions'
+    /// energy).</summary>
+    public HighlightFeatures? FeaturesOf(Guid assetId) =>
+        KeyOf(assetId) is { } key && _features.TryGetValue(key, out var f) ? f : null;
+
+    /// <summary>D086 amendment 2: the scene model is wired (the files should have their scenes).</summary>
+    public bool HasSceneModel => _scenes is not null;
+
+    /// <summary>The files analysed without scenes that the next <see cref="Find"/> analyses again; their features hold until then.</summary>
+    private readonly HashSet<FileKey> _rescan = new();
+
+    /// <summary>D086 amendment 7: whether <paramref name="assetId"/>'s file waits for its scenes.</summary>
+    public bool IsToRescan(Guid assetId) => KeyOf(assetId) is { } key && _rescan.Contains(key);
+
+    /// <summary>D086 amendments 2, 7: <paramref name="assetIds"/>' files analysed without scenes are analysed again by the next
+    /// <see cref="Find"/> — only when the scene model is usable now (without it nothing would change but the time spent).</summary>
+    public async Task RescanWithoutScenesAsync(IEnumerable<Guid> assetIds, CancellationToken cancellationToken)
+    {
+        var keys = assetIds.Select(KeyOf).OfType<FileKey>().Where(k => _features.TryGetValue(k, out var f) && f.SceneCount == 0).ToList();
+        if (_scenes is null || keys.Count == 0) return;
+        SceneFailure = await Task.Run(() => CheckScenesAsync(cancellationToken), cancellationToken);
+        if (SceneFailure is null) _rescan.UnionWith(keys);
+    }
+
+    private async Task<string?> CheckScenesAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await _scenes!.CheckAsync(cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Moments: the scene model failed to start.");
+            return ex.Message;
+        }
+    }
+
+    /// <summary>D086 amendment 2: why the last file was analysed without the scenes (the scene model wired but not usable), or null.</summary>
+    public string? SceneFailure { get; private set; }
+
     /// <summary>Whether something is analysed now or waits.</summary>
     public bool IsBusy => _running is not null || _queue.Count > 0;
 
@@ -117,7 +160,7 @@ public sealed class HighlightsCoordinator : IDisposable
         foreach (var clip in clips)
         {
             if (KeyOf(clip.MediaAssetId) is not { } key) continue;
-            if (_features.ContainsKey(key))
+            if (_features.ContainsKey(key) && !_rescan.Contains(key))
             {
                 analysed++;
                 continue;
@@ -183,6 +226,7 @@ public sealed class HighlightsCoordinator : IDisposable
                         ex is PeopleModelException ? ex.Message : Strings.Moments_ReadError);
                 }
                 _running = null;
+                if (!cancel.IsCancellationRequested) _rescan.Remove(file);
                 if (features is not null)
                 {
                     _done++;
@@ -219,11 +263,31 @@ public sealed class HighlightsCoordinator : IDisposable
     private async Task<HighlightFeatures> AnalyseAsync(FileKey file, IProgress<double> progress, CancellationToken cancellationToken)
     {
         if (_vision is null) throw new PeopleModelException(string.Format(Messages.People_ModelLoadFailed, nameof(IPeopleVision)));
+        // D086 amendment 1: the scenes too when the scene model is there (else none: the music's energy falls back to the sound);
+        // the key names it, so installing the model analyses the files again.
+        string? sceneFailure = null;
+        if (_scenes is not null)
+        {
+            sceneFailure = await CheckScenesAsync(cancellationToken);
+            if (sceneFailure is not null) _logger.LogWarning("Moments: {File} analysed without the scenes: {Reason}", file.FilePath, sceneFailure);
+        }
+        SceneFailure = sceneFailure;
+        var scenes = _scenes is not null && sceneFailure is null ? _scenes : null;
         var fingerprint = _cache?.Fingerprint(file.FilePath);
-        var key = fingerprint is null ? null : file.CacheKey(fingerprint, _vision.ModelId);
+        string? KeyWith(bool withScenes) => fingerprint is null ? null : file.CacheKey(fingerprint, _vision.ModelId + "|" +
+            (withScenes ? $"{_scenes!.ModelId}+{Core.Music.SceneCatalog.Default.Id}" : "noscene"));
+        var key = KeyWith(scenes is not null);
         if (key is not null && _cache!.TryLoad(key) is { IsConsistent: true } cached) return cached;
-        var features = await new HighlightAnalyzer(_decoder, _audio, _vision).AnalyzeAsync(file.Source, progress, cancellationToken);
-        if (key is not null) _cache!.Save(key, features);
+        var analyzer = new HighlightAnalyzer(_decoder, _audio, _vision, scenes);
+        var features = await analyzer.AnalyzeAsync(file.Source, progress, cancellationToken);
+        if (analyzer.SceneError is { } broken)
+        {
+            SceneFailure = broken.Message;
+            _logger.LogWarning(broken, "Moments: the scene model failed on {File}; analysed without the scenes.", file.FilePath);
+        }
+        // D086 amendment 7: without the scenes too (amendment 2 did not, so everyone without the scene model analysed every file in every
+        // session) — under its own key, so the scenes are still looked for once the model works.
+        if (KeyWith(scenes is not null && analyzer.SceneError is null) is { } save) _cache!.Save(save, features);
         return features;
     }
 

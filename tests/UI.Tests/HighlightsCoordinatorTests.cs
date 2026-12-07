@@ -118,6 +118,69 @@ public sealed class HighlightsCoordinatorTests
         return asset;
     }
 
+    /// <summary>D086: a scene model that may be missing or fail on the pictures.</summary>
+    private sealed class SceneModel : AiVideoEditor.Core.Music.ISceneVision
+    {
+        public string? Missing;
+        public bool Breaks;
+        public string ModelId => "scenes";
+        public Task<string?> CheckAsync(CancellationToken cancellationToken) => Task.FromResult(Missing);
+
+        public float[] Embed(DecodedFrame frame)
+        {
+            if (Breaks) throw new InvalidOperationException("broken card");
+            var e = new float[AiVideoEditor.Core.Music.SceneCatalog.Default.Dimensions];
+            e[0] = 1;
+            return e;
+        }
+    }
+
+    private HighlightsCoordinator WithScenes(SceneModel scenes) => new(_projects, _decoder, new NoSound(), _status, new Vision(), _cache, scenes: scenes);
+
+    private static async Task Find(HighlightsCoordinator hl)
+    {
+        hl.Find(null);
+        while (hl.IsBusy) await Task.WhenAny(hl.Idle, Task.Delay(20));
+    }
+
+    [Fact]
+    public async Task Without_the_scene_model_the_highlights_are_cached_and_not_redone_until_it_is_there()
+    {
+        var a = AddClip("a.mp4");
+        var scenes = new SceneModel { Missing = "not installed" };
+        var hl = WithScenes(scenes);
+        await Find(hl);
+        Assert.Equal((0, "not installed"), (hl.FeaturesOf(a.Id)!.SceneCount, hl.SceneFailure));
+        await hl.RescanWithoutScenesAsync([a.Id], CancellationToken.None);       // the music window opens: still missing
+        Assert.False(hl.IsToRescan(a.Id));
+        await Find(hl);
+        Assert.Single(_decoder.Opened);
+
+        await Find(WithScenes(scenes));                                          // the next session: from the cache
+        Assert.Single(_decoder.Opened);
+
+        scenes.Missing = null;                                                   // installed
+        await hl.RescanWithoutScenesAsync([a.Id], CancellationToken.None);
+        Assert.True(hl.IsToRescan(a.Id));
+        Assert.True(hl.IsAnalysed(a.Id));                                        // the old highlights stay until the new ones come
+        await Find(hl);
+        Assert.Equal(2, _decoder.Opened.Count);
+        Assert.False(hl.IsToRescan(a.Id));
+        Assert.True(hl.FeaturesOf(a.Id)!.SceneCount > 0);
+    }
+
+    [Fact]
+    public async Task A_scene_model_that_breaks_on_a_picture_leaves_the_highlights_whole()
+    {
+        var a = AddClip("a.mp4");
+        var scenes = new SceneModel { Breaks = true };
+        var hl = WithScenes(scenes);
+        await Find(hl);
+        Assert.Equal(Strings.Moments_Done, _status.Message);
+        Assert.Equal((0, "broken card"), (hl.FeaturesOf(a.Id)!.SceneCount, hl.SceneFailure));
+        Assert.Contains("noscene", Assert.Single(_cache.Stored).Key);            // never under the scenes' key
+    }
+
     [Fact]
     public async Task Files_are_analysed_one_at_a_time_and_scored_together()
     {

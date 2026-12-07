@@ -189,6 +189,9 @@ public sealed class EditPlan
     /// <summary>D069 amendment 2: video tracks the step adds (above the others), in order; added before the plan's clip changes.</summary>
     public List<Track> NewTracks { get; } = new();
 
+    /// <summary>D086 amendment 7: audio tracks the step adds — apart from <see cref="NewTracks"/>, where the plates look for a place.</summary>
+    public List<Track> NewAudioTracks { get; } = new();
+
     /// <summary>D071 amendment 2: video tracks the step leaves empty and removes (after every clip change; Undo puts them back).</summary>
     public List<Track> RemovedTracks { get; } = new();
 
@@ -487,7 +490,7 @@ public sealed class EditPlan
     {
         var commands = new List<IUndoableCommand>();
 
-        foreach (var track in NewTracks) commands.Add(new AddTrackCommand(_sequence, track));   // D069 amendment 2
+        foreach (var track in NewTracks.Concat(NewAudioTracks)) commands.Add(new AddTrackCommand(_sequence, track));   // D069 amendment 2
 
         if (NewFrameRate is { } rate)
             commands.Add(new SetFrameRateCommand(_settings, _settings.FrameRate, _settings.IsFrameRateLocked, rate, NewFrameRateLocked));

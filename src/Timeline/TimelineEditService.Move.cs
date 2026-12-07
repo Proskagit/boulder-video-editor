@@ -98,7 +98,11 @@ public sealed partial class TimelineEditService
             return (null, clips, roomError);
         if (Validate(plan) is { } error)
             return (null, clips, string.Format(Messages.Edit_CantMove, error));
-        if (target is not null) RemoveEmptiedVideoTracks(plan);
+        if (target is not null)
+        {
+            RemoveEmptiedVideoTracks(plan);
+            RemoveEmptiedAudioTracks(plan);   // D086 amendment 3
+        }
 
         return (plan, clips, null);
     }
@@ -240,9 +244,34 @@ public sealed partial class TimelineEditService
             .GroupBy(l => l).Where(g => g.Count() == 2).ToDictionary(g => g.Key, _ => Guid.NewGuid());
         var ids = new List<Guid>();
         var placed = new List<(Clip Clip, Track Track)>();
+        // D086 amendment 7: a cut that emptied its audio track removed the track too — its clips go together to the nearest audio track
+        // free there, else to a new one.
+        var instead = new Dictionary<Guid, Track>();
+        Track AudioTrackInsteadOf(Guid gone)
+        {
+            if (instead.TryGetValue(gone, out var known)) return known;
+            var spans = clipboard.Entries.Where(e => e.TrackId == gone).Select(e => (Start: e.Clip.TimelineStart.ToNearestFrame(rate) - earliest + atFrame,
+                End: e.Clip.TimelineEnd.ToNearestFrame(rate) - earliest + atFrame)).ToList();
+            var free = Sequence.AudioTracks.OrderBy(t => t.Order).FirstOrDefault(t => !t.IsLocked && !t.IsMuted && !instead.ContainsValue(t) &&
+                !Sequence.VideoTracks.Concat(Sequence.AudioTracks).Any(d => d.Ducking?.SpeechTrackId == t.Id) &&
+                clipboard.Entries.All(e => e.TrackId != t.Id) && t.Clips.All(c => spans.All(s =>
+                    c.TimelineEnd.ToNearestFrame(rate) <= s.Start || c.TimelineStart.ToNearestFrame(rate) >= s.End)));
+            if (free is null)
+            {
+                free = NewTrack(TrackType.Audio);
+                if (plan.NewAudioTracks.Count > 0)
+                {
+                    var number = Sequence.AudioTracks.Count + plan.NewAudioTracks.Count + 1;
+                    while (Sequence.AudioTracks.Concat(plan.NewAudioTracks).Any(t => t.Name == $"A{number}")) number++;
+                    free = new Track { Type = TrackType.Audio, Name = $"A{number}", Order = plan.NewAudioTracks.Max(t => t.Order) + 1 };
+                }
+                plan.NewAudioTracks.Add(free);
+            }
+            return instead[gone] = free;
+        }
         foreach (var entry in clipboard.Entries)
         {
-            if (FindTrack(entry.TrackId) is not { } track)
+            if ((FindTrack(entry.TrackId) ?? (entry.Clip is AudioClip ? AudioTrackInsteadOf(entry.TrackId) : null)) is not { } track)
                 return TimelineEditResult.Fail(string.Format(Messages.Edit_CopiedTrackGone, verb));
             if (track.IsLocked)
                 return TimelineEditResult.Fail(string.Format(Messages.Edit_TrackLocked, track.Name));

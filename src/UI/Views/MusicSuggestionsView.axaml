@@ -1,0 +1,196 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:l="using:AiVideoEditor.UI.Localization"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:AiVideoEditor.UI.Controls"
+             x:Class="AiVideoEditor.UI.Views.MusicSuggestionsView">
+
+  <!-- D086: «Хайлайты ▾ → Подобрать музыку…» — the pieces of the footage, each with its top tracks: ▶ listens (streamed), a click on a
+       row picks it, «Похожие» replaces the list by tracks like the picked one, «Применить» puts the picked ones on the timeline. -->
+  <UserControl.Styles>
+    <Style Selector="TextBlock.note">
+      <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}"/>
+      <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="TextBlock.segment">
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.track">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="Padding" Value="8,4"/>
+    </Style>
+    <Style Selector="Button.track.picked">
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+    </Style>
+    <Style Selector="ToggleButton.chip">
+      <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}"/>
+      <Setter Property="Padding" Value="8,3"/>
+      <Setter Property="Margin" Value="0,0,4,0"/>
+    </Style>
+    <Style Selector="FlyoutPresenter.filters">
+      <Setter Property="MaxWidth" Value="640"/>
+      <Setter Property="MaxHeight" Value="800"/>
+    </Style>
+    <Style Selector="Button.play">
+      <Setter Property="Width" Value="32"/>
+      <Setter Property="Height" Value="28"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+  </UserControl.Styles>
+
+  <DockPanel Margin="16">
+    <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,10">
+      <TextBlock x:Name="StatusText" Text="{Binding Status}" TextWrapping="Wrap"/>
+      <TextBlock x:Name="SceneNoteText" Text="{Binding SceneNote}" TextWrapping="Wrap" Foreground="{DynamicResource DangerTextBrush}"
+                 IsVisible="{Binding SceneNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+      <ProgressBar IsVisible="{Binding IsBusy}" Minimum="0" Maximum="1" Value="{Binding Progress}" Height="4"/>
+    </StackPanel>
+
+    <!-- D086 amendment 4 (the owner): the licences to search by — several at once, none: every one — and the search repeated. -->
+    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+      <Button x:Name="SearchAgainButton" DockPanel.Dock="Right" Content="{x:Static l:Strings.Music_SearchAgain}" Command="{Binding SearchAgainCommand}"
+              ToolTip.Tip="{x:Static l:Strings.Music_SearchAgainTip}" FontSize="{DynamicResource FontSizeCaption}" VerticalAlignment="Center"/>
+      <!-- D086 amendment 5 (the owner): Jamendo's other filters in a panel of their own. -->
+      <Button x:Name="FiltersButton" DockPanel.Dock="Right" IsVisible="{Binding CanFilter}" Content="{Binding FiltersText}" ToolTip.Tip="{x:Static l:Strings.Music_FiltersTip}"
+              FontSize="{DynamicResource FontSizeCaption}" VerticalAlignment="Center" Margin="0,0,6,0">
+        <Button.Flyout>
+          <Flyout Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="filters">
+            <DockPanel x:Name="FiltersPanel" Width="560" MaxHeight="740" Margin="4">
+              <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                <Button DockPanel.Dock="Right" x:Name="FiltersSearchButton" Content="{x:Static l:Strings.Music_FiltersApply}" Command="{Binding SearchAgainCommand}" Classes="accent"/>
+                <Button HorizontalAlignment="Right" Margin="0,0,8,0" Content="{x:Static l:Strings.Music_FiltersClear}" Command="{Binding ClearFiltersCommand}"/>
+              </DockPanel>
+              <ScrollViewer>
+                <ItemsControl x:Name="FilterGroups" ItemsSource="{Binding Filters}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <StackPanel Margin="0,0,0,8" Spacing="4">
+                        <TextBlock Text="{Binding Title}" FontSize="{DynamicResource FontSizeCaption}" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                        <ItemsControl ItemsSource="{Binding Options}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                              <ToggleButton Content="{Binding Name}" IsChecked="{Binding IsOn, Mode=TwoWay}"
+                                            FontSize="{DynamicResource FontSizeCaption}" Padding="8,3" Margin="0,0,4,4"/>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </DockPanel>
+          </Flyout>
+        </Button.Flyout>
+      </Button>
+      <TextBlock Classes="note" Text="{x:Static l:Strings.Music_Licences}" ToolTip.Tip="{x:Static l:Strings.Music_LicencesTip}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+      <ItemsControl x:Name="LicenceFilters" ItemsSource="{Binding Licences}" VerticalAlignment="Center">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <ToggleButton Content="{Binding Name}" IsChecked="{Binding IsOn, Mode=TwoWay}" ToolTip.Tip="{Binding Tip}" Classes="chip"/>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </DockPanel>
+
+    <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+        <Button x:Name="ApplyButton" Content="{x:Static l:Strings.Music_Apply}" Command="{Binding ApplyCommand}"
+                ToolTip.Tip="{x:Static l:Strings.Music_ApplyTip}" Classes="accent"/>
+        <Button Content="{x:Static l:Strings.Music_Close}" Command="{Binding CloseCommand}" IsCancel="True"/>
+      </StackPanel>
+      <!-- D086 amendment 1 (the owner): the listening's volume. -->
+      <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="0,0,16,0"
+                  ToolTip.Tip="{x:Static l:Strings.Music_VolumeTip}">
+        <TextBlock Text="🔊" VerticalAlignment="Center"/>
+        <Slider x:Name="VolumeSlider" Minimum="0" Maximum="100" Value="{Binding Volume, Mode=TwoWay}" Width="120" Focusable="False"
+                VerticalAlignment="Center"/>
+      </StackPanel>
+      <TextBlock Classes="note" Text="{Binding CatalogNote}" ToolTip.Tip="{x:Static l:Strings.Music_SourceTip}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+    </DockPanel>
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" Margin="0,0,-12,0">
+      <StackPanel Margin="0,0,12,0">
+      <ItemsControl x:Name="SegmentsList" ItemsSource="{Binding Segments}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <Border BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="0,0,0,1" Padding="0,8">
+              <StackPanel Spacing="4">
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Content="{x:Static l:Strings.Music_Similar}" Command="{Binding SimilarCommand}"
+                          ToolTip.Tip="{x:Static l:Strings.Music_SimilarTip}" FontSize="{DynamicResource FontSizeCaption}"/>
+                  <TextBlock Classes="segment" Text="{Binding Header}"/>
+                </DockPanel>
+                <!-- D086 amendment 2 (the owner): a song the user knows — by its title or artist. -->
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Content="{x:Static l:Strings.Music_Find}" Command="{Binding FindCommand}" Margin="6,0,0,0"
+                          FontSize="{DynamicResource FontSizeCaption}"/>
+                  <TextBox Text="{Binding SearchText, Mode=TwoWay}" Watermark="{x:Static l:Strings.Music_FindWatermark}"
+                           FontSize="{DynamicResource FontSizeCaption}">
+                    <TextBox.KeyBindings>
+                      <KeyBinding Gesture="Enter" Command="{Binding FindCommand}"/>
+                    </TextBox.KeyBindings>
+                  </TextBox>
+                </DockPanel>
+                <TextBlock Classes="note" Text="{Binding Note}"
+                           IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                <ItemsControl ItemsSource="{Binding Tracks}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <StackPanel Margin="0,1" Spacing="2">
+                      <DockPanel>
+                        <Button DockPanel.Dock="Left" Classes="play" Command="{Binding PlayCommand}" Margin="0,0,6,0"
+                                ToolTip.Tip="{x:Static l:Strings.Music_PlayTip}">
+                          <Panel>
+                            <TextBlock Text="▶" IsVisible="{Binding !IsPlaying}"/>
+                            <TextBlock Text="■" IsVisible="{Binding IsPlaying}"/>
+                          </Panel>
+                        </Button>
+                        <Button Classes="track" Classes.picked="{Binding IsPicked}" Command="{Binding PickCommand}"
+                                ToolTip.Tip="{x:Static l:Strings.Music_PickTip}">
+                          <Grid ColumnDefinitions="*,Auto,Auto">
+                            <StackPanel Grid.Column="0" Spacing="0">
+                              <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
+                              <TextBlock Classes="note" Text="{Binding Artist}" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                            <TextBlock Grid.Column="1" Classes="note" Text="{Binding Length}" Margin="12,0" VerticalAlignment="Center"/>
+                            <StackPanel Grid.Column="2" Spacing="0" VerticalAlignment="Center" MinWidth="120">
+                              <TextBlock Classes="note" Text="{Binding Licence}" HorizontalAlignment="Right"/>
+                              <TextBlock Classes="note" Text="{Binding LicenceNote}" IsVisible="{Binding HasLicenceNote}"
+                                         HorizontalAlignment="Right" TextWrapping="NoWrap"/>
+                            </StackPanel>
+                          </Grid>
+                        </Button>
+                      </DockPanel>
+                      <!-- D086 amendment 2 (the owner): the playing track's outline; a press or a drag moves it there. -->
+                      <controls:MusicWaveform Height="28" Margin="38,0,0,2" IsVisible="{Binding IsPlaying}"
+                                              Peaks="{Binding Peaks}" Progress="{Binding Progress}" SeekCommand="{Binding SeekCommand}"
+                                              Played="{DynamicResource AccentBrush}" Rest="{DynamicResource TextMutedBrush}"/>
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <!-- The room of the outline (its height, margin and spacing): the window does not jump when a track starts or stops. -->
+      <Border Height="32" IsVisible="{Binding !IsListening}"/>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

@@ -20,4 +20,9 @@
                       StronglyTypedNamespace="AiVideoEditor.Core.Localization" StronglyTypedClassName="Messages" PublicClass="true" />
   </ItemGroup>
 
+  <!-- D086 amendment 1: the scene table of «scene-v1» (tools/scene-models/make_scene_table.py). -->
+  <ItemGroup>
+    <EmbeddedResource Include="Music\scenes-v1.json" LogicalName="AiVideoEditor.Core.Music.scenes-v1.json" />
+  </ItemGroup>
+
 </Project>
