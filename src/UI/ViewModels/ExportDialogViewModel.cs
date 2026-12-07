@@ -40,7 +40,7 @@ public sealed partial class ExportDialogViewModel : ViewModelBase
     /// <param name="encoders">Which encoders work here (NVENC offered only when confirmed); null = libx264 only.</param>
     public ExportDialogViewModel(Sequence sequence, FrameRate rate, ExportOutput output, string suggestedPath,
         ExportRange? range = null, Func<string, string, Task<string?>>? browse = null, ExportEncoding? encoding = null,
-        ExportEncoderAvailability? encoders = null, Core.Interfaces.IUserSettingsService? userSettings = null)
+        ExportEncoderAvailability? encoders = null, Core.Interfaces.IUserSettingsService? userSettings = null, string? musicCredits = null)
     {
         _browse = browse;
         _canvas = output.Size;
@@ -55,6 +55,9 @@ public sealed partial class ExportDialogViewModel : ViewModelBase
         Timestamps = range is { } r
             ? YouTubeTimestamps.Text(sequence, rate, MediaTime.FromFrame(r.FirstFrame, rate), MediaTime.FromFrame(r.EndFrame, rate))
             : YouTubeTimestamps.Text(sequence, rate);
+        // D086 Q4: the suggested music's authors at the end of the text for the video's description.
+        if (!string.IsNullOrEmpty(musicCredits))
+            Timestamps = string.IsNullOrEmpty(Timestamps) ? musicCredits : Timestamps + "\n\n" + musicCredits;
         SetPath(suggestedPath);
     }
 

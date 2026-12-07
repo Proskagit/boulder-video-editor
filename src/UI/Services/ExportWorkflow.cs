@@ -97,8 +97,10 @@ public sealed class ExportWorkflow
         ITimelineEditService? edit = null,
         ProjectFileWorkflow? projectFiles = null,
         Func<Task<bool>>? saveProject = null,
-        PeopleAnalysisCoordinator? people = null, AudioProcessingCoordinator? audio = null)
+        PeopleAnalysisCoordinator? people = null, AudioProcessingCoordinator? audio = null,
+        Core.Music.IMusicLibrary? music = null)
     {
+        _music = music;
         _people = people;
         _audio = audio;
         // Save as the toolbar's Save does it (Save As for a project never saved); a test may give its own.
@@ -396,6 +398,27 @@ public sealed class ExportWorkflow
     private bool IsFontInstalled(string family) =>
         _fonts.FamilyNames.Contains(family, StringComparer.OrdinalIgnoreCase);
 
+    private readonly Core.Music.IMusicLibrary? _music;
+
+    /// <summary>D086 Q4: the credits of the suggested music the export contains — the audio clips inside the range (or the whole
+    /// timeline) whose file has its credits beside it, in time order; empty when none needs one.</summary>
+    internal static string MusicCredits(Core.Entities.Project project, ExportRange? range, Core.Music.IMusicLibrary? music)
+    {
+        if (music is null) return "";
+        var rate = project.Settings.FrameRate;
+        var from = range is { } r ? Core.Common.MediaTime.FromFrame(r.FirstFrame, rate) : Core.Common.MediaTime.Zero;
+        var to = range is { } r2 ? Core.Common.MediaTime.FromFrame(r2.EndFrame, rate) : (Core.Common.MediaTime?)null;
+        var tracks = project.Timeline.AudioTracks.SelectMany(t => t.Clips).OfType<Core.Entities.AudioClip>()
+            .Where(c => c.TimelineEnd > from && (to is null || c.TimelineStart < to.Value))
+            .OrderBy(c => c.TimelineStart)
+            .Select(c => project.MediaAssets.FirstOrDefault(a => a.Id == c.MediaAssetId)?.FilePath)
+            .Where(p => p is not null)
+            .Select(p => music.CreditsOf(p!))
+            .Where(t => t is not null)
+            .Select(t => t!);
+        return Core.Music.MusicCredits.Text(tracks, Strings.Music_CreditsHeader);
+    }
+
     private async Task<ExportDialogResult?> ChooseOutputAsync(Core.Entities.Project project, ExportRange? range)
     {
         var request = OutputRequest(project, DateTime.Now);
@@ -412,7 +435,8 @@ public sealed class ExportWorkflow
                 FileTypeFilters = FileTypes(ExportFormat.ContainerOf(name) ?? project.Settings.Export.Container),
                 StartFolder = string.IsNullOrWhiteSpace(folder) ? request.StartFolder : folder,
                 SuggestedFileName = string.IsNullOrWhiteSpace(name) ? request.SuggestedFileName : name
-            }), project.Settings.Export, await EncoderAvailability.GetAsync(_encoders), _settings);
+            }), project.Settings.Export, await EncoderAvailability.GetAsync(_encoders), _settings,
+            musicCredits: MusicCredits(project, range, _music));
         try
         {
             return await _exportDialog.ShowAsync(dialog);

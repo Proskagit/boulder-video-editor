@@ -163,6 +163,9 @@ public static class ServiceCollectionExtensions
             sp.GetService<Microsoft.Extensions.Logging.ILogger<OnnxHoldSegmentationService>>()));
         services.AddSingleton<IHoldMarkupFrameSource, HoldMarkupFrameSource>();
         // D061: the people models (Follow, Occlusion) from the user's models folder, verified before the first use.
+        services.AddSingleton<AiVideoEditor.Core.Music.ISceneVision>(sp => new AiVideoEditor.Vision.Scenes.OnnxSceneVision(   // D086 amendment 1
+            Path.Combine(AppPaths.ModelsFolder, AiVideoEditor.Vision.Scenes.SceneModel.FolderName),
+            sp.GetService<Microsoft.Extensions.Logging.ILogger<AiVideoEditor.Vision.Scenes.OnnxSceneVision>>()));
         services.AddSingleton<IPeopleVision>(sp => new AiVideoEditor.Vision.People.OnnxPeopleVision(
             Path.Combine(AppPaths.ModelsFolder, AiVideoEditor.Vision.People.PeopleModel.FolderName),
             sp.GetService<Microsoft.Extensions.Logging.ILogger<AiVideoEditor.Vision.People.OnnxPeopleVision>>()));
@@ -206,6 +209,23 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ISystemLoadMonitor, AiVideoEditor.Infrastructure.WindowsSystemLoadMonitor>();   // D078 amendment 1
         services.AddSingleton<BackgroundActivityViewModel>();   // D078 amendment 1: the toolbar's load and analyses' badge
         services.AddSingleton<HighlightsCoordinator>();      // D082: «Найти моменты» — the moments of the clips
+        // D086: the music suggestions — Jamendo with the application's key (appsettings.Local.json / the release's secret), Openverse
+        // as the fallback (and alone without a key); listening streams the track (Media Foundation), nothing is stored.
+        services.AddSingleton(_ => new HttpClient { Timeout = TimeSpan.FromSeconds(20), DefaultRequestHeaders = { { "User-Agent", "BoulderVideoEditor" } } });
+        services.AddSingleton<AiVideoEditor.Core.Music.IMusicCatalog>(sp =>
+        {
+            var http = sp.GetRequiredService<HttpClient>();
+            var key = sp.GetService<Microsoft.Extensions.Configuration.IConfiguration>()?["Music:JamendoClientId"];
+            var jamendo = string.IsNullOrWhiteSpace(key) ? null : new AiVideoEditor.Infrastructure.Music.JamendoMusicCatalog(http, key);
+            return new AiVideoEditor.Infrastructure.Music.FallbackMusicCatalog(jamendo,
+                new AiVideoEditor.Infrastructure.Music.OpenverseMusicCatalog(http),
+                sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<AiVideoEditor.Infrastructure.Music.FallbackMusicCatalog>>());
+        });
+        services.AddSingleton<AiVideoEditor.Core.Music.IMusicPreviewPlayer, AiVideoEditor.Audio.MediaFoundationMusicPreviewPlayer>();
+        services.AddSingleton<IMusicSuggestionsDialog, AvaloniaMusicSuggestionsDialog>();
+        services.AddSingleton<AiVideoEditor.Core.Music.IMusicLibrary>(sp => new AiVideoEditor.Infrastructure.Music.MusicLibrary(
+            sp.GetRequiredService<HttpClient>(), sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<AiVideoEditor.Infrastructure.Music.MusicLibrary>>()));
+        services.AddSingleton<MusicSuggestionsWorkflow>();
         services.AddSingleton<AudioProcessingCoordinator>();  // D064: the clean-ups and the speech of the ducking
         services.AddSingleton<WaveformCoordinator>();
         services.AddSingleton<FilmstripCoordinator>();                         // D068 item 10

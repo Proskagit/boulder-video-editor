@@ -4360,19 +4360,19 @@
     <value>Сбросить: к значению «Автоулучшения», если оно было, иначе к 0</value>
   </data>
   <data name="Activity_Moments" xml:space="preserve">
-    <value>Поиск моментов</value>
+    <value>Поиск хайлайтов</value>
   </data>
   <data name="Moments_Failed" xml:space="preserve">
-    <value>Моменты в {0} не найдены: {1}</value>
+    <value>Хайлайты в {0} не найдены: {1}</value>
   </data>
   <data name="Moments_Done" xml:space="preserve">
-    <value>Моменты найдены — жёлтые полоски над клипами</value>
+    <value>Хайлайты найдены — жёлтые полоски над клипами</value>
   </data>
   <data name="Moments_Climbing" xml:space="preserve">
     <value>Лазание в центре кадра</value>
   </data>
   <data name="Moments_Moment" xml:space="preserve">
-    <value>Момент</value>
+    <value>Хайлайт</value>
   </data>
   <data name="Moments_ReasonPeople" xml:space="preserve">
     <value>люди в кадре</value>
@@ -4381,63 +4381,567 @@
     <value>звук</value>
   </data>
   <data name="Moments_Queued" xml:space="preserve">
-    <value>Ищу моменты в видео: {0} — в фоне…</value>
+    <value>Ищу хайлайты в видео: {0} — в фоне…</value>
   </data>
   <data name="Moments_AlreadyThere" xml:space="preserve">
-    <value>Моменты этих клипов уже показаны</value>
+    <value>Хайлайты этих клипов уже показаны</value>
   </data>
   <data name="Moments_NoVideo" xml:space="preserve">
     <value>Нет видеоклипов для поиска</value>
   </data>
   <data name="Moments_NothingToKeep" xml:space="preserve">
-    <value>Нет клипов с моментами, которые можно обрезать</value>
+    <value>Нет клипов с хайлайтами, которые можно обрезать</value>
   </data>
   <data name="Moments_Kept" xml:space="preserve">
-    <value>Оставлены только моменты в клипах: {0}</value>
+    <value>Оставлены только хайлайты в клипах: {0}</value>
   </data>
   <data name="Moments_NothingToDelete" xml:space="preserve">
-    <value>Нет клипов без моментов (непроверенные клипы не удаляются)</value>
+    <value>Нет клипов без хайлайтов (непроверенные клипы не удаляются)</value>
   </data>
   <data name="Moments_Deleted" xml:space="preserve">
-    <value>Удалено клипов без моментов: {0}</value>
+    <value>Удалено клипов без хайлайтов: {0}</value>
   </data>
   <data name="Moments_Find" xml:space="preserve">
-    <value>Найти моменты (обычное видео)</value>
+    <value>Найти хайлайты (обычное видео)</value>
   </data>
   <data name="Moments_Find_Desc" xml:space="preserve">
     <value>Выделенные видеоклипы, иначе все: лучшие куски — люди в кадре и звук</value>
   </data>
   <data name="Moments_Keep" xml:space="preserve">
-    <value>Оставить только моменты</value>
+    <value>Оставить только хайлайты</value>
   </data>
   <data name="Moments_Keep_Desc" xml:space="preserve">
-    <value>Обрезать клипы по моментам, остальное удалить (одна отмена)</value>
+    <value>Обрезать клипы по хайлайтам, остальное удалить (одна отмена)</value>
   </data>
   <data name="Moments_DeleteEmpty" xml:space="preserve">
-    <value>Удалить клипы без моментов</value>
+    <value>Удалить клипы без хайлайтов</value>
   </data>
   <data name="Moments_DeleteEmpty_Desc" xml:space="preserve">
     <value>Только проверенные клипы (одна отмена)</value>
   </data>
   <data name="Timeline_MomentsTip" xml:space="preserve">
-    <value>Моменты: яркие места клипов — лазание в центре кадра на скалодроме, лучшие куски вне его</value>
+    <value>Хайлайты: яркие места клипов — лазание в центре кадра на скалодроме, лучшие куски вне его</value>
   </data>
   <data name="Timeline_Moments" xml:space="preserve">
-    <value>Моменты</value>
+    <value>Хайлайты</value>
   </data>
   <data name="Moments_ReadError" xml:space="preserve">
     <value>файл не удалось прочитать</value>
   </data>
   <data name="Moments_DonePartly" xml:space="preserve">
-    <value>Моменты найдены, но с ошибкой файлов: {0} — последняя: {1}</value>
+    <value>Хайлайты найдены, но с ошибкой файлов: {0} — последняя: {1}</value>
   </data>
   <data name="Moments_LockedSkipped" xml:space="preserve">
     <value>(на заблокированных дорожках пропущено клипов: {0})</value>
   </data>
   <data name="Moments_FindGym" xml:space="preserve">
-    <value>Найти моменты на скалодроме (лазание в центре кадра)</value>
+    <value>Найти хайлайты на скалодроме (лазание в центре кадра)</value>
   </data>
   <data name="Moments_FindGym_Desc" xml:space="preserve">
     <value>Выделенные видеоклипы, иначе все: каждый отрезок, где кто-то лезет в центре кадра</value>
+  </data>
+  <data name="Music_Suggest" xml:space="preserve">
+    <value>Подобрать музыку…</value>
+  </data>
+  <data name="Music_Suggest_Desc" xml:space="preserve">
+    <value>Выделенные клипы, иначе весь таймлайн: бесплатные треки под характер каждого куска</value>
+  </data>
+  <data name="Music_Title" xml:space="preserve">
+    <value>Подбор музыки</value>
+  </data>
+  <data name="Music_Analysing0" xml:space="preserve">
+    <value>Анализ видео…</value>
+  </data>
+  <data name="Music_Analysing" xml:space="preserve">
+    <value>Анализ видео… файлов {0} из {1}</value>
+  </data>
+  <data name="Music_Searching" xml:space="preserve">
+    <value>Поиск треков…</value>
+  </data>
+  <data name="Music_Ready" xml:space="preserve">
+    <value>Кусков: {0}. Выберите трек для каждого, ▶ — послушать.</value>
+  </data>
+  <data name="Music_NoClips" xml:space="preserve">
+    <value>На таймлайне нет видео.</value>
+  </data>
+  <data name="Music_NoLicences" xml:space="preserve">
+    <value>В настройках не выбрано ни одной лицензии (раздел «Музыка»).</value>
+  </data>
+  <data name="Music_Offline" xml:space="preserve">
+    <value>Нет подключения к интернету — каталог музыки недоступен.</value>
+  </data>
+  <data name="Music_RateLimited" xml:space="preserve">
+    <value>Слишком много запросов к каталогу — попробуйте через минуту.</value>
+  </data>
+  <data name="Music_Refused" xml:space="preserve">
+    <value>Каталог музыки не ответил: {0}</value>
+  </data>
+  <data name="Music_NoTracks" xml:space="preserve">
+    <value>Ничего не нашлось</value>
+  </data>
+  <data name="Music_Segment" xml:space="preserve">
+    <value>{0}. {1}–{2} · {3}</value>
+  </data>
+  <data name="Music_Level1" xml:space="preserve">
+    <value>очень спокойно</value>
+  </data>
+  <data name="Music_Level2" xml:space="preserve">
+    <value>спокойно</value>
+  </data>
+  <data name="Music_Level3" xml:space="preserve">
+    <value>умеренно</value>
+  </data>
+  <data name="Music_Level4" xml:space="preserve">
+    <value>активно</value>
+  </data>
+  <data name="Music_Level5" xml:space="preserve">
+    <value>очень активно</value>
+  </data>
+  <data name="Music_Similar" xml:space="preserve">
+    <value>Похожие</value>
+  </data>
+  <data name="Music_SimilarTip" xml:space="preserve">
+    <value>Заменить список треками, похожими на выбранный</value>
+  </data>
+  <data name="Music_PlayTip" xml:space="preserve">
+    <value>Послушать / остановить</value>
+  </data>
+  <data name="Music_PickTip" xml:space="preserve">
+    <value>Взять этот трек для куска</value>
+  </data>
+  <data name="Music_NonCommercial" xml:space="preserve">
+    <value>без монетизации</value>
+  </data>
+  <data name="Music_ShareAlike" xml:space="preserve">
+    <value>видео под той же лицензией</value>
+  </data>
+  <data name="Music_PlayFailed" xml:space="preserve">
+    <value>Трек не воспроизводится: {0}</value>
+  </data>
+  <data name="Music_Source" xml:space="preserve">
+    <value>Треки: {0}</value>
+  </data>
+  <data name="Music_Apply" xml:space="preserve">
+    <value>Применить</value>
+  </data>
+  <data name="Music_ApplyTip" xml:space="preserve">
+    <value>Скачать выбранные треки и положить их на ближайшую свободную аудиодорожку под их кусками</value>
+  </data>
+  <data name="Music_Close" xml:space="preserve">
+    <value>Закрыть</value>
+  </data>
+  <data name="Music_ApplyFailed" xml:space="preserve">
+    <value>Не удалось положить музыку на таймлайн (подробности в логе).</value>
+  </data>
+  <data name="Music_Downloading" xml:space="preserve">
+    <value>Скачивание треков… {0} из {1}</value>
+  </data>
+  <data name="Music_NotDownloaded" xml:space="preserve">
+    <value>Не удалось скачать: {0}</value>
+  </data>
+  <data name="Music_Importing" xml:space="preserve">
+    <value>Добавление на таймлайн…</value>
+  </data>
+  <data name="Music_Applied" xml:space="preserve">
+    <value>Музыка добавлена: треков {0} (аудиодорожка {1}).</value>
+  </data>
+  <data name="Music_CreditsHeader" xml:space="preserve">
+    <value>Музыка:</value>
+  </data>
+  <data name="AppSettings_NavMusic" xml:space="preserve">
+    <value>Музыка</value>
+  </data>
+  <data name="AppSettings_Music" xml:space="preserve">
+    <value>Подбор музыки</value>
+  </data>
+  <data name="AppSettings_MusicLicences" xml:space="preserve">
+    <value>Лицензии предлагаемых треков</value>
+  </data>
+  <data name="AppSettings_MusicCc0" xml:space="preserve">
+    <value>CC0 — без условий</value>
+  </data>
+  <data name="AppSettings_MusicBy" xml:space="preserve">
+    <value>CC BY — указать автора</value>
+  </data>
+  <data name="AppSettings_MusicBySa" xml:space="preserve">
+    <value>CC BY-SA — автор; видео под той же лицензией</value>
+  </data>
+  <data name="AppSettings_MusicByNc" xml:space="preserve">
+    <value>CC BY-NC — автор; не для монетизируемого видео</value>
+  </data>
+  <data name="AppSettings_MusicByNcSa" xml:space="preserve">
+    <value>CC BY-NC-SA — автор; без монетизации; та же лицензия</value>
+  </data>
+  <data name="AppSettings_MusicLicencesNote" xml:space="preserve">
+    <value>Треки «-ND» не предлагаются никогда: такую музыку нельзя резать и класть под видео. Авторы попадают в конец «Таймкодов для YouTube» в окне экспорта.</value>
+  </data>
+  <data name="AppSettings_MusicPopularity" xml:space="preserve">
+    <value>Популярность</value>
+  </data>
+  <data name="AppSettings_MusicPopularityMonth" xml:space="preserve">
+    <value>За месяц</value>
+  </data>
+  <data name="AppSettings_MusicPopularityWeek" xml:space="preserve">
+    <value>За неделю (тренды)</value>
+  </data>
+  <data name="AppSettings_MusicPopularityNone" xml:space="preserve">
+    <value>Не учитывать</value>
+  </data>
+  <data name="AppSettings_MusicPopularityNote" xml:space="preserve">
+    <value>Поднимает в списке треки, популярные на Jamendo; у запасного Openverse популярности нет.</value>
+  </data>
+  <data name="Music_VolumeTip" xml:space="preserve">
+    <value>Громкость прослушивания</value>
+  </data>
+  <data name="Music_NoScenes" xml:space="preserve">
+    <value>Файлов без сцен: {0} из {1} — для них музыка подбирается только по звуку. Причина: {2}</value>
+  </data>
+  <data name="Music_NoSceneModel" xml:space="preserve">
+    <value>модель сцены не установлена (Настройки → ИИ-модели)</value>
+  </data>
+  <data name="Music_Find" xml:space="preserve">
+    <value>Найти</value>
+  </data>
+  <data name="Music_FindWatermark" xml:space="preserve">
+    <value>Знаете песню? Название или исполнитель</value>
+  </data>
+  <data name="Music_SourceTip" xml:space="preserve">
+    <value>Прослушивание идёт по сети, на диск ничего не сохраняется до «Применить».</value>
+  </data>
+  <data name="Music_Licences" xml:space="preserve">
+    <value>Лицензии:</value>
+  </data>
+  <data name="Music_LicencesTip" xml:space="preserve">
+    <value>Выберите одну или несколько; ничего не выбрано — все лицензии</value>
+  </data>
+  <data name="Music_SearchAgain" xml:space="preserve">
+    <value>Подобрать заново</value>
+  </data>
+  <data name="Music_SearchAgainTip" xml:space="preserve">
+    <value>Повторить подбор для всех кусков по выбранным лицензиям и фильтрам. Выбранные вами треки остаются, если подходят по лицензии.</value>
+  </data>
+  <data name="MusicTag_pop" xml:space="preserve">
+    <value>Поп</value>
+  </data>
+  <data name="MusicTag_rock" xml:space="preserve">
+    <value>Рок</value>
+  </data>
+  <data name="MusicTag_indie" xml:space="preserve">
+    <value>Инди</value>
+  </data>
+  <data name="MusicTag_electronic" xml:space="preserve">
+    <value>Электронная</value>
+  </data>
+  <data name="MusicTag_hiphop" xml:space="preserve">
+    <value>Хип-хоп</value>
+  </data>
+  <data name="MusicTag_lofi" xml:space="preserve">
+    <value>Лоу-фай</value>
+  </data>
+  <data name="MusicTag_chillout" xml:space="preserve">
+    <value>Чилаут</value>
+  </data>
+  <data name="MusicTag_lounge" xml:space="preserve">
+    <value>Лаунж</value>
+  </data>
+  <data name="MusicTag_ambient" xml:space="preserve">
+    <value>Эмбиент</value>
+  </data>
+  <data name="MusicTag_jazz" xml:space="preserve">
+    <value>Джаз</value>
+  </data>
+  <data name="MusicTag_blues" xml:space="preserve">
+    <value>Блюз</value>
+  </data>
+  <data name="MusicTag_soul" xml:space="preserve">
+    <value>Соул</value>
+  </data>
+  <data name="MusicTag_funk" xml:space="preserve">
+    <value>Фанк</value>
+  </data>
+  <data name="MusicTag_disco" xml:space="preserve">
+    <value>Диско</value>
+  </data>
+  <data name="MusicTag_dance" xml:space="preserve">
+    <value>Танцевальная</value>
+  </data>
+  <data name="MusicTag_house" xml:space="preserve">
+    <value>Хаус</value>
+  </data>
+  <data name="MusicTag_techno" xml:space="preserve">
+    <value>Техно</value>
+  </data>
+  <data name="MusicTag_drumnbass" xml:space="preserve">
+    <value>Драм-н-бейс</value>
+  </data>
+  <data name="MusicTag_reggae" xml:space="preserve">
+    <value>Регги</value>
+  </data>
+  <data name="MusicTag_latin" xml:space="preserve">
+    <value>Латино</value>
+  </data>
+  <data name="MusicTag_folk" xml:space="preserve">
+    <value>Фолк</value>
+  </data>
+  <data name="MusicTag_country" xml:space="preserve">
+    <value>Кантри</value>
+  </data>
+  <data name="MusicTag_world" xml:space="preserve">
+    <value>Этническая</value>
+  </data>
+  <data name="MusicTag_classical" xml:space="preserve">
+    <value>Классика</value>
+  </data>
+  <data name="MusicTag_soundtrack" xml:space="preserve">
+    <value>Саундтрек</value>
+  </data>
+  <data name="MusicTag_punk" xml:space="preserve">
+    <value>Панк</value>
+  </data>
+  <data name="MusicTag_metal" xml:space="preserve">
+    <value>Метал</value>
+  </data>
+  <data name="MusicTag_calm" xml:space="preserve">
+    <value>Спокойное</value>
+  </data>
+  <data name="MusicTag_happy" xml:space="preserve">
+    <value>Радостное</value>
+  </data>
+  <data name="MusicTag_positive" xml:space="preserve">
+    <value>Позитивное</value>
+  </data>
+  <data name="MusicTag_fun" xml:space="preserve">
+    <value>Весёлое</value>
+  </data>
+  <data name="MusicTag_energetic" xml:space="preserve">
+    <value>Энергичное</value>
+  </data>
+  <data name="MusicTag_groovy" xml:space="preserve">
+    <value>Грувовое</value>
+  </data>
+  <data name="MusicTag_uplifting" xml:space="preserve">
+    <value>Воодушевляющее</value>
+  </data>
+  <data name="MusicTag_motivational" xml:space="preserve">
+    <value>Мотивирующее</value>
+  </data>
+  <data name="MusicTag_epic" xml:space="preserve">
+    <value>Эпичное</value>
+  </data>
+  <data name="MusicTag_dramatic" xml:space="preserve">
+    <value>Драматичное</value>
+  </data>
+  <data name="MusicTag_romantic" xml:space="preserve">
+    <value>Романтичное</value>
+  </data>
+  <data name="MusicTag_dreamy" xml:space="preserve">
+    <value>Мечтательное</value>
+  </data>
+  <data name="MusicTag_emotional" xml:space="preserve">
+    <value>Эмоциональное</value>
+  </data>
+  <data name="MusicTag_melancholic" xml:space="preserve">
+    <value>Меланхоличное</value>
+  </data>
+  <data name="MusicTag_sad" xml:space="preserve">
+    <value>Грустное</value>
+  </data>
+  <data name="MusicTag_dark" xml:space="preserve">
+    <value>Мрачное</value>
+  </data>
+  <data name="MusicTag_travel" xml:space="preserve">
+    <value>Путешествие</value>
+  </data>
+  <data name="MusicTag_adventure" xml:space="preserve">
+    <value>Приключение</value>
+  </data>
+  <data name="MusicTag_nature" xml:space="preserve">
+    <value>Природа</value>
+  </data>
+  <data name="MusicTag_summer" xml:space="preserve">
+    <value>Лето</value>
+  </data>
+  <data name="MusicTag_sport" xml:space="preserve">
+    <value>Спорт</value>
+  </data>
+  <data name="MusicTag_party" xml:space="preserve">
+    <value>Вечеринка</value>
+  </data>
+  <data name="MusicTag_piano" xml:space="preserve">
+    <value>Пианино</value>
+  </data>
+  <data name="MusicTag_acousticguitar" xml:space="preserve">
+    <value>Акустическая гитара</value>
+  </data>
+  <data name="MusicTag_electricguitar" xml:space="preserve">
+    <value>Электрогитара</value>
+  </data>
+  <data name="MusicTag_ukulele" xml:space="preserve">
+    <value>Укулеле</value>
+  </data>
+  <data name="MusicTag_synthesizer" xml:space="preserve">
+    <value>Синтезатор</value>
+  </data>
+  <data name="MusicTag_drums" xml:space="preserve">
+    <value>Ударные</value>
+  </data>
+  <data name="MusicTag_strings" xml:space="preserve">
+    <value>Струнные</value>
+  </data>
+  <data name="MusicTag_violin" xml:space="preserve">
+    <value>Скрипка</value>
+  </data>
+  <data name="MusicTag_orchestra" xml:space="preserve">
+    <value>Оркестр</value>
+  </data>
+  <data name="MusicTag_saxophone" xml:space="preserve">
+    <value>Саксофон</value>
+  </data>
+  <data name="MusicTag_trumpet" xml:space="preserve">
+    <value>Труба</value>
+  </data>
+  <data name="MusicTag_flute" xml:space="preserve">
+    <value>Флейта</value>
+  </data>
+  <data name="MusicTag_accordion" xml:space="preserve">
+    <value>Аккордеон</value>
+  </data>
+  <data name="Music_Filters" xml:space="preserve">
+    <value>Фильтры</value>
+  </data>
+  <data name="Music_FiltersTip" xml:space="preserve">
+    <value>Жанр, настроение, инструменты, темп, голос, страна</value>
+  </data>
+  <data name="Music_FiltersClear" xml:space="preserve">
+    <value>Сбросить</value>
+  </data>
+  <data name="Music_FilterGenres" xml:space="preserve">
+    <value>Жанр</value>
+  </data>
+  <data name="Music_FilterMoods" xml:space="preserve">
+    <value>Настроение и тема (не выбрано — по видео)</value>
+  </data>
+  <data name="Music_FilterInstruments" xml:space="preserve">
+    <value>Инструменты</value>
+  </data>
+  <data name="Music_FilterTempo" xml:space="preserve">
+    <value>Темп (не выбрано — по видео)</value>
+  </data>
+  <data name="Music_FilterVoice" xml:space="preserve">
+    <value>Голос</value>
+  </data>
+  <data name="Music_FilterSound" xml:space="preserve">
+    <value>Звучание</value>
+  </data>
+  <data name="Music_Tempo1" xml:space="preserve">
+    <value>Очень медленный</value>
+  </data>
+  <data name="Music_Tempo2" xml:space="preserve">
+    <value>Медленный</value>
+  </data>
+  <data name="Music_Tempo3" xml:space="preserve">
+    <value>Средний</value>
+  </data>
+  <data name="Music_Tempo4" xml:space="preserve">
+    <value>Быстрый</value>
+  </data>
+  <data name="Music_Tempo5" xml:space="preserve">
+    <value>Очень быстрый</value>
+  </data>
+  <data name="Music_VoiceNone" xml:space="preserve">
+    <value>Без слов</value>
+  </data>
+  <data name="Music_VoiceAny" xml:space="preserve">
+    <value>С голосом</value>
+  </data>
+  <data name="Music_VoiceFemale" xml:space="preserve">
+    <value>Женский</value>
+  </data>
+  <data name="Music_VoiceMale" xml:space="preserve">
+    <value>Мужской</value>
+  </data>
+  <data name="Music_SoundAcoustic" xml:space="preserve">
+    <value>Акустическое</value>
+  </data>
+  <data name="Music_SoundElectric" xml:space="preserve">
+    <value>Электрическое</value>
+  </data>
+  <data name="MusicCountry_RUS" xml:space="preserve">
+    <value>Россия</value>
+  </data>
+  <data name="MusicCountry_UKR" xml:space="preserve">
+    <value>Украина</value>
+  </data>
+  <data name="MusicCountry_BLR" xml:space="preserve">
+    <value>Беларусь</value>
+  </data>
+  <data name="MusicCountry_KAZ" xml:space="preserve">
+    <value>Казахстан</value>
+  </data>
+  <data name="MusicCountry_FRA" xml:space="preserve">
+    <value>Франция</value>
+  </data>
+  <data name="MusicCountry_USA" xml:space="preserve">
+    <value>США</value>
+  </data>
+  <data name="MusicCountry_DEU" xml:space="preserve">
+    <value>Германия</value>
+  </data>
+  <data name="MusicCountry_ITA" xml:space="preserve">
+    <value>Италия</value>
+  </data>
+  <data name="MusicCountry_ESP" xml:space="preserve">
+    <value>Испания</value>
+  </data>
+  <data name="MusicCountry_PRT" xml:space="preserve">
+    <value>Португалия</value>
+  </data>
+  <data name="MusicCountry_GBR" xml:space="preserve">
+    <value>Великобритания</value>
+  </data>
+  <data name="MusicCountry_POL" xml:space="preserve">
+    <value>Польша</value>
+  </data>
+  <data name="MusicCountry_BGR" xml:space="preserve">
+    <value>Болгария</value>
+  </data>
+  <data name="MusicCountry_GRC" xml:space="preserve">
+    <value>Греция</value>
+  </data>
+  <data name="MusicCountry_SWE" xml:space="preserve">
+    <value>Швеция</value>
+  </data>
+  <data name="MusicCountry_NLD" xml:space="preserve">
+    <value>Нидерланды</value>
+  </data>
+  <data name="MusicCountry_CHE" xml:space="preserve">
+    <value>Швейцария</value>
+  </data>
+  <data name="MusicCountry_ISR" xml:space="preserve">
+    <value>Израиль</value>
+  </data>
+  <data name="MusicCountry_JPN" xml:space="preserve">
+    <value>Япония</value>
+  </data>
+  <data name="MusicCountry_CAN" xml:space="preserve">
+    <value>Канада</value>
+  </data>
+  <data name="MusicCountry_BRA" xml:space="preserve">
+    <value>Бразилия</value>
+  </data>
+  <data name="MusicCountry_ARG" xml:space="preserve">
+    <value>Аргентина</value>
+  </data>
+  <data name="MusicCountry_MEX" xml:space="preserve">
+    <value>Мексика</value>
+  </data>
+  <data name="Music_FilterCountries" xml:space="preserve">
+    <value>Страна исполнителя</value>
+  </data>
+  <data name="Music_FiltersApply" xml:space="preserve">
+    <value>Применить фильтры</value>
+  </data>
+  <data name="Music_Failed" xml:space="preserve">
+    <value>Не удалось подобрать музыку (подробности в логе).</value>
   </data>
 </root>

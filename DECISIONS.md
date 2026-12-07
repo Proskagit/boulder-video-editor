@@ -13213,7 +13213,8 @@ prepared while paused; the analyses' own speed.
 ## D085 — Phase 65: variant B researched (a decoder inside the app); the timeline panned by the middle button *(set by the owner on 2026-11-30)*
 
 **Status: Step 0 done; §1 researched 2026-11-30 — the owner chose Б-full the same day (§3); §3 implemented 2026-11-30 (§4); §2 implemented
-2026-11-30, the owner's manual check open** on `feat/phase-65-inproc-decoder` (from `main` `dccbcea`). **No format change**
+2026-11-30; amendments 1–3 (§5–§7); accepted by the owner on 2026-12-01** (his check of the portable 1.18.3; PR #97 merged, `cd57037`;
+release v1.18.3 published; recorded in Step 0 of Phase 66) on `feat/phase-65-inproc-decoder` (from `main` `dccbcea`). **No format change**
 (`project.json` v30; the user's settings unchanged). Manual plan: `docs/PHASE65_MANUAL_TEST_PLAN.md`.
 
 ### 0. Step 0 — Phase 64 accepted
@@ -13379,3 +13380,251 @@ owner's session had no log after 00:59 — the log files were not shared between
 
 The GPU frame (FU-PV.1 C) — backlog; the browser's auto-scroll (a speed by the pointer's distance) — not chosen; the
 middle button in the other panels; MPEG-TS in the decoder (not in the minimal build's demuxers either).
+
+## D086 — Phase 66: music suggestions for the timeline's footage (FU-MU.1) *(set by the owner on 2026-12-01)*
+
+**Status: Step 0 done; §1 researched 2026-12-01; the owner answered Q1–Q9 the same day (§3a); implemented 2026-12-01 (§5) with amendments 1–6 (§6–§11); accepted by the owner on 2026-12-08** (his check of the portable 1.19.6; «всё, что хотели, сделали»); amendment 7 (§12) — the review's fixes after it. Manual plan: `docs/PHASE66_MANUAL_TEST_PLAN.md`. **Branch** on
+`feat/phase-66-music` (from `main` `cd57037`). Research: `docs/MUSIC_SUGGESTIONS.md`.
+
+### 0. Step 0
+
+Phase 65 (D085, amendments 1–3) accepted by the owner on 2026-12-01 (check of 1.18.3; PR #97 merged, `cd57037`); release
+**v1.18.3** published. The backlog reviewed with the owner (§4).
+
+### 1. The task (the owner, 2026-11-30 / 2026-12-01)
+
+A «Моменты ▾» item: the selected clips (or, with nothing selected, the whole timeline) — independent of the moments, mainly for
+non-bouldering videos — split into segments by the footage's character; per segment a top 5 of free tracks streamed online,
+any segment's track replaceable by a similar one; popularity may weight the order.
+
+### 2. Found (`docs/MUSIC_SUGGESTIONS.md` §2–§4)
+
+- The only usable music catalogue with an API is **Jamendo** — directly (API v3: mood / genre tags, `speed`, popularity per week /
+  month, similar tracks; a `client_id` registered by us; **free for non-commercial use**; attribution with a backlink) or through
+  **Openverse** (the same tracks, anonymous, 1 000 requests a day per user, no popularity). Pixabay Music, YouTube Audio Library,
+  Incompetech: no API. Freesound: effects, not music.
+- Licences per track: CC BY (safe, also for monetised videos), BY-SA (the video under BY-SA), NC (no monetised video), ND (no
+  adaptation).
+- The moments' analysis gives people and sound per second; **motion and cuts are new** (small pictures, cheap). A scene model is
+  optional and later.
+- The application has no network access today — this is its first online function; only tags and track ids are sent.
+
+### 3. The owner's questions (open)
+
+- **Q1 — the source:** А Jamendo API directly (popularity / trends, «similar»; the owner registers the application at
+  devportal.jamendo.com and gives the `client_id`) · Б Openverse (no registration, no popularity) · В А with Б as a fallback.
+- **Q2 — non-commercial:** the editor is free, without ads or paid features? (Jamendo's API terms; otherwise a quote from Jamendo.)
+- **Q3 — licences offered:** А CC BY only (any video, also monetised) · Б BY and BY-SA · В all, NC / ND marked.
+- **Q4 — the credits:** А a text for the video's description (copied, also shown in the export window) · Б А + a closing credits
+  card on the timeline.
+- **Q5 — segments:** А automatic by the energy (≥ ≈ 20–30 s, boundaries on the clips' cuts), the user moves / joins / splits them ·
+  Б one segment per clip.
+- **Q6 — after «Применить»:** А the tracks on a new audio track with cross-fades, the clips' own sound untouched · Б А + the clips'
+  sound lowered (≈ −12 dB) under the music.
+- **Q7 — the character:** А motion + sound + people, no new model · Б А + a scene model (landscape / city / sport) after a licence
+  check.
+- **Q8 — popularity:** А popularity of the month weighs in (Jamendo's default) · Б of the week (trends) · В none.
+
+### 3a. The owner's answers (2026-12-01)
+
+- **Q1 В** — Jamendo directly, Openverse as the fallback. The owner also asked for a sign-in window: without a saved sign-in the
+  function is unavailable, the sign-in kept across restarts. *Open (Q9): Jamendo's reading API needs no user account — the
+  `client_id` is the application's, registered once by the owner; a user sign-in (OAuth in the browser) gives nothing for searching
+  and playing, and the Openverse fallback works without any account.*
+- **Q2** — the editor is free, no ads, no paid features: Jamendo's API in its non-commercial terms.
+- **Q3** — every licence that allows cutting and putting to a picture: CC0, BY, BY-SA, BY-NC, BY-NC-SA; **ND left out**. NC and SA
+  are marked on the track (NC: not for a monetised video; SA: the video under the same licence).
+- **Q4** — the credits at the end of the export window's «Таймкоды для YouTube» text, only for the tracks whose licence requires
+  attribution (a CC0 track without one). Note: every Jamendo licence but CC0 is BY, and Jamendo's API terms ask to credit the artist
+  and Jamendo with a link — so in practice every Jamendo track is listed.
+- **Q3 amended (2026-12-01)** — the licences offered are a multiple choice in the general settings (CC0, BY, BY-SA, BY-NC,
+  BY-NC-SA; all on by default); ND is never offered.
+- **Q9 — one application key** (2026-12-01): the owner registers the application at Jamendo once; its `client_id` goes with the
+  editor; users sign in nowhere; no sign-in window. The key is not kept in the repository (a public key is easily reused and the
+  application suspended, as Jamendo's test key is) — it is published with the build from the local file (releases are built on this machine; no CI secret), and read from the
+  user's environment or the local settings for development; without a key the editor uses Openverse.
+- **Q5 А** — automatic segments by the energy, the user moves / joins / splits them. *(The editing of the pieces was not made: backlog FU-MU.2.)*
+- **Q6 А** — a new audio track with cross-fades; the clips' sound untouched (lowered separately if ever).
+- **Q7 А now, Б needed** — motion + sound + people first; a scene model (landscape / city / sport…) wanted — a later step after a
+  licence and size check.
+- **Q8 А + a setting** — the popularity of the month by default; in the general settings: month / week / not considered.
+
+### 4. The backlog reviewed (2026-12-01)
+
+Open: FU-HL.1 (the moments' development), FU-PV.1 C (the GPU frame — after Phase 65 likely not needed), the owner's priorities 3–4
+(Shorts per route — concept; comparing attempts), Motion Tracking Camera, FU-21.2 (clip-bound markers — a product question),
+dragging Scale / Rotation / Position by their labels, custom shortcuts, reverse / fast playback, noise reduction by key frames
+(D067 §3), the export's cover frame, the plates' X / Y offsets, key-framed colour / LUTs / curves, 360° footage; technical: the
+known timing-test flakes (ExportService rasterizer, PreviewLayers scrub, NavigationGrid, TextStyle). Not reproduced: the paused-drag
+stall on clip 161120 (D085 §7) — watched. Nothing moved without the owner's word.
+
+### 5. Implemented (2026-12-01)
+
+- **Catalogues** (`Core/Music`, `Infrastructure/Music`): `JamendoMusicCatalog` (the application's key from `Music:JamendoClientId` —
+  `src/App/appsettings.Local.json`, git-ignored, published with the build; `speed`, `fuzzytags`, `boost=popularity_week|month`,
+  `tracks/similar`, the licence from `license_ccurl`, the download only where `audiodownload_allowed`), `OpenverseMusicCatalog`
+  (anonymous; `q=speed_x mood`, `/related/`), `FallbackMusicCatalog` (Openverse on Jamendo's refusal, limit **or empty answer**; not when
+  offline). **Found with our key (2026-12-01):** every Jamendo search served by its search engine (tags, `search`, `id`, popularity,
+  similar) answers «success» with no tracks and no `results_fullcount`; plain filters work — Jamendo's fault, also reported by other
+  clients; the empty answer is asked again twice, then Openverse answers. Checked live: search, similar, download, credits.
+- **The footage's energy** (`HighlightFeatures.Motion`, `FrameActivity`; `AnalysisVersion` 3 — files analysed for the moments are
+  analysed once more) and **the segments** (`FootageSegments`: motion 0.6 / loudness 0.3 / people 0.1, a 9-s median, cuts at the
+  clips, levels held ≥ 25 s split a clip, pieces < 25 s joined; level → Jamendo speed and mood words). The scales are not calibrated.
+- **The window** «Моменты ▾ → Подобрать музыку…» (`MusicSuggestionsWorkflow`, `MusicSuggestionsViewModel`, `MusicSuggestionsView`):
+  the selected video clips or the whole timeline, their files analysed through `HighlightsCoordinator`, per segment its top 5 (the
+  first picked), ▶ / ■ streamed by Media Foundation (`MediaFoundationMusicPreviewPlayer`, NAudio.Wasapi already in the app — nothing
+  on disk), «Похожие», «Применить», «Закрыть».
+- **«Применить»** (`IMusicLibrary` / `MusicLibrary`, `MusicPlacement`): the picked tracks downloaded into the project's «Музыка» folder
+  (unsaved project: `%LOCALAPPDATA%\BoulderVideoEditor\music`) with `<file>.credits.json` beside each — **no project format change**
+  (`project.json` v30) — imported, placed on a new audio track under their segments (a segment's length or the track's), fades 1 s
+  at the start, 1.5 s at the joins, 3 s at the end; one Undo.
+- **Credits** at the end of «Таймкоды для YouTube» (`ExportWorkflow.MusicCredits`): the audio clips in the exported range whose file has
+  its credits, in time order, CC0 left out.
+- **Settings «Музыка»**: the five licences as check boxes (ND never), the popularity month / week / none.
+- Note for the owner: through Openverse «Похожие» are related by the title and the tags, not by the sound.
+- **2026-12-06, Jamendo's search works again** (the owner: «попробуй ещё раз»): tags, speed, popularity, `search`, `id` answer; only
+  `tracks/similar` answers nothing for every track. So: Jamendo's «similar» falls back to a search by the seed's own tags at its speed
+  (`LikeQuery`); fewer than five tracks are topped up from Openverse (each once, Jamendo's first); a track Jamendo does not allow to
+  download is no longer offered; HTML entities in titles / names decoded. Checked live through the app's catalogue: 5 tracks per level,
+  5 similar.
+
+### 6. Amendment 1 — the owner's check of 1.19.0 (2026-12-06)
+
+The owner (project «Сочи», phone video by hand): «технически работает, но целевое ещё не достигнуто» — (a) no volume for listening;
+(b) different clips got the same five tracks; (c) the tracks do not fit the clips' dynamics (a sleeping dog came out «активно»).
+
+Found (the 1.19.0 run's cached features, 5 files): the motion per second is 0.04–0.14 median on every file — near the scale's top
+(0.15): on a hand-held phone the picture moves between key frames ≈ 1 s apart by the hand's shake alone, so the frame difference
+measures the shake, not the action; with the sound and the people every piece is «активно». (b) follows: one segment of the same level →
+the same query → Jamendo's same answer.
+
+Done: (a) a volume slider in the window (`MusicPreviewVolume` in the user's settings, 70 % by default).
+
+Proposed (the owner's decision): (1) the motion with the shake taken out (the thumbnails aligned by the best shift before comparing; a
+pan counted apart), the scales calibrated on «Сочи»; (2) variety — no track offered twice in one window, a different page of the
+catalogue per segment; (3) **the scene model (Q7 Б)** — a zero-shot image model on the key frames (SigLIP 2, Apache-2.0, already run in
+the highlights lab) naming the scene and mood («calm nature», «sleeping animal», «city street», «party», «sport»…) → the energy and the
+genres / moods asked of Jamendo; a research step first (licence, size, speed, accuracy on «Сочи»).
+
+**Amendment 1, the owner's answer (2026-12-06): all together** — (1) motion without the shake, (2) variety, (3) the scene model. The lab
+(`C:\BoulderMusicLab`; «Сочи» read through a copy of its `project.json`, its media read only):
+- **SigLIP 2 zero-shot on «Сочи»** (the highlights lab's key-frame embeddings, 20 scene prompts with an energy 1–5 and Jamendo tags each):
+  the clips are named sensibly — the dogs «a cat or a dog» 0.7–0.98 and «a sleeping or resting animal», the sea at sunset «the sea, a
+  beach» + «a sunset», the cafe «people eating in a cafe» / «friends talking», the road «a view from a moving car» 0.99, the running
+  «sport and fast action» 0.6–0.7; the energy spreads 1.0–4.2 over the clips (the motion gave «активно» to all).
+- **The motion with the shake taken out does not help**: 2 pictures a second, 48 px, the best shift ±6 px removed — median per second:
+  the sleeping dog 0.18, the dogs 0.13, the running 0.15, the trail 0.17, the cafe 0.075, the car 0.10 — the hand-held phone moves more
+  than the subjects; the sleeping dog is «the most active». So the energy comes from the scene; the motion stays only as a minor sign
+  (or none) — to be decided on the measurements with the model in the app.
+- The minimal FFmpeg of the app has no `fps` filter, and `-skip_frame nokey` decodes every frame of these HEVC phone files (4 622 frames of
+  a 77-s 60-fps clip): the «key frames only» of D082 does not hold for them — noted, not this phase's.
+- Next: the vision tower exported to ONNX (needs the `onnx` package in the lab), its size (fp32 ≈ 370 MB, fp16 ≈ 190 MB, int8 ≈ 95 MB) and
+  speed measured; the text side computed once in the lab and shipped as a table (no tokenizer in the app).
+- **The vision tower in ONNX** (`onnx` 1.23.2 and `onnxruntime` 1.32.0 installed into the lab's venv on the owner's word, 2026-12-06):
+  fp32 372 MB, 68–74 ms a frame on the processor (8 threads); **fp16 186 MB — the same embeddings (cosine 1.0000, the top scene 100 %
+  of 63 «Сочи» frames)**, 71–73 ms; int8 (dynamic, also per-channel MatMul only) 99–102 MB, 23–29 ms, but wrong (cosine 0.78–0.82, the
+  top scene the same in 48 %) — not usable. A frame a second: about 4 minutes of the processor per hour of video (the card faster).
+- **The owner's answer: fp16, 186 MB** (2026-12-06). **Implemented (amendment 1):**
+  - `scene-v1` pinned (`src/Vision/Scenes/OnnxSceneVision.cs`: `siglip2_base_vision_fp16.onnx`, 186 152 435 bytes, SHA-256 05b5c8af…3640;
+    on the graphics card by DirectML ≈ 30 ms a frame, the processor ≈ 95–150 ms as the fallback; the frame stretched to 224 by area
+    averaging, RGB in [−1, 1]) — the same scenes as the lab on «Сочи» frames; in `ModelCatalog`, `tools/models/models.json` (**version
+    1.1** — the web Setup of the next release needs the GitHub release `models-1.1`, published by the owner), the notices and the
+    Apache-2.0 text; recipes `tools/scene-models/` (the export, the scene table).
+  - The scene table `src/Core/Music/scenes-v1.json` (20 scenes: prompt, energy 1–5, Jamendo tags, short names ru / en, the text
+    embedding; logit scale 112.67) — `SceneCatalog`.
+  - The analysis (`HighlightAnalyzer`, `HighlightsCoordinator`): the scenes of the first key frame of each second when the model is
+    installed (`HighlightFeatures.Scenes`, `AnalysisVersion` 4, the cache «AIVEHLF3» with the scenes; the key names the scene model —
+    installing it analyses the files again).
+  - The energy (`FootageSegments`): with scenes 0.85 × the scene's energy + 0.15 × the loudness, the motion left out; a segment ends
+    where the level **or the scene** changes for ≥ 25 s, neighbours join only of one level and one scene; the segment asks Jamendo for
+    its scene's tags and shows its name («1. 0:53–1:20 · спокойно · животные»).
+  - Variety: no track is offered to two segments of the window (`MusicQuery.Exclude`; Jamendo asks more by the excluded count).
+
+### 7. Amendment 2 — the owner's check of 1.19.1 (2026-12-06)
+
+The owner: the same five tracks for every clip analysed; wanted — scrubbing a track with its outline (to jump to the middle, see its
+peaks and dynamics) and a search by name for a song the user knows.
+
+Found: every file of his 1.19.1 run was analysed **without the scenes** (the cache keys say `noscene`), so the energy fell back to the
+shaky motion — «активно» everywhere — and one query, one answer. The same code with the same model, project copy and composition gives
+the scenes here (20 per second, both the debug build and the portable's own libraries); the reason in his process is unknown: **his
+instances write no log at all** (the app log of 2026-12-06 has only the checks' starts; also 2026-12-01) — two instances of 1.19.1 were
+running, started the same second. Open: the missing log.
+
+Changed: the scene check's failure is logged (with the file) and shown in the window («Файлов без сцен: N из M … Причина: …»); a file
+analysed without the scenes while the model is wired is not cached and is analysed again by the next window; a failed model load is not
+remembered (the next file tries again). Variety: the tracks offered by the earlier windows of a project (this session, the last 80) are
+not offered again. Search: a field per piece — Jamendo `search=` / Openverse `q=` by the words, the licences kept, any length, the best
+match picked (8 shown). Scrubbing: the playing track shows its outline (`MusicWaveform`, 160 peaks read from the stream once in the
+background — 1.5 s for a 5-min track), the played part in the accent colour; a press or drag moves the track there.
+
+**Amendment 2, the cause found (2026-12-06):** the owner's 1.19.2 says «scene-v1 is not installed, no siglip2_base_vision_fp16.onnx». The
+model was copied into `%LOCALAPPDATA%\BoulderVideoEditor\models\scene-v1` by the implementing session's sandboxed shell, whose writes
+outside the working folder are seen by that session only — the owner's application never had the model (hence `noscene` in his
+analyses). The same sandbox explains «no log»: once the session's own run wrote the day's log, the session saw its own copy of it. Not
+a product defect; the open «missing log» item is closed. The model is now in `artifacts/models/scene-v1/` (the repository's folder,
+git-ignored) for the owner to copy; a release delivers it through the models package (`models-1.1`).
+
+### 8. Amendment 3 — the owner's check of 1.19.2 with the scene model (2026-12-07)
+
+«Намного лучше с моделью». Two remarks, both fixed:
+1. **«Применить» takes the nearest free audio track** (Q6 А's «a new audio track» replaced): from the top, the first track free under all
+   the pieces, else the first one free under each piece; a new track only when none is free. Never a locked or muted track, nor one a
+   ducking listens to. Judged on the frames the clip takes; nothing on the timeline is cut. Still one Undo.
+2. **An audio track a clip's move to another track leaves empty is removed** in the same step (D071 amendment 2's rule for the video
+   tracks): never the first audio track, a locked one, an empty track the user made or one a ducking listens to. **A
+   deletion too** (Delete, Ripple delete, the media removed; the owner, 2026-12-07): the track goes with its volume and ducking, Undo
+   brings them back.
+
+### 9. Amendment 4 — the window, the licence filter, «Хайлайты» (the owner, 2026-12-08; his check of 1.19.4: «всё ок»)
+
+1. **The window is as tall as its content** (one piece: 660 × 478 instead of 720 × 640), up to 85 % of the screen, then the list scrolls;
+   it stays centred while it grows, keeps its height when a track starts or stops, and the user's own resize holds. The licence notes
+   and the catalogue's line are shorter (the rest in tooltips).
+2. **Licence buttons in the window** — CC0, BY, BY-SA, BY-NC, BY-NC-SA, several at once; none pressed: every licence. They start as the
+   settings say (all allowed there: none pressed) and hold for this window, also for «Найти» and «Похожие». **«Подобрать заново»**
+   searches every piece again by them: a track the user chose stays while its licence fits; the same licences again bring other
+   tracks; when a licence has too few, the ones offered earlier fill the list.
+3. **«Моменты» → «Хайлайты»** in the button, its menu and every message (English: Highlights). The template «Хайлайт» keeps its name.
+4. **Found: about 90 % of Jamendo's answers were «-ND»**, thrown away after the answer (2–3 usable of 30). Jamendo filters now
+   (`ccnd=false`, `ccnc` / `ccsa` when the chosen licences agree): 100 usable of 100. **Jamendo has no CC0 tracks** (Openverse: 0 too), so
+   CC0 alone finds nothing.
+Also fixed: a playing track that leaves the list stops; after a catalogue failure the other pieces no longer say «Поиск треков…».
+
+### 10. Amendment 5 — «Фильтры» (the owner, 2026-12-08)
+
+A button beside «Подобрать заново» opens a panel with Jamendo's filters: genre (27), mood and theme (22), instruments (13), tempo (5),
+singing (none / any / female / male), sound (acoustic / electric); the button shows how many are on, «Сбросить» clears them. Only tags
+with hundreds of usable tracks, one of each set of Jamendo's synonyms (calm = relaxing = peaceful).
+- Within a group any choice fits, the groups all hold. Without a mood the piece's scene weighs in first and is dropped when too little is
+  found; without a tempo the piece's tempo holds. Jamendo checks it all (`tags` all, `fuzzytags` any; up to 6 combinations at once).
+- For this window only. «Найти» by the words ignores them; «Похожие» keeps the singing and the sound.
+- Openverse does not know them: with a filter on it adds nothing, and Jamendo's failure is told.
+- Checked live: rock / jazz by the scene; with happy / epic and no words; an impossible set says «Ничего не нашлось».
+
+### 11. Amendment 6 — the owner's check of 1.19.5 (2026-12-08)
+
+1. **The filter panel's button searched nothing**: its Click closed the panel before the button's command ran. The panel closes after the
+   command now (checked by pressing the real button; the old way reproduced).
+2. The panel's green button is **«Применить фильтры»**; «Подобрать заново» in the window stays neutral (the window's green one is
+   «Применить»).
+3. **The artist's country** — 23 countries, several at once. Jamendo's tracks have no country, its artists do (`artists/locations`, 50 ids a
+   request): pages of 200 fitting tracks are read (at most 4) until five are found, the artists' countries remembered for the session.
+   0.8–2 s a piece live. «Похожие» keeps the country. A rare country with narrow filters may find nothing.
+
+### 12. Amendment 7 — the independent review (2026-12-08, `phase-reviewer`: FAIL → fixed)
+
+1. «Подобрать музыку…» is off while an export runs (D023). Closing the window ends «Применить»: nothing lands on the timeline afterwards;
+   the project is checked again after the import.
+2. **Without the scene model «Найти хайлайты» is cached again** (amendment 2 did not cache it, so every session analysed every file). The
+   music window analyses such files again only when the model is usable; the old highlights hold until then.
+3. «Найти» by the words finds a song offered before. 4. A scene model failing on a picture leaves the file's highlights whole, and the
+   model starts anew next time.
+5. A download without data for 30 s fails; a page saved instead of the track (a sign-in page) is refused and replaced; file names are
+   never cut inside an emoji, the track's id is cleaned.
+6. Openverse does not bring back a track Jamendo said may not be downloaded. Known gap: a track Jamendo was not asked about (no key, an
+   outage) can't be judged.
+7. A sound device lost while listening no longer hangs the preview.
+Also: audio clips cut off a track that went with them are pasted on the nearest free audio track, else a new one; «Фильтры» is hidden
+without a Jamendo key; a Jamendo failure is told for «Похожие» with filters too; a country's pages are not asked twice.
+Closing the window does not stop a running analysis: it goes on in the background and shows its highlights.

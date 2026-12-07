@@ -1,6 +1,6 @@
 {
   "comment": "S1 (D066 §3): the AI models of Boulder Video Editor 1.0 — the folders under %LOCALAPPDATA%\\BoulderVideoEditor\\models and their files. Must equal the pinned files in src/Vision (HoldModel, PeopleModel, AudioModel); Vision.Tests checks it.",
-  "version": "1.0",
+  "version": "1.1",
   "folders": [
     {
       "folder": "sam2.1-large",
@@ -31,6 +31,13 @@
       "files": [
         { "name": "denoiser_model.onnx", "length": 16104687, "sha256": "fe5eb64fa2e4154c83f8e4935e82871c850c154387ee892e0ab65fe179e7d8c9" },
         { "name": "silero_vad.onnx", "length": 2327524, "sha256": "1a153a22f4509e292a94e67d6f9b85e8deb25b4988682b7e174c65279d8788e3" }
+      ]
+    },
+    {
+      "folder": "scene-v1",
+      "purpose": "music suggestions: what the picture shows (D086)",
+      "files": [
+        { "name": "siglip2_base_vision_fp16.onnx", "length": 186152435, "sha256": "05b5c8afcc2af9d5e1fbf24c0616f2b2cbb66fb3bc7abe6d0a11e13dda943640" }
       ]
     }
   ]

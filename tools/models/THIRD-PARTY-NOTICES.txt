@@ -46,3 +46,12 @@ licenses\DEEPFILTERNET-LICENSE-Apache-2.0.txt).
 Silero VAD v5 - Copyright (c) 2020-present Silero Team.
 Source: https://github.com/snakers4/silero-vad, src/silero_vad/data/silero_vad.onnx.
 Licence: MIT (licenses\SILERO-VAD-LICENSE-MIT.txt).
+
+
+scene-v1\  - music suggestions: what the picture shows
+-----------------------------------------------------
+SigLIP 2 base patch16 224 - Copyright 2025 Google LLC.
+Source: https://huggingface.co/google/siglip2-base-patch16-224 (model.safetensors).
+Licence: Apache License 2.0 (licenses\SIGLIP2-LICENSE-Apache-2.0.txt).
+Modification: the vision tower exported to ONNX by tools/scene-models/export_siglip2_vision.py and converted to float16 (ONNX Runtime's
+float16 converter); the text side computed once into the application's scene table by tools/scene-models/make_scene_table.py.

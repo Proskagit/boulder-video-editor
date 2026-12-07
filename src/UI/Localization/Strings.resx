@@ -4356,19 +4356,19 @@ Everything else works without the models. They can also be installed later: «Se
     <value>Reset: to the «Auto» value if it was used, else to 0</value>
   </data>
   <data name="Activity_Moments" xml:space="preserve">
-    <value>Finding moments</value>
+    <value>Finding highlights</value>
   </data>
   <data name="Moments_Failed" xml:space="preserve">
-    <value>Moments of {0} were not found: {1}</value>
+    <value>Highlights of {0} were not found: {1}</value>
   </data>
   <data name="Moments_Done" xml:space="preserve">
-    <value>Moments found — the amber strips over the clips</value>
+    <value>Highlights found — the amber strips over the clips</value>
   </data>
   <data name="Moments_Climbing" xml:space="preserve">
     <value>Climbing in the centre</value>
   </data>
   <data name="Moments_Moment" xml:space="preserve">
-    <value>Moment</value>
+    <value>Highlight</value>
   </data>
   <data name="Moments_ReasonPeople" xml:space="preserve">
     <value>people in frame</value>
@@ -4377,63 +4377,567 @@ Everything else works without the models. They can also be installed later: «Se
     <value>sound</value>
   </data>
   <data name="Moments_Queued" xml:space="preserve">
-    <value>Finding moments in {0} video file(s) in the background…</value>
+    <value>Finding highlights in {0} video file(s) in the background…</value>
   </data>
   <data name="Moments_AlreadyThere" xml:space="preserve">
-    <value>The moments of these clips are already shown</value>
+    <value>The highlights of these clips are already shown</value>
   </data>
   <data name="Moments_NoVideo" xml:space="preserve">
     <value>No video clip to look at</value>
   </data>
   <data name="Moments_NothingToKeep" xml:space="preserve">
-    <value>No clip with moments to cut</value>
+    <value>No clip with highlights to cut</value>
   </data>
   <data name="Moments_Kept" xml:space="preserve">
-    <value>Only the moments are left in {0} clip(s)</value>
+    <value>Only the highlights are left in {0} clip(s)</value>
   </data>
   <data name="Moments_NothingToDelete" xml:space="preserve">
-    <value>No clip without moments (a clip not looked at is never deleted)</value>
+    <value>No clip without highlights (a clip not looked at is never deleted)</value>
   </data>
   <data name="Moments_Deleted" xml:space="preserve">
-    <value>Clips without moments deleted: {0}</value>
+    <value>Clips without highlights deleted: {0}</value>
   </data>
   <data name="Moments_Find" xml:space="preserve">
-    <value>Find moments (ordinary video)</value>
+    <value>Find highlights (ordinary video)</value>
   </data>
   <data name="Moments_Find_Desc" xml:space="preserve">
     <value>The selected video clips, else all: the best pieces — people in frame and the sound</value>
   </data>
   <data name="Moments_Keep" xml:space="preserve">
-    <value>Keep only moments</value>
+    <value>Keep only highlights</value>
   </data>
   <data name="Moments_Keep_Desc" xml:space="preserve">
-    <value>Cut the clips to their moments, the rest is deleted (one Undo)</value>
+    <value>Cut the clips to their highlights, the rest is deleted (one Undo)</value>
   </data>
   <data name="Moments_DeleteEmpty" xml:space="preserve">
-    <value>Delete clips without moments</value>
+    <value>Delete clips without highlights</value>
   </data>
   <data name="Moments_DeleteEmpty_Desc" xml:space="preserve">
     <value>Only clips that were looked at (one Undo)</value>
   </data>
   <data name="Timeline_MomentsTip" xml:space="preserve">
-    <value>Moments: the bright parts of the clips — the climbing in the centre of the frame in the gym, the best pieces elsewhere</value>
+    <value>Highlights: the bright parts of the clips — the climbing in the centre of the frame in the gym, the best pieces elsewhere</value>
   </data>
   <data name="Timeline_Moments" xml:space="preserve">
-    <value>Moments</value>
+    <value>Highlights</value>
   </data>
   <data name="Moments_ReadError" xml:space="preserve">
     <value>the file could not be read</value>
   </data>
   <data name="Moments_DonePartly" xml:space="preserve">
-    <value>Moments found, but {0} file(s) failed — last: {1}</value>
+    <value>Highlights found, but {0} file(s) failed — last: {1}</value>
   </data>
   <data name="Moments_LockedSkipped" xml:space="preserve">
     <value>(clips on locked tracks left: {0})</value>
   </data>
   <data name="Moments_FindGym" xml:space="preserve">
-    <value>Find moments in the gym (climbing in the centre of the frame)</value>
+    <value>Find highlights in the gym (climbing in the centre of the frame)</value>
   </data>
   <data name="Moments_FindGym_Desc" xml:space="preserve">
     <value>The selected video clips, else all: every stretch where someone climbs in the centre of the frame</value>
+  </data>
+  <data name="Music_Suggest" xml:space="preserve">
+    <value>Suggest music…</value>
+  </data>
+  <data name="Music_Suggest_Desc" xml:space="preserve">
+    <value>The selected clips, else the whole timeline: free tracks fitting each piece</value>
+  </data>
+  <data name="Music_Title" xml:space="preserve">
+    <value>Music suggestions</value>
+  </data>
+  <data name="Music_Analysing0" xml:space="preserve">
+    <value>Analysing the video…</value>
+  </data>
+  <data name="Music_Analysing" xml:space="preserve">
+    <value>Analysing the video… {0} of {1} files</value>
+  </data>
+  <data name="Music_Searching" xml:space="preserve">
+    <value>Searching for tracks…</value>
+  </data>
+  <data name="Music_Ready" xml:space="preserve">
+    <value>{0} pieces. Pick a track for each; ▶ to listen.</value>
+  </data>
+  <data name="Music_NoClips" xml:space="preserve">
+    <value>There is no video on the timeline.</value>
+  </data>
+  <data name="Music_NoLicences" xml:space="preserve">
+    <value>No licence is chosen in the settings («Музыка»).</value>
+  </data>
+  <data name="Music_Offline" xml:space="preserve">
+    <value>No internet connection — the music catalogue is unavailable.</value>
+  </data>
+  <data name="Music_RateLimited" xml:space="preserve">
+    <value>Too many requests to the catalogue — try again in a minute.</value>
+  </data>
+  <data name="Music_Refused" xml:space="preserve">
+    <value>The music catalogue did not answer: {0}</value>
+  </data>
+  <data name="Music_NoTracks" xml:space="preserve">
+    <value>Nothing found</value>
+  </data>
+  <data name="Music_Segment" xml:space="preserve">
+    <value>{0}. {1}–{2} · {3}</value>
+  </data>
+  <data name="Music_Level1" xml:space="preserve">
+    <value>very calm</value>
+  </data>
+  <data name="Music_Level2" xml:space="preserve">
+    <value>calm</value>
+  </data>
+  <data name="Music_Level3" xml:space="preserve">
+    <value>moderate</value>
+  </data>
+  <data name="Music_Level4" xml:space="preserve">
+    <value>lively</value>
+  </data>
+  <data name="Music_Level5" xml:space="preserve">
+    <value>very lively</value>
+  </data>
+  <data name="Music_Similar" xml:space="preserve">
+    <value>Similar</value>
+  </data>
+  <data name="Music_SimilarTip" xml:space="preserve">
+    <value>Replace the list by tracks similar to the chosen one</value>
+  </data>
+  <data name="Music_PlayTip" xml:space="preserve">
+    <value>Listen / stop</value>
+  </data>
+  <data name="Music_PickTip" xml:space="preserve">
+    <value>Use this track for the piece</value>
+  </data>
+  <data name="Music_NonCommercial" xml:space="preserve">
+    <value>not monetised</value>
+  </data>
+  <data name="Music_ShareAlike" xml:space="preserve">
+    <value>the video under the same licence</value>
+  </data>
+  <data name="Music_PlayFailed" xml:space="preserve">
+    <value>The track does not play: {0}</value>
+  </data>
+  <data name="Music_Source" xml:space="preserve">
+    <value>Tracks: {0}</value>
+  </data>
+  <data name="Music_Apply" xml:space="preserve">
+    <value>Apply</value>
+  </data>
+  <data name="Music_ApplyTip" xml:space="preserve">
+    <value>Download the chosen tracks and put them on the nearest free audio track under their pieces</value>
+  </data>
+  <data name="Music_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Music_ApplyFailed" xml:space="preserve">
+    <value>The music could not be put on the timeline (see the log).</value>
+  </data>
+  <data name="Music_Downloading" xml:space="preserve">
+    <value>Downloading the tracks… {0} of {1}</value>
+  </data>
+  <data name="Music_NotDownloaded" xml:space="preserve">
+    <value>Not downloaded: {0}</value>
+  </data>
+  <data name="Music_Importing" xml:space="preserve">
+    <value>Adding to the timeline…</value>
+  </data>
+  <data name="Music_Applied" xml:space="preserve">
+    <value>Music added: {0} (audio track {1}).</value>
+  </data>
+  <data name="Music_CreditsHeader" xml:space="preserve">
+    <value>Music:</value>
+  </data>
+  <data name="AppSettings_NavMusic" xml:space="preserve">
+    <value>Music</value>
+  </data>
+  <data name="AppSettings_Music" xml:space="preserve">
+    <value>Music suggestions</value>
+  </data>
+  <data name="AppSettings_MusicLicences" xml:space="preserve">
+    <value>Licences of the suggested tracks</value>
+  </data>
+  <data name="AppSettings_MusicCc0" xml:space="preserve">
+    <value>CC0 — no conditions</value>
+  </data>
+  <data name="AppSettings_MusicBy" xml:space="preserve">
+    <value>CC BY — name the author</value>
+  </data>
+  <data name="AppSettings_MusicBySa" xml:space="preserve">
+    <value>CC BY-SA — the author; the video under the same licence</value>
+  </data>
+  <data name="AppSettings_MusicByNc" xml:space="preserve">
+    <value>CC BY-NC — the author; not for a monetised video</value>
+  </data>
+  <data name="AppSettings_MusicByNcSa" xml:space="preserve">
+    <value>CC BY-NC-SA — the author; not monetised; the same licence</value>
+  </data>
+  <data name="AppSettings_MusicLicencesNote" xml:space="preserve">
+    <value>«-ND» tracks are never offered: such music may not be cut and put to a video. The authors go to the end of «YouTube timestamps» in the export window.</value>
+  </data>
+  <data name="AppSettings_MusicPopularity" xml:space="preserve">
+    <value>Popularity</value>
+  </data>
+  <data name="AppSettings_MusicPopularityMonth" xml:space="preserve">
+    <value>Of the month</value>
+  </data>
+  <data name="AppSettings_MusicPopularityWeek" xml:space="preserve">
+    <value>Of the week (trends)</value>
+  </data>
+  <data name="AppSettings_MusicPopularityNone" xml:space="preserve">
+    <value>Not considered</value>
+  </data>
+  <data name="AppSettings_MusicPopularityNote" xml:space="preserve">
+    <value>Raises the tracks popular on Jamendo in the list; the Openverse fallback has no popularity.</value>
+  </data>
+  <data name="Music_VolumeTip" xml:space="preserve">
+    <value>Listening volume</value>
+  </data>
+  <data name="Music_NoScenes" xml:space="preserve">
+    <value>{0} of {1} files have no scenes — the music follows only their sound. Why: {2}</value>
+  </data>
+  <data name="Music_NoSceneModel" xml:space="preserve">
+    <value>the scene model is not installed (Settings → AI models)</value>
+  </data>
+  <data name="Music_Find" xml:space="preserve">
+    <value>Find</value>
+  </data>
+  <data name="Music_FindWatermark" xml:space="preserve">
+    <value>A song you know: its title or artist</value>
+  </data>
+  <data name="Music_SourceTip" xml:space="preserve">
+    <value>Listening streams the tracks; nothing is saved until «Apply».</value>
+  </data>
+  <data name="Music_Licences" xml:space="preserve">
+    <value>Licences:</value>
+  </data>
+  <data name="Music_LicencesTip" xml:space="preserve">
+    <value>Choose one or several; none chosen — every licence</value>
+  </data>
+  <data name="Music_SearchAgain" xml:space="preserve">
+    <value>Search again</value>
+  </data>
+  <data name="Music_SearchAgainTip" xml:space="preserve">
+    <value>Search for every piece again by the chosen licences and filters. The tracks you chose stay if their licence fits.</value>
+  </data>
+  <data name="MusicTag_pop" xml:space="preserve">
+    <value>Pop</value>
+  </data>
+  <data name="MusicTag_rock" xml:space="preserve">
+    <value>Rock</value>
+  </data>
+  <data name="MusicTag_indie" xml:space="preserve">
+    <value>Indie</value>
+  </data>
+  <data name="MusicTag_electronic" xml:space="preserve">
+    <value>Electronic</value>
+  </data>
+  <data name="MusicTag_hiphop" xml:space="preserve">
+    <value>Hip-hop</value>
+  </data>
+  <data name="MusicTag_lofi" xml:space="preserve">
+    <value>Lo-fi</value>
+  </data>
+  <data name="MusicTag_chillout" xml:space="preserve">
+    <value>Chillout</value>
+  </data>
+  <data name="MusicTag_lounge" xml:space="preserve">
+    <value>Lounge</value>
+  </data>
+  <data name="MusicTag_ambient" xml:space="preserve">
+    <value>Ambient</value>
+  </data>
+  <data name="MusicTag_jazz" xml:space="preserve">
+    <value>Jazz</value>
+  </data>
+  <data name="MusicTag_blues" xml:space="preserve">
+    <value>Blues</value>
+  </data>
+  <data name="MusicTag_soul" xml:space="preserve">
+    <value>Soul</value>
+  </data>
+  <data name="MusicTag_funk" xml:space="preserve">
+    <value>Funk</value>
+  </data>
+  <data name="MusicTag_disco" xml:space="preserve">
+    <value>Disco</value>
+  </data>
+  <data name="MusicTag_dance" xml:space="preserve">
+    <value>Dance</value>
+  </data>
+  <data name="MusicTag_house" xml:space="preserve">
+    <value>House</value>
+  </data>
+  <data name="MusicTag_techno" xml:space="preserve">
+    <value>Techno</value>
+  </data>
+  <data name="MusicTag_drumnbass" xml:space="preserve">
+    <value>Drum &amp; bass</value>
+  </data>
+  <data name="MusicTag_reggae" xml:space="preserve">
+    <value>Reggae</value>
+  </data>
+  <data name="MusicTag_latin" xml:space="preserve">
+    <value>Latin</value>
+  </data>
+  <data name="MusicTag_folk" xml:space="preserve">
+    <value>Folk</value>
+  </data>
+  <data name="MusicTag_country" xml:space="preserve">
+    <value>Country</value>
+  </data>
+  <data name="MusicTag_world" xml:space="preserve">
+    <value>World</value>
+  </data>
+  <data name="MusicTag_classical" xml:space="preserve">
+    <value>Classical</value>
+  </data>
+  <data name="MusicTag_soundtrack" xml:space="preserve">
+    <value>Soundtrack</value>
+  </data>
+  <data name="MusicTag_punk" xml:space="preserve">
+    <value>Punk</value>
+  </data>
+  <data name="MusicTag_metal" xml:space="preserve">
+    <value>Metal</value>
+  </data>
+  <data name="MusicTag_calm" xml:space="preserve">
+    <value>Calm</value>
+  </data>
+  <data name="MusicTag_happy" xml:space="preserve">
+    <value>Happy</value>
+  </data>
+  <data name="MusicTag_positive" xml:space="preserve">
+    <value>Positive</value>
+  </data>
+  <data name="MusicTag_fun" xml:space="preserve">
+    <value>Fun</value>
+  </data>
+  <data name="MusicTag_energetic" xml:space="preserve">
+    <value>Energetic</value>
+  </data>
+  <data name="MusicTag_groovy" xml:space="preserve">
+    <value>Groovy</value>
+  </data>
+  <data name="MusicTag_uplifting" xml:space="preserve">
+    <value>Uplifting</value>
+  </data>
+  <data name="MusicTag_motivational" xml:space="preserve">
+    <value>Motivational</value>
+  </data>
+  <data name="MusicTag_epic" xml:space="preserve">
+    <value>Epic</value>
+  </data>
+  <data name="MusicTag_dramatic" xml:space="preserve">
+    <value>Dramatic</value>
+  </data>
+  <data name="MusicTag_romantic" xml:space="preserve">
+    <value>Romantic</value>
+  </data>
+  <data name="MusicTag_dreamy" xml:space="preserve">
+    <value>Dreamy</value>
+  </data>
+  <data name="MusicTag_emotional" xml:space="preserve">
+    <value>Emotional</value>
+  </data>
+  <data name="MusicTag_melancholic" xml:space="preserve">
+    <value>Melancholic</value>
+  </data>
+  <data name="MusicTag_sad" xml:space="preserve">
+    <value>Sad</value>
+  </data>
+  <data name="MusicTag_dark" xml:space="preserve">
+    <value>Dark</value>
+  </data>
+  <data name="MusicTag_travel" xml:space="preserve">
+    <value>Travel</value>
+  </data>
+  <data name="MusicTag_adventure" xml:space="preserve">
+    <value>Adventure</value>
+  </data>
+  <data name="MusicTag_nature" xml:space="preserve">
+    <value>Nature</value>
+  </data>
+  <data name="MusicTag_summer" xml:space="preserve">
+    <value>Summer</value>
+  </data>
+  <data name="MusicTag_sport" xml:space="preserve">
+    <value>Sport</value>
+  </data>
+  <data name="MusicTag_party" xml:space="preserve">
+    <value>Party</value>
+  </data>
+  <data name="MusicTag_piano" xml:space="preserve">
+    <value>Piano</value>
+  </data>
+  <data name="MusicTag_acousticguitar" xml:space="preserve">
+    <value>Acoustic guitar</value>
+  </data>
+  <data name="MusicTag_electricguitar" xml:space="preserve">
+    <value>Electric guitar</value>
+  </data>
+  <data name="MusicTag_ukulele" xml:space="preserve">
+    <value>Ukulele</value>
+  </data>
+  <data name="MusicTag_synthesizer" xml:space="preserve">
+    <value>Synthesizer</value>
+  </data>
+  <data name="MusicTag_drums" xml:space="preserve">
+    <value>Drums</value>
+  </data>
+  <data name="MusicTag_strings" xml:space="preserve">
+    <value>Strings</value>
+  </data>
+  <data name="MusicTag_violin" xml:space="preserve">
+    <value>Violin</value>
+  </data>
+  <data name="MusicTag_orchestra" xml:space="preserve">
+    <value>Orchestra</value>
+  </data>
+  <data name="MusicTag_saxophone" xml:space="preserve">
+    <value>Saxophone</value>
+  </data>
+  <data name="MusicTag_trumpet" xml:space="preserve">
+    <value>Trumpet</value>
+  </data>
+  <data name="MusicTag_flute" xml:space="preserve">
+    <value>Flute</value>
+  </data>
+  <data name="MusicTag_accordion" xml:space="preserve">
+    <value>Accordion</value>
+  </data>
+  <data name="Music_Filters" xml:space="preserve">
+    <value>Filters</value>
+  </data>
+  <data name="Music_FiltersTip" xml:space="preserve">
+    <value>Genre, mood, instruments, tempo, singing, country</value>
+  </data>
+  <data name="Music_FiltersClear" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="Music_FilterGenres" xml:space="preserve">
+    <value>Genre</value>
+  </data>
+  <data name="Music_FilterMoods" xml:space="preserve">
+    <value>Mood and theme (none — by the video)</value>
+  </data>
+  <data name="Music_FilterInstruments" xml:space="preserve">
+    <value>Instruments</value>
+  </data>
+  <data name="Music_FilterTempo" xml:space="preserve">
+    <value>Tempo (none — by the video)</value>
+  </data>
+  <data name="Music_FilterVoice" xml:space="preserve">
+    <value>Singing</value>
+  </data>
+  <data name="Music_FilterSound" xml:space="preserve">
+    <value>Sound</value>
+  </data>
+  <data name="Music_Tempo1" xml:space="preserve">
+    <value>Very slow</value>
+  </data>
+  <data name="Music_Tempo2" xml:space="preserve">
+    <value>Slow</value>
+  </data>
+  <data name="Music_Tempo3" xml:space="preserve">
+    <value>Medium</value>
+  </data>
+  <data name="Music_Tempo4" xml:space="preserve">
+    <value>Fast</value>
+  </data>
+  <data name="Music_Tempo5" xml:space="preserve">
+    <value>Very fast</value>
+  </data>
+  <data name="Music_VoiceNone" xml:space="preserve">
+    <value>No words</value>
+  </data>
+  <data name="Music_VoiceAny" xml:space="preserve">
+    <value>With singing</value>
+  </data>
+  <data name="Music_VoiceFemale" xml:space="preserve">
+    <value>Female</value>
+  </data>
+  <data name="Music_VoiceMale" xml:space="preserve">
+    <value>Male</value>
+  </data>
+  <data name="Music_SoundAcoustic" xml:space="preserve">
+    <value>Acoustic</value>
+  </data>
+  <data name="Music_SoundElectric" xml:space="preserve">
+    <value>Electric</value>
+  </data>
+  <data name="MusicCountry_RUS" xml:space="preserve">
+    <value>Russia</value>
+  </data>
+  <data name="MusicCountry_UKR" xml:space="preserve">
+    <value>Ukraine</value>
+  </data>
+  <data name="MusicCountry_BLR" xml:space="preserve">
+    <value>Belarus</value>
+  </data>
+  <data name="MusicCountry_KAZ" xml:space="preserve">
+    <value>Kazakhstan</value>
+  </data>
+  <data name="MusicCountry_FRA" xml:space="preserve">
+    <value>France</value>
+  </data>
+  <data name="MusicCountry_USA" xml:space="preserve">
+    <value>USA</value>
+  </data>
+  <data name="MusicCountry_DEU" xml:space="preserve">
+    <value>Germany</value>
+  </data>
+  <data name="MusicCountry_ITA" xml:space="preserve">
+    <value>Italy</value>
+  </data>
+  <data name="MusicCountry_ESP" xml:space="preserve">
+    <value>Spain</value>
+  </data>
+  <data name="MusicCountry_PRT" xml:space="preserve">
+    <value>Portugal</value>
+  </data>
+  <data name="MusicCountry_GBR" xml:space="preserve">
+    <value>United Kingdom</value>
+  </data>
+  <data name="MusicCountry_POL" xml:space="preserve">
+    <value>Poland</value>
+  </data>
+  <data name="MusicCountry_BGR" xml:space="preserve">
+    <value>Bulgaria</value>
+  </data>
+  <data name="MusicCountry_GRC" xml:space="preserve">
+    <value>Greece</value>
+  </data>
+  <data name="MusicCountry_SWE" xml:space="preserve">
+    <value>Sweden</value>
+  </data>
+  <data name="MusicCountry_NLD" xml:space="preserve">
+    <value>Netherlands</value>
+  </data>
+  <data name="MusicCountry_CHE" xml:space="preserve">
+    <value>Switzerland</value>
+  </data>
+  <data name="MusicCountry_ISR" xml:space="preserve">
+    <value>Israel</value>
+  </data>
+  <data name="MusicCountry_JPN" xml:space="preserve">
+    <value>Japan</value>
+  </data>
+  <data name="MusicCountry_CAN" xml:space="preserve">
+    <value>Canada</value>
+  </data>
+  <data name="MusicCountry_BRA" xml:space="preserve">
+    <value>Brazil</value>
+  </data>
+  <data name="MusicCountry_ARG" xml:space="preserve">
+    <value>Argentina</value>
+  </data>
+  <data name="MusicCountry_MEX" xml:space="preserve">
+    <value>Mexico</value>
+  </data>
+  <data name="Music_FilterCountries" xml:space="preserve">
+    <value>The artist's country</value>
+  </data>
+  <data name="Music_FiltersApply" xml:space="preserve">
+    <value>Apply the filters</value>
+  </data>
+  <data name="Music_Failed" xml:space="preserve">
+    <value>The music could not be suggested (see the log).</value>
   </data>
 </root>

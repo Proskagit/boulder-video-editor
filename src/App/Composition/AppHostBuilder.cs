@@ -20,6 +20,20 @@ public static class AppHostBuilder
             ContentRootPath = applicationFolder ?? AppContext.BaseDirectory,
         });
 
+        // D086: appsettings.Local.json (never in the repository) holds the developer's secrets — the Jamendo client id; the
+        // environment variables and the command line still win over it.
+        var sources = builder.Configuration.Sources;
+        var afterSettings = sources.Select((source, i) => (source, i))
+            .LastOrDefault(x => x.source is Microsoft.Extensions.Configuration.Json.JsonConfigurationSource { Path: var path } &&
+                                path?.StartsWith("appsettings", StringComparison.OrdinalIgnoreCase) == true).i + 1;
+        sources.Insert(afterSettings, new Microsoft.Extensions.Configuration.Json.JsonConfigurationSource
+        {
+            Path = "appsettings.Local.json",
+            Optional = true,
+            ReloadOnChange = false,
+            FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(builder.Environment.ContentRootPath),
+        });
+
         // Bound from the "Ffmpeg" section of appsettings.json — see FfprobeLocator.
         builder.Services.Configure<FfmpegOptions>(builder.Configuration.GetSection("Ffmpeg"));
 

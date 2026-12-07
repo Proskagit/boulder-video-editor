@@ -33,6 +33,7 @@ public sealed partial class TimelineEditService
         plan.ReconcileTransitions();   // a deleted clip's dissolves go with it (D025 §5)
         if (CloseMainTrackGaps(plan) is { } magnetError) return TimelineEditResult.Fail(magnetError);   // D069 §6
         RemoveEmptiedVideoTracks(plan);   // D075 amendment 2: a video track the deletion leaves empty goes with it (Undo puts it back)
+        RemoveEmptiedAudioTracks(plan);   // D086 amendment 3
 
         Commit(plan, clips.Count == 1 ? "Delete Clip" : "Delete Clips");
         return TimelineEditResult.Ok(clips.Select(c => c.Id).ToList(), TransitionNote(plan));
@@ -288,6 +289,7 @@ public sealed partial class TimelineEditService
         if (Validate(plan) is { } error) return TimelineEditResult.Fail(string.Format(Messages.Edit_CantRippleDelete, error));
 
         RemoveEmptiedVideoTracks(plan);   // D075 amendment 2
+        RemoveEmptiedAudioTracks(plan);   // D086 amendment 3
         Commit(plan, clips.Count == 1 ? "Ripple Delete Clip" : "Ripple Delete Clips");
         return TimelineEditResult.Ok(clips.Select(c => c.Id).ToList(), TransitionNote(plan));
     }
@@ -424,6 +426,7 @@ public sealed partial class TimelineEditService
         if (plan.ClearedLinks.FirstOrDefault(c => plan.TrackOf(c).IsLocked) is { } lockedPartner)
             return TimelineEditResult.Fail(string.Format(Messages.Edit_TrackLocked, plan.TrackOf(lockedPartner).Name));
         RemoveEmptiedVideoTracks(plan);   // D078 amendment 4: as a deletion on the timeline does (D075 amendment 2)
+        RemoveEmptiedAudioTracks(plan);   // D086 amendment 3
 
         // The clips (and dissolves) first, then the assets: no clip ever refers to an asset that isn't in the project.
         var removeAssets = assets

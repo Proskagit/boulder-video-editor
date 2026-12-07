@@ -76,6 +76,15 @@ public sealed record UserSettings
     /// picture the Preview decodes (amendment 3: no proxies).</summary>
     public Playback.PreviewQuality PreviewQuality { get; init; } = Playback.PreviewDecoding.DefaultQuality;
 
+    /// <summary>D086 Q3: the licences of the suggested music (a multiple choice; all the offered ones by default, «-ND» never).</summary>
+    public Music.MusicLicences MusicLicences { get; init; } = Music.MusicLicences.All;
+
+    /// <summary>D086 Q8: the popularity weighing in the order of the suggested music (the month's by default).</summary>
+    public Music.MusicPopularity MusicPopularity { get; init; } = Music.MusicPopularity.Month;
+
+    /// <summary>D086 amendment 1 (the owner): the volume of listening to a suggested track, 0 … 1.</summary>
+    public double MusicPreviewVolume { get; init; } = 0.7;
+
     /// <summary>D057 §3.8: the interface language («ru» / «en»), or null for the application's configuration
     /// (<c>App:Language</c>). Applied at the next start.</summary>
     public string? Language { get; init; }
@@ -116,6 +125,9 @@ public sealed record UserSettings
             : Composition.CanvasSnap.DefaultThresholdPixels,
         HoldContourSmoothing = Math.Clamp(HoldContourSmoothing, Holds.ContourSmoothing.MinStrength, Holds.ContourSmoothing.MaxStrength),
         PreviewQuality = Enum.IsDefined(PreviewQuality) ? PreviewQuality : Playback.PreviewDecoding.DefaultQuality,
+        MusicLicences = MusicLicences & Music.MusicLicences.All,
+        MusicPopularity = Enum.IsDefined(MusicPopularity) ? MusicPopularity : Music.MusicPopularity.Month,
+        MusicPreviewVolume = double.IsFinite(MusicPreviewVolume) ? Math.Clamp(MusicPreviewVolume, 0, 1) : 0.7,
         Language = string.IsNullOrWhiteSpace(Language) ? null : Language.Trim(),
         FfmpegPath = string.IsNullOrWhiteSpace(FfmpegPath) ? null : FfmpegPath.Trim(),
         FfprobePath = string.IsNullOrWhiteSpace(FfprobePath) ? null : FfprobePath.Trim(),

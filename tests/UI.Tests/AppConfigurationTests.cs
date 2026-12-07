@@ -76,4 +76,15 @@ public sealed class AppConfigurationTests : IDisposable
 
         Assert.Equal("en", builder.Configuration["App:Language"]);
     }
+
+    [Fact]
+    public void The_local_settings_file_overrides_the_application_settings_and_the_command_line_overrides_it()
+    {
+        var app = Folder("app", "ru", null, null);
+        File.WriteAllText(Path.Combine(app, "appsettings.Local.json"), """{ "App": { "Language": "en" }, "Music": { "JamendoClientId": "k1" } }""");
+
+        Assert.Equal("en", AppHostBuilder.Create([], app).Configuration["App:Language"]);
+        Assert.Equal("k1", AppHostBuilder.Create([], app).Configuration["Music:JamendoClientId"]);
+        Assert.Equal("k2", AppHostBuilder.Create(["--Music:JamendoClientId=k2"], app).Configuration["Music:JamendoClientId"]);
+    }
 }

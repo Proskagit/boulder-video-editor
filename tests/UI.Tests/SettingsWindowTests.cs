@@ -177,7 +177,7 @@ public sealed class SettingsWindowTests
 
         // The left column of the sections (D062 amendment 1: the only way to the FIT section now).
         var list = view.GetLogicalDescendants().OfType<ListBox>().Single(c => c.Name == "SectionList");
-        Assert.Equal(5, vm.SectionNames.Count);              // D070 §3: + «ИИ-модели»
+        Assert.Equal(6, vm.SectionNames.Count);              // D070 §3: + «ИИ-модели»; D086: + «Музыка»
         Assert.Same(vm.SectionNames, list.ItemsSource);
         Assert.True(vm.ShowsGeneral);
         vm.SelectedSectionIndex = 3;

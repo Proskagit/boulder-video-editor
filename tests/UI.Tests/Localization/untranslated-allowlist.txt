@@ -599,3 +599,19 @@ src/Core/Export/ExportVideoPlan.cs	NVENC AV1
 src/Timeline/TimelineEditService.AttemptEvents.cs	Refine Areas from Video
 src/Timeline/TimelineEditService.Framing.cs	Change Colour
 src/Infrastructure/WindowsSystemLoadMonitor.cs	\GPU Engine(*)\Utilization Percentage
+
+# D086 — the music suggestions: the catalogues' and the player's exception messages go to the log; the window shows its own
+# localized words by the failure's kind (MusicSuggestionsViewModel.Describe). The licences' names are Creative Commons' own.
+src/Audio/MediaFoundationMusicPreviewPlayer.cs	The track's stream can't be opened.
+src/Audio/MediaFoundationMusicPreviewPlayer.cs	No sound device started.
+src/Core/Music/MusicTrack.cs	CC BY
+src/Core/Music/MusicTrack.cs	CC BY-SA
+src/Core/Music/MusicTrack.cs	CC BY-NC
+src/Core/Music/MusicTrack.cs	CC BY-NC-SA
+src/Infrastructure/Music/MusicHttp.cs	{catalog}: no connection ({e.Message}).
+src/Infrastructure/Music/MusicHttp.cs	{catalog}: too many requests.
+src/Infrastructure/Music/MusicHttp.cs	{catalog}: not a JSON answer.
+src/Infrastructure/Music/MusicLibrary.cs	«{track.Title}» may not be downloaded.
+src/Infrastructure/Music/MusicLibrary.cs	Not a sound file.
+src/UI/Services/MusicPlacement.cs	Add Music
+src/Audio/MediaFoundationMusicPreviewPlayer.cs	The track's outline can't be read.
