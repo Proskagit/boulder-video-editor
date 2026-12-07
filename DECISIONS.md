@@ -13557,3 +13557,18 @@ git-ignored) for the owner to copy; a release delivers it through the models pac
    tracks): never the first audio track, a locked one, an empty track the user made or one a ducking listens to. **A
    deletion too** (Delete, Ripple delete, the media removed; the owner, 2026-12-07): the track goes with its volume and ducking, Undo
    brings them back.
+
+### 9. Amendment 4 — the window, the licence filter, «Хайлайты» (the owner, 2026-12-08; his check of 1.19.4: «всё ок»)
+
+1. **The window is as tall as its content** (one piece: 660 × 478 instead of 720 × 640), up to 85 % of the screen, then the list scrolls;
+   it stays centred while it grows, keeps its height when a track starts or stops, and the user's own resize holds. The licence notes
+   and the catalogue's line are shorter (the rest in tooltips).
+2. **Licence buttons in the window** — CC0, BY, BY-SA, BY-NC, BY-NC-SA, several at once; none pressed: every licence. They start as the
+   settings say (all allowed there: none pressed) and hold for this window, also for «Найти» and «Похожие». **«Подобрать заново»**
+   searches every piece again by them: a track the user chose stays while its licence fits; the same licences again bring other
+   tracks; when a licence has too few, the ones offered earlier fill the list.
+3. **«Моменты» → «Хайлайты»** in the button, its menu and every message (English: Highlights). The template «Хайлайт» keeps its name.
+4. **Found: about 90 % of Jamendo's answers were «-ND»**, thrown away after the answer (2–3 usable of 30). Jamendo filters now
+   (`ccnd=false`, `ccnc` / `ccsa` when the chosen licences agree): 100 usable of 100. **Jamendo has no CC0 tracks** (Openverse: 0 too), so
+   CC0 alone finds nothing.
+Also fixed: a playing track that leaves the list stops; after a catalogue failure the other pieces no longer say «Поиск треков…».

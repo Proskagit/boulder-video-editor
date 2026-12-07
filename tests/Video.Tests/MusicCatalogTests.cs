@@ -235,6 +235,20 @@ public class MusicCatalogTests
             Task.FromResult(answer());
     }
 
+    [Theory]
+    [InlineData(MusicLicences.All, "&ccnd=false")]
+    [InlineData(MusicLicences.By, "&ccnd=false&ccnc=false&ccsa=false")]
+    [InlineData(MusicLicences.By | MusicLicences.BySa, "&ccnd=false&ccnc=false")]
+    [InlineData(MusicLicences.ByNc | MusicLicences.ByNcSa, "&ccnd=false&ccnc=true")]
+    [InlineData(MusicLicences.ByNcSa, "&ccnd=false&ccnc=true&ccsa=true")]
+    [InlineData(MusicLicences.By | MusicLicences.ByNcSa, "&ccnd=false")]
+    public void Jamendo_filters_the_licences_itself_and_never_sends_no_derivatives(MusicLicences licences, string flags)
+    {
+        var catalog = new JamendoMusicCatalog(new HttpClient(), "k");
+        foreach (var url in new[] { catalog.SearchUrl(Query(licences)), catalog.FindUrl("x", Query(licences)) })
+            Assert.Equal(flags, string.Concat(url.Split('&').Where(p => p.StartsWith("cc", StringComparison.Ordinal)).Select(p => "&" + p)));
+    }
+
     [Fact]
     public void Jamendo_finds_by_the_words_with_the_popularity()
     {

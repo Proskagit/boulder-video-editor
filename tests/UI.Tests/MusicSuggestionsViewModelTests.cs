@@ -265,6 +265,85 @@ public class MusicSuggestionsViewModelTests
         Assert.Equal((0.0, 0.25, 1.0), (AiVideoEditor.UI.Controls.MusicWaveform.FractionAt(-5, 200),
             AiVideoEditor.UI.Controls.MusicWaveform.FractionAt(50, 200), AiVideoEditor.UI.Controls.MusicWaveform.FractionAt(500, 200)));
 
+    /// <summary>Twenty tracks, the licences in turn (1 CC0, 2 BY, 3 BY-SA, 4 BY-NC, 5 BY-NC-SA, 6 CC0 …); answers like the real catalogues.</summary>
+    private static Catalog ByLicence()
+    {
+        var all = Enumerable.Range(1, 20).Select(i => Track(i.ToString(), MusicLicence.Each[(i - 1) % 5])).ToList();
+        return new Catalog { Search = q => all.Where(t => (t.Licence & q.Licences) != 0 && !q.Excludes(t)).Take(q.Count).ToList() };
+    }
+
+    private static IEnumerable<string> Ids(MusicSuggestionsViewModel vm) => vm.Segments[0].Tracks.Select(t => t.Track.Id);
+
+    [Fact]
+    public async Task The_licence_buttons_start_off_for_all_and_narrow_the_repeated_search()
+    {
+        var catalog = ByLicence();
+        var vm = Vm(catalog, new Player(), [Segment(0, 60)]);
+        Assert.Equal(["CC0", "BY", "BY-SA", "BY-NC", "BY-NC-SA"], vm.Licences.Select(l => l.Name));
+        Assert.DoesNotContain(vm.Licences, l => l.IsOn);
+        Assert.False(vm.SearchAgainCommand.CanExecute(null));
+        await vm.LoadAsync();
+        Assert.Equal(MusicLicences.All, catalog.Queries[^1].Licences);
+        Assert.Equal(["1", "2", "3", "4", "5"], Ids(vm));
+
+        vm.Licences[1].IsOn = vm.Licences[2].IsOn = true;                       // BY and BY-SA
+        await vm.SearchAgainCommand.ExecuteAsync(null);
+        Assert.Equal(MusicLicences.By | MusicLicences.BySa, catalog.Queries[^1].Licences);
+        Assert.Equal(["2", "3", "7", "8", "12"], Ids(vm));                       // those shown that fit stay
+        Assert.False(vm.IsBusy);
+    }
+
+    [Fact]
+    public async Task The_same_search_repeated_brings_other_tracks_and_refills_when_they_run_out()
+    {
+        var vm = Vm(ByLicence(), new Player(), [Segment(0, 60)]);
+        await vm.LoadAsync();
+        await vm.SearchAgainCommand.ExecuteAsync(null);
+        Assert.Equal(["6", "7", "8", "9", "10"], Ids(vm));
+        await vm.SearchAgainCommand.ExecuteAsync(null);
+        Assert.Equal(["11", "12", "13", "14", "15"], Ids(vm));
+        vm.Licences[1].IsOn = true;                                             // four BY tracks in all: 2, 7, 12, 17
+        await vm.SearchAgainCommand.ExecuteAsync(null);
+        Assert.Equal(["12", "17", "2", "7"], Ids(vm));
+    }
+
+    [Fact]
+    public async Task A_chosen_track_stays_while_its_licence_fits()
+    {
+        var vm = Vm(ByLicence(), new Player(), [Segment(0, 60)]);
+        await vm.LoadAsync();
+        vm.Segments[0].Tracks[3].PickCommand.Execute(null);                     // 4: BY-NC
+        vm.Licences[3].IsOn = true;
+        await vm.SearchAgainCommand.ExecuteAsync(null);
+        Assert.Equal("4", vm.Segments[0].Picked!.Track.Id);
+        vm.Licences[3].IsOn = false;
+        vm.Licences[1].IsOn = true;
+        await vm.SearchAgainCommand.ExecuteAsync(null);
+        Assert.Equal("2", vm.Segments[0].Picked!.Track.Id);
+        Assert.All(vm.Segments[0].Tracks, t => Assert.Equal(MusicLicences.By, t.Track.Licence));
+    }
+
+    [Fact]
+    public async Task The_settings_licences_show_as_pressed_and_nothing_found_clears_the_list_and_the_sound()
+    {
+        var player = new Player();
+        var catalog = ByLicence();
+        var vm = Vm(catalog, player, [Segment(0, 60)], MusicLicences.By | MusicLicences.ByNc);
+        Assert.Equal(["BY", "BY-NC"], vm.Licences.Where(l => l.IsOn).Select(l => l.Name));
+        await vm.LoadAsync();
+        Assert.All(vm.Segments[0].Tracks, t => Assert.True(t.Track.Licence is MusicLicences.By or MusicLicences.ByNc));
+        await vm.Segments[0].Tracks[0].PlayCommand.ExecuteAsync(null);
+        Assert.True(vm.IsListening);
+        catalog.Search = _ => [];
+        await vm.SearchAgainCommand.ExecuteAsync(null);
+        Assert.Empty(vm.Segments[0].Tracks);
+        Assert.Equal(Strings.Music_NoTracks, vm.Segments[0].Note);
+        Assert.Null(player.Playing);
+        Assert.False(vm.IsListening);
+        Assert.False(vm.ApplyCommand.CanExecute(null));
+        vm.Dispose();
+    }
+
     [Fact]
     public void The_volume_slider_sets_the_players_volume_and_is_kept()
     {

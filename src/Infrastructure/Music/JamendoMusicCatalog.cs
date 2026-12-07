@@ -45,14 +45,14 @@ public sealed class JamendoMusicCatalog : IMusicCatalog
 
     /// <summary>The words' search (tested): title, artist, album and tags, the popularity weighing in.</summary>
     public string FindUrl(string text, MusicQuery query) =>
-        $"{BaseUrl}tracks/?{Common(query.Count * 4 + (query.Exclude?.Count ?? 0))}&search={Uri.EscapeDataString(text.Trim())}" +
+        $"{BaseUrl}tracks/?{Common(query.Count * 4 + (query.Exclude?.Count ?? 0), query.Licences)}&search={Uri.EscapeDataString(text.Trim())}" +
         (query.Popularity == MusicPopularity.Week ? "&boost=popularity_week" : "&boost=popularity_month");
 
     public async Task<IReadOnlyList<MusicTrack>> SimilarAsync(MusicTrack track, MusicQuery query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(track);
         ArgumentNullException.ThrowIfNull(query);
-        var url = $"{BaseUrl}tracks/similar/?{Common(query.Count * 4)}&id={Uri.EscapeDataString(track.Id)}";
+        var url = $"{BaseUrl}tracks/similar/?{Common(query.Count * 4, query.Licences)}&id={Uri.EscapeDataString(track.Id)}";
         var similar = MusicHttp.Pick(await GetTracksAsync(url, cancellationToken).ConfigureAwait(false), query, track.Key);
         if (similar.Count > 0) return similar;
         // Jamendo's «similar» answers nothing for every track (checked 2026-12-06): the tracks sharing the seed's own tags (genres,
@@ -102,7 +102,7 @@ public sealed class JamendoMusicCatalog : IMusicCatalog
     /// <summary>The search's address (tested).</summary>
     public string SearchUrl(MusicQuery query)
     {
-        var url = $"{BaseUrl}tracks/?{Common(query.Count * 6 + (query.Exclude?.Count ?? 0))}&speed={MusicHttp.Word(query.Speed)}" +
+        var url = $"{BaseUrl}tracks/?{Common(query.Count * 6 + (query.Exclude?.Count ?? 0), query.Licences)}&speed={MusicHttp.Word(query.Speed)}" +
                   $"&durationbetween={(int)Math.Ceiling(query.MinDuration.TotalSeconds)}_3600";
         if (!query.MoodTags.IsDefaultOrEmpty)
             url += "&fuzzytags=" + string.Join('+', query.MoodTags.Select(Uri.EscapeDataString));
@@ -115,9 +115,19 @@ public sealed class JamendoMusicCatalog : IMusicCatalog
         return url;
     }
 
-    private string Common(int limit) =>
+    /// <summary>D086 amendment 4: the licences filtered by Jamendo itself — nine answers of ten were «-ND», thrown away here
+    /// (2026-12-08): never ND; NC and SA asked or left out when every chosen licence agrees. The exact set is still checked here.</summary>
+    private static string LicenceFlags(MusicLicences licences)
+    {
+        var chosen = MusicLicence.Each.Where(l => (licences & l) != 0).ToList();
+        string Flag(string name, Func<MusicLicences, bool> has) =>
+            chosen.Count == 0 ? "" : chosen.All(has) ? $"&{name}=true" : chosen.Any(has) ? "" : $"&{name}=false";
+        return "&ccnd=false" + Flag("ccnc", MusicLicence.NonCommercial) + Flag("ccsa", MusicLicence.ShareAlike);
+    }
+
+    private string Common(int limit, MusicLicences licences) =>
         $"client_id={Uri.EscapeDataString(_clientId)}&format=json&limit={Math.Clamp(limit, 1, 200)}" +
-        "&include=musicinfo+licenses&audioformat=mp32&audiodlformat=mp32&fullcount=true";
+        "&include=musicinfo+licenses&audioformat=mp32&audiodlformat=mp32&fullcount=true" + LicenceFlags(licences);
 
     /// <summary>The tracks of an answer, the ones never offered left out (tested). An answer with a failed status throws.</summary>
     public static IReadOnlyList<MusicTrack> Parse(JsonElement root)

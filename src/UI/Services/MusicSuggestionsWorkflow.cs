@@ -20,8 +20,8 @@ public interface IMusicSuggestionsDialog
 }
 
 /// <summary>
-/// D086: «Моменты ▾ → Подобрать музыку…». The clips (the selected video clips, else every one of the timeline — never the moments)
-/// have their files analysed by <see cref="HighlightsCoordinator"/> (the same pass and cache as «Найти моменты», with the motion),
+/// D086: «Хайлайты ▾ → Подобрать музыку…». The clips (the selected video clips, else every one of the timeline — never the moments)
+/// have their files analysed by <see cref="HighlightsCoordinator"/> (the same pass and cache as «Найти хайлайты», with the motion),
 /// cut into segments (<see cref="FootageSegments"/>), and the window asks the catalogue for each segment's top under the user's
 /// licences and popularity. Runs on the UI context.
 /// </summary>
@@ -90,7 +90,7 @@ public sealed class MusicSuggestionsWorkflow(
 
     /// <summary>
     /// D086 step 4, «Применить»: the picked tracks downloaded (the project's «Музыка» folder; with their credits), imported, and placed
-    /// on a new audio track under their segments (<see cref="MusicPlacement"/>, one Undo). A track that can't be downloaded is left
+    /// on the nearest free audio track under their segments (<see cref="MusicPlacement"/>, one Undo). A track that can't be downloaded is left
     /// out and named; true when something was placed (the window closes).
     /// </summary>
     private async Task<bool> ApplyAsync(MusicSuggestionsViewModel vm, IReadOnlyList<(MusicSegment Segment, MusicTrack Track)> picked)
@@ -211,7 +211,9 @@ public sealed class MusicSuggestionsWorkflow(
     }
 }
 
-/// <summary><see cref="IMusicSuggestionsDialog"/> as a resizable modal window over the main window.</summary>
+/// <summary><see cref="IMusicSuggestionsDialog"/> as a resizable modal window over the main window. D086 amendment 4 (the owner: half of
+/// it was empty): as tall as its content, up to <see cref="MaxShare"/> of the screen (then the list scrolls), kept centred while it grows;
+/// the user's own resize ends that.</summary>
 public sealed class AvaloniaMusicSuggestionsDialog : IMusicSuggestionsDialog
 {
     public async Task ShowAsync(MusicSuggestionsViewModel suggestions)
@@ -222,15 +224,16 @@ public sealed class AvaloniaMusicSuggestionsDialog : IMusicSuggestionsDialog
         var window = new Window
         {
             Title = Strings.Music_Title,
-            Width = 720,
-            Height = 640,
-            MinWidth = 520,
-            MinHeight = 360,
+            Width = 660,
+            SizeToContent = SizeToContent.Height,
+            MinWidth = 560,
+            MinHeight = 200,
             ShowInTaskbar = false,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Content = new MusicSuggestionsView { DataContext = suggestions }
         };
 
+        Fit(window, owner);
         void Close(object? sender, EventArgs e) => window.Close();
         suggestions.CloseRequested += Close;
         try
@@ -242,5 +245,29 @@ public sealed class AvaloniaMusicSuggestionsDialog : IMusicSuggestionsDialog
             suggestions.CloseRequested -= Close;
             suggestions.Dispose();   // the analysis and the searches stop, the track stops
         }
+    }
+
+    private const double MaxShare = 0.85;
+
+    internal static void Fit(Window window, Window owner)
+    {
+        if (owner.Screens.ScreenFromWindow(owner) is not { } screen) return;
+        var area = screen.WorkingArea;
+        window.MaxHeight = Math.Max(window.MinHeight, area.Height / screen.Scaling * MaxShare);
+        var height = 0.0;
+        window.Resized += (_, e) =>
+        {
+            var grown = height == 0 ? 0 : e.ClientSize.Height - height;
+            height = e.ClientSize.Height;
+            if (e.Reason == WindowResizeReason.User)
+            {
+                window.MaxHeight = double.PositiveInfinity;
+                return;
+            }
+            if (grown == 0 || window.SizeToContent != SizeToContent.Height) return;
+            var y = window.Position.Y - (int)(grown / 2 * window.RenderScaling);
+            var last = area.Bottom - (int)((window.FrameSize?.Height ?? height) * window.RenderScaling);
+            window.Position = window.Position.WithY(Math.Max(area.Y, Math.Min(y, last)));
+        };
     }
 }

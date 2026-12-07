@@ -4,7 +4,7 @@
              xmlns:controls="using:AiVideoEditor.UI.Controls"
              x:Class="AiVideoEditor.UI.Views.MusicSuggestionsView">
 
-  <!-- D086: «Моменты ▾ → Подобрать музыку…» — the pieces of the footage, each with its top tracks: ▶ listens (streamed), a click on a
+  <!-- D086: «Хайлайты ▾ → Подобрать музыку…» — the pieces of the footage, each with its top tracks: ▶ listens (streamed), a click on a
        row picks it, «Похожие» replaces the list by tracks like the picked one, «Применить» puts the picked ones on the timeline. -->
   <UserControl.Styles>
     <Style Selector="TextBlock.note">
@@ -44,6 +44,24 @@
       <ProgressBar IsVisible="{Binding IsBusy}" Minimum="0" Maximum="1" Value="{Binding Progress}" Height="4"/>
     </StackPanel>
 
+    <!-- D086 amendment 4 (the owner): the licences to search by — several at once, none: every one — and the search repeated. -->
+    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+      <Button x:Name="SearchAgainButton" DockPanel.Dock="Right" Content="{x:Static l:Strings.Music_SearchAgain}" Command="{Binding SearchAgainCommand}"
+              ToolTip.Tip="{x:Static l:Strings.Music_SearchAgainTip}" FontSize="{DynamicResource FontSizeCaption}" VerticalAlignment="Center"/>
+      <TextBlock Classes="note" Text="{x:Static l:Strings.Music_Licences}" ToolTip.Tip="{x:Static l:Strings.Music_LicencesTip}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+      <ItemsControl x:Name="LicenceFilters" ItemsSource="{Binding Licences}" VerticalAlignment="Center">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <ToggleButton Content="{Binding Name}" IsChecked="{Binding IsOn, Mode=TwoWay}" ToolTip.Tip="{Binding Tip}"
+                          FontSize="{DynamicResource FontSizeCaption}" Padding="8,3" Margin="0,0,4,0"/>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </DockPanel>
+
     <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
         <Button x:Name="ApplyButton" Content="{x:Static l:Strings.Music_Apply}" Command="{Binding ApplyCommand}"
@@ -57,10 +75,11 @@
         <Slider x:Name="VolumeSlider" Minimum="0" Maximum="100" Value="{Binding Volume, Mode=TwoWay}" Width="120" Focusable="False"
                 VerticalAlignment="Center"/>
       </StackPanel>
-      <TextBlock Classes="note" Text="{Binding CatalogNote}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+      <TextBlock Classes="note" Text="{Binding CatalogNote}" ToolTip.Tip="{x:Static l:Strings.Music_SourceTip}" VerticalAlignment="Center" Margin="0,0,12,0"/>
     </DockPanel>
 
-    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" Margin="0,0,-12,0">
+      <StackPanel Margin="0,0,12,0">
       <ItemsControl x:Name="SegmentsList" ItemsSource="{Binding Segments}">
         <ItemsControl.ItemTemplate>
           <DataTemplate>
@@ -125,6 +144,9 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
+      <!-- The room of the outline (its height, margin and spacing): the window does not jump when a track starts or stops. -->
+      <Border Height="32" IsVisible="{Binding !IsListening}"/>
+      </StackPanel>
     </ScrollViewer>
   </DockPanel>
 </UserControl>

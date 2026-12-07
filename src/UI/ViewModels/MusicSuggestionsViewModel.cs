@@ -10,7 +10,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace AiVideoEditor.UI.ViewModels;
 
 /// <summary>
-/// D086: «Моменты ▾ → Подобрать музыку…» — the window's state. It asks for the segments (the footage analysed, cut by its energy),
+/// D086: «Хайлайты ▾ → Подобрать музыку…» — the window's state. It asks for the segments (the footage analysed, cut by its energy),
 /// then each segment's top tracks from the catalogue; the user listens (one track at a time, streamed), picks one per segment, or
 /// replaces a segment's list by tracks similar to its picked one. Runs on the UI context.
 /// </summary>
@@ -41,6 +41,7 @@ public sealed partial class MusicSuggestionsViewModel : ViewModelBase, IDisposab
         _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
         _player = player ?? throw new ArgumentNullException(nameof(player));
         _licences = licences;
+        Licences = [.. MusicLicence.Each.Select(l => new MusicLicenceFilter(l) { IsOn = licences != MusicLicences.All && (licences & l) != 0 })];
         _popularity = popularity;
         _ui = SynchronizationContext.Current;
         _player.Stopped += OnPlayerStopped;
@@ -56,7 +57,10 @@ public sealed partial class MusicSuggestionsViewModel : ViewModelBase, IDisposab
     [ObservableProperty] private string _sceneNote = "";
 
     /// <summary>True while the footage is analysed or the tracks are asked for.</summary>
-    [ObservableProperty] [NotifyCanExecuteChangedFor(nameof(ApplyCommand))] private bool _isBusy = true;
+    [ObservableProperty] [NotifyCanExecuteChangedFor(nameof(ApplyCommand), nameof(SearchAgainCommand))] private bool _isBusy = true;
+
+    /// <summary>A track plays (its outline is shown: the list keeps the same height without it).</summary>
+    [ObservableProperty] private bool _isListening;
 
     /// <summary>The analysis's share 0 … 1 (indeterminate while searching).</summary>
     [ObservableProperty] private double _progress;
@@ -123,13 +127,50 @@ public sealed partial class MusicSuggestionsViewModel : ViewModelBase, IDisposab
         Status = Strings.Music_Searching;
         Progress = 0;
         for (var i = 0; i < segments.Count; i++) Segments.Add(new MusicSegmentViewModel(this, i + 1, segments[i]));
+        await SearchAllAsync(again: false, ct);
+    }
+
+    private async Task SearchAllAsync(bool again, CancellationToken ct)
+    {
+        _asked = ChosenLicences;
         string? failure = null;
         foreach (var segment in Segments)
         {
             if (ct.IsCancellationRequested) return;
-            failure ??= await segment.SearchAsync(ct);
+            if (failure is null) failure = await segment.SearchAsync(again, ct);
+            else segment.Note = failure;   // the catalogue is away: the rest is not asked
         }
+        if (ct.IsCancellationRequested) return;
         Finish(failure ?? string.Format(CultureInfo.CurrentCulture, Strings.Music_Ready, Segments.Count));
+    }
+
+    /// <summary>D086 amendment 4 (the owner): the licences to search by — several at once, none: every one. They start as the settings
+    /// say (all allowed there: none on) and hold for this window.</summary>
+    public IReadOnlyList<MusicLicenceFilter> Licences { get; }
+
+    /// <summary>The licences the next search asks for.</summary>
+    public MusicLicences ChosenLicences
+    {
+        get
+        {
+            var on = Licences.Where(l => l.IsOn).Aggregate(MusicLicences.None, (all, l) => all | l.Licence);
+            return on == MusicLicences.None ? MusicLicences.All : on;
+        }
+    }
+
+    private MusicLicences _asked;
+
+    private bool CanSearchAgain() => !IsBusy && Segments.Count > 0;
+
+    /// <summary>D086 amendment 4: «Подобрать заново» — every piece searched again by the chosen licences. A track the user chose stays
+    /// while its licence is among them; with the same licences as before the others are new ones.</summary>
+    [RelayCommand(CanExecute = nameof(CanSearchAgain))]
+    private async Task SearchAgain()
+    {
+        IsBusy = true;
+        Progress = 0;
+        Status = Strings.Music_Searching;
+        await SearchAllAsync(again: ChosenLicences == _asked, _closing.Token);
     }
 
     private void Finish(string status)
@@ -138,6 +179,7 @@ public sealed partial class MusicSuggestionsViewModel : ViewModelBase, IDisposab
         IsBusy = false;
         Progress = 1;
         ApplyCommand.NotifyCanExecuteChanged();
+        SearchAgainCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>D086 amendment 1: the tracks the window shows (no segment is offered a track another segment shows).</summary>
@@ -147,8 +189,12 @@ public sealed partial class MusicSuggestionsViewModel : ViewModelBase, IDisposab
     {
         var exclude = _shown.ToHashSet(StringComparer.Ordinal);
         if (own is not null) exclude.ExceptWith(own);
-        return segment.Query(_licences, _popularity, exclude: exclude.ToImmutableHashSet(StringComparer.Ordinal));
+        return segment.Query(ChosenLicences, _popularity, exclude: exclude.ToImmutableHashSet(StringComparer.Ordinal));
     }
+
+    /// <summary>The same without the tracks offered earlier: only those the other pieces show now are left out.</summary>
+    internal MusicQuery WideQueryOf(MusicSegmentViewModel segment) => segment.Segment.Query(ChosenLicences, _popularity,
+        exclude: Segments.Where(s => s != segment).SelectMany(s => s.Tracks).Select(t => t.Track.Key).ToImmutableHashSet(StringComparer.Ordinal));
 
     /// <summary>The tracks this window offered (the workflow keeps them for the next windows).</summary>
     public IReadOnlyCollection<string> ShownKeys => _shown;
@@ -230,6 +276,7 @@ public sealed partial class MusicSuggestionsViewModel : ViewModelBase, IDisposab
         {
             await _player.PlayAsync(track.Track.StreamUrl, cancel.Token);
             if (!cancel.IsCancellationRequested) track.IsPlaying = _player.Playing == track.Track.StreamUrl;
+            IsListening = track.IsPlaying;
             if (track.IsPlaying)
             {
                 track.Progress = 0;
@@ -250,6 +297,12 @@ public sealed partial class MusicSuggestionsViewModel : ViewModelBase, IDisposab
         }
     }
 
+    /// <summary>The playing track left the lists: it stops (nothing would be left to stop it by).</summary>
+    internal void StopIfGone()
+    {
+        if (_player.Playing is { } url && AllTracks().All(t => t.Track.StreamUrl != url)) _player.Stop();
+    }
+
     private IEnumerable<MusicTrackViewModel> AllTracks() => Segments.SelectMany(s => s.Tracks);
 
     private void OnPlayerStopped(object? sender, EventArgs e)
@@ -258,6 +311,7 @@ public sealed partial class MusicSuggestionsViewModel : ViewModelBase, IDisposab
         {
             var playing = _player.Playing;
             foreach (var t in AllTracks()) t.IsPlaying = playing is not null && t.Track.StreamUrl == playing;
+            IsListening = AllTracks().Any(t => t.IsPlaying);
         }
         if (_ui is null || SynchronizationContext.Current == _ui) Clear();
         else _ui.Post(_ => Clear(), null);
@@ -286,6 +340,27 @@ public sealed partial class MusicSuggestionsViewModel : ViewModelBase, IDisposab
         _closing.Cancel();
         _player.Stop();
     }
+}
+
+/// <summary>D086 amendment 4: one licence of the window's filter.</summary>
+public sealed partial class MusicLicenceFilter(MusicLicences licence) : ObservableObject
+{
+    public MusicLicences Licence { get; } = licence;
+
+    /// <summary>The short name on the button: «CC0», «BY», «BY-NC-SA».</summary>
+    public string Name { get; } = MusicLicence.Name(licence).Replace("CC ", "", StringComparison.Ordinal);
+
+    /// <summary>What the licence asks of the video.</summary>
+    public string Tip { get; } = licence switch
+    {
+        MusicLicences.Cc0 => Strings.AppSettings_MusicCc0,
+        MusicLicences.By => Strings.AppSettings_MusicBy,
+        MusicLicences.BySa => Strings.AppSettings_MusicBySa,
+        MusicLicences.ByNc => Strings.AppSettings_MusicByNc,
+        _ => Strings.AppSettings_MusicByNcSa,
+    };
+
+    [ObservableProperty] private bool _isOn;
 }
 
 /// <summary>D086: one segment's row — its span and character, its tracks, the picked one.</summary>
@@ -323,8 +398,28 @@ public sealed partial class MusicSegmentViewModel : ObservableObject
     [ObservableProperty] [NotifyCanExecuteChangedFor(nameof(SimilarCommand), nameof(FindCommand))] private bool _isSearching;
 
     /// <summary>Asks the catalogue for this segment's top; returns a failure's words (null when it answered).</summary>
-    internal Task<string?> SearchAsync(CancellationToken ct) =>
-        FillAsync(c => c.SearchAsync(_owner.QueryOf(Segment, OwnKeys()), ct), ct);
+    /// <param name="again">The same search repeated: the tracks shown now are left out too.</param>
+    internal Task<string?> SearchAsync(bool again, CancellationToken ct)
+    {
+        var keep = Picked is { IsChosen: true } chosen && (chosen.Track.Licence & _owner.ChosenLicences) != 0 ? chosen : null;
+        return FillAsync(async c =>
+        {
+            var query = _owner.QueryOf(Segment, again ? null : OwnKeys());
+            var found = await c.SearchAsync(query, ct);
+            var wide = _owner.WideQueryOf(this);
+            if (found.Count >= query.Count || query.Exclude!.IsSubsetOf(wide.Exclude!)) return found;
+            // Few tracks have this licence and this mood: those offered earlier fill the list rather than «nothing found».
+            try
+            {
+                var more = await c.SearchAsync(wide, ct);
+                return found.Concat(more).DistinctBy(t => t.Key).Take(query.Count).ToList();
+            }
+            catch (MusicCatalogException) when (found.Count > 0)
+            {
+                return found;
+            }
+        }, ct, keep, forget: !again, always: true);
+    }
 
     private List<string> OwnKeys() => Tracks.Select(t => t.Track.Key).ToList();
 
@@ -356,15 +451,16 @@ public sealed partial class MusicSegmentViewModel : ObservableObject
     }
 
     private async Task<string?> FillAsync(Func<IMusicCatalog, Task<IReadOnlyList<MusicTrack>>> ask, CancellationToken ct,
-        MusicTrackViewModel? keep = null, bool byWords = false)
+        MusicTrackViewModel? keep = null, bool byWords = false, bool forget = true, bool always = false)
     {
+        var turn = ++_turn;   // a newer search of this piece wins
         IsSearching = true;
         Note = Strings.Music_Searching;
         try
         {
             var found = await ask(_owner.Catalog);
-            if (ct.IsCancellationRequested) return null;
-            if (keep is not null && found.Count == 0)
+            if (ct.IsCancellationRequested || turn != _turn) return null;
+            if (keep is not null && found.Count == 0 && !always)
             {
                 Note = Strings.Music_NoTracks;
                 return null;
@@ -375,8 +471,10 @@ public sealed partial class MusicSegmentViewModel : ObservableObject
             foreach (var t in found.Where(t => keep is null || t.Key != keep.Track.Key)) Tracks.Add(new MusicTrackViewModel(_owner, this, t));
             // A search by the words picks its best match (the user asked for it); «Похожие» keeps the picked one.
             Picked = byWords && Tracks.Count > (keep is null ? 0 : 1) ? Tracks[keep is null ? 0 : 1] : keep ?? Tracks.FirstOrDefault();
-            _owner.Shown(Tracks.Select(t => t.Track), replaced);
-            Note = Tracks.Count == 0 ? Strings.Music_NoTracks : "";
+            if (byWords && Picked is not null) Picked.IsChosen = true;
+            _owner.Shown(Tracks.Select(t => t.Track), forget ? replaced : null);
+            _owner.StopIfGone();
+            Note = found.Count == 0 ? Strings.Music_NoTracks : "";
             return null;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -385,14 +483,17 @@ public sealed partial class MusicSegmentViewModel : ObservableObject
         }
         catch (MusicCatalogException e)
         {
-            Note = MusicSuggestionsViewModel.Describe(e);
-            return Note;
+            var words = MusicSuggestionsViewModel.Describe(e);
+            if (turn == _turn) Note = words;
+            return words;
         }
         finally
         {
-            IsSearching = false;
+            if (turn == _turn) IsSearching = false;
         }
     }
+
+    private int _turn;
 
     internal static string Clock(MediaTime t)
     {
@@ -460,6 +561,13 @@ public sealed partial class MusicTrackViewModel : ObservableObject
     [RelayCommand]
     private Task Play() => _owner.TogglePlayAsync(this);
 
+    /// <summary>The user chose it (a click, a search by the words) — «Подобрать заново» keeps it.</summary>
+    internal bool IsChosen { get; set; }
+
     [RelayCommand]
-    private void Pick() => _segment.Picked = this;
+    private void Pick()
+    {
+        IsChosen = true;
+        _segment.Picked = this;
+    }
 }
