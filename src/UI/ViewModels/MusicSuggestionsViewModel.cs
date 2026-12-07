@@ -43,6 +43,14 @@ public sealed partial class MusicSuggestionsViewModel : ViewModelBase, IDisposab
         _licences = licences;
         Licences = [.. MusicLicence.Each.Select(l => new MusicLicenceFilter(l) { IsOn = licences != MusicLicences.All && (licences & l) != 0 })];
         _popularity = popularity;
+        _genres = MusicFilterGroup.Of(Strings.Music_FilterGenres, MusicFilter.AllGenres);
+        _moods = MusicFilterGroup.Of(Strings.Music_FilterMoods, MusicFilter.AllMoods);
+        _instruments = MusicFilterGroup.Of(Strings.Music_FilterInstruments, MusicFilter.AllInstruments);
+        _speeds = new MusicFilterGroup(Strings.Music_FilterTempo, [Strings.Music_Tempo1, Strings.Music_Tempo2, Strings.Music_Tempo3, Strings.Music_Tempo4, Strings.Music_Tempo5]);
+        _voice = new MusicFilterGroup(Strings.Music_FilterVoice, [Strings.Music_VoiceNone, Strings.Music_VoiceAny, Strings.Music_VoiceFemale, Strings.Music_VoiceMale], single: true);
+        _sound = new MusicFilterGroup(Strings.Music_FilterSound, [Strings.Music_SoundAcoustic, Strings.Music_SoundElectric], single: true);
+        Filters = [_genres, _moods, _instruments, _speeds, _voice, _sound];
+        foreach (var option in Filters.SelectMany(g => g.Options)) option.PropertyChanged += (_, _) => FiltersChanged();
         _ui = SynchronizationContext.Current;
         _player.Stopped += OnPlayerStopped;
         CatalogNote = string.Format(CultureInfo.CurrentCulture, Strings.Music_Source, catalog.Name);
@@ -132,7 +140,7 @@ public sealed partial class MusicSuggestionsViewModel : ViewModelBase, IDisposab
 
     private async Task SearchAllAsync(bool again, CancellationToken ct)
     {
-        _asked = ChosenLicences;
+        _asked = Choices;
         string? failure = null;
         foreach (var segment in Segments)
         {
@@ -158,19 +166,60 @@ public sealed partial class MusicSuggestionsViewModel : ViewModelBase, IDisposab
         }
     }
 
-    private MusicLicences _asked;
+    private readonly MusicFilterGroup _genres, _moods, _instruments, _speeds, _voice, _sound;
+
+    /// <summary>D086 amendment 5 (the owner): «Фильтры» — genre, mood, instruments, tempo, singing, sound.</summary>
+    public IReadOnlyList<MusicFilterGroup> Filters { get; }
+
+    private int FilterCount => Filters.Sum(g => g.Options.Count(o => o.IsOn));
+
+    /// <summary>The button: «Фильтры», with how many are on.</summary>
+    public string FiltersText => FilterCount == 0 ? Strings.Music_Filters : $"{Strings.Music_Filters} ({FilterCount})";
+
+    public bool HasFilters => FilterCount > 0;
+
+    private void FiltersChanged()
+    {
+        OnPropertyChanged(nameof(FiltersText));
+        OnPropertyChanged(nameof(HasFilters));
+        ClearFiltersCommand.NotifyCanExecuteChanged();
+    }
+
+    [RelayCommand(CanExecute = nameof(HasFilters))]
+    private void ClearFilters()
+    {
+        foreach (var option in Filters.SelectMany(g => g.Options)) option.IsOn = false;
+    }
+
+    /// <summary>What the next search asks for (tested).</summary>
+    public MusicFilter ChosenFilter
+    {
+        get
+        {
+            static ImmutableArray<string> Tags(MusicFilterGroup g) => [.. g.Options.Where(o => o.IsOn).Select(o => o.Tag)];
+            static int Single(MusicFilterGroup g) => g.Options.Select((o, i) => o.IsOn ? i + 1 : 0).Max();
+            return new MusicFilter(Tags(_genres), Tags(_moods), Tags(_instruments),
+                [.. _speeds.Options.Select((o, i) => (o.IsOn, Speed: (MusicSpeed)(i + 1))).Where(x => x.IsOn).Select(x => x.Speed)],
+                (MusicVoice)Single(_voice), (MusicSound)Single(_sound));
+        }
+    }
+
+    /// <summary>The choices of the last search, to tell a repeated one from a changed one.</summary>
+    private string _asked = "";
+
+    private string Choices => ChosenLicences + ":" + string.Concat(Filters.SelectMany(g => g.Options).Select(o => o.IsOn ? '1' : '0'));
 
     private bool CanSearchAgain() => !IsBusy && Segments.Count > 0;
 
-    /// <summary>D086 amendment 4: «Подобрать заново» — every piece searched again by the chosen licences. A track the user chose stays
-    /// while its licence is among them; with the same licences as before the others are new ones.</summary>
+    /// <summary>D086 amendment 4: «Подобрать заново» — every piece searched again by the chosen licences and filters. A track the user chose stays
+    /// while its licence is among them; with the same choices as before the others are new ones.</summary>
     [RelayCommand(CanExecute = nameof(CanSearchAgain))]
     private async Task SearchAgain()
     {
         IsBusy = true;
         Progress = 0;
         Status = Strings.Music_Searching;
-        await SearchAllAsync(again: ChosenLicences == _asked, _closing.Token);
+        await SearchAllAsync(again: Choices == _asked, _closing.Token);
     }
 
     private void Finish(string status)
@@ -189,12 +238,12 @@ public sealed partial class MusicSuggestionsViewModel : ViewModelBase, IDisposab
     {
         var exclude = _shown.ToHashSet(StringComparer.Ordinal);
         if (own is not null) exclude.ExceptWith(own);
-        return segment.Query(ChosenLicences, _popularity, exclude: exclude.ToImmutableHashSet(StringComparer.Ordinal));
+        return segment.Query(ChosenLicences, _popularity, exclude: exclude.ToImmutableHashSet(StringComparer.Ordinal), filter: ChosenFilter);
     }
 
     /// <summary>The same without the tracks offered earlier: only those the other pieces show now are left out.</summary>
     internal MusicQuery WideQueryOf(MusicSegmentViewModel segment) => segment.Segment.Query(ChosenLicences, _popularity,
-        exclude: Segments.Where(s => s != segment).SelectMany(s => s.Tracks).Select(t => t.Track.Key).ToImmutableHashSet(StringComparer.Ordinal));
+        exclude: Segments.Where(s => s != segment).SelectMany(s => s.Tracks).Select(t => t.Track.Key).ToImmutableHashSet(StringComparer.Ordinal), filter: ChosenFilter);
 
     /// <summary>The tracks this window offered (the workflow keeps them for the next windows).</summary>
     public IReadOnlyCollection<string> ShownKeys => _shown;
@@ -359,6 +408,45 @@ public sealed partial class MusicLicenceFilter(MusicLicences licence) : Observab
         MusicLicences.ByNc => Strings.AppSettings_MusicByNc,
         _ => Strings.AppSettings_MusicByNcSa,
     };
+
+    [ObservableProperty] private bool _isOn;
+}
+
+/// <summary>D086 amendment 5: one group of the filters; <paramref name="single"/>: choosing one releases the others.</summary>
+public sealed class MusicFilterGroup
+{
+    public MusicFilterGroup(string title, IEnumerable<string> names, bool single = false) : this(title, names.Select(n => new MusicFilterOption(n, "")), single)
+    {
+    }
+
+    private MusicFilterGroup(string title, IEnumerable<MusicFilterOption> options, bool single)
+    {
+        Title = title;
+        Options = options.ToList();
+        if (!single) return;
+        foreach (var option in Options)
+            option.PropertyChanged += (_, _) =>
+            {
+                if (option.IsOn) foreach (var other in Options.Where(o => o != option)) other.IsOn = false;
+            };
+    }
+
+    /// <summary>A group of the catalogue's tags, named by the resources <c>MusicTag_…</c>.</summary>
+    public static MusicFilterGroup Of(string title, IEnumerable<string> tags) =>
+        new(title, tags.Select(t => new MusicFilterOption(Strings.ResourceManager.GetString("MusicTag_" + t, Strings.Culture) ?? t, t)), false);
+
+    public string Title { get; }
+
+    public IReadOnlyList<MusicFilterOption> Options { get; }
+}
+
+/// <summary>D086 amendment 5: one filter button.</summary>
+public sealed partial class MusicFilterOption(string name, string tag) : ObservableObject
+{
+    public string Name { get; } = name;
+
+    /// <summary>The catalogue's tag (empty: the group's own meaning by its place).</summary>
+    public string Tag { get; } = tag;
 
     [ObservableProperty] private bool _isOn;
 }

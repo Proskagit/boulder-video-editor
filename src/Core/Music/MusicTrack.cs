@@ -150,8 +150,12 @@ public sealed record MusicQuery(
     MusicPopularity Popularity,
     MediaTime MinDuration,
     int Count = 5,
-    ImmutableHashSet<string>? Exclude = null)
+    ImmutableHashSet<string>? Exclude = null,
+    MusicFilter? Filter = null)
 {
+    /// <summary>D086 amendment 5: the user's filter (none: the piece decides).</summary>
+    public MusicFilter Asked => Filter ?? MusicFilter.None;
+
     /// <summary>D086 amendment 1: the tracks never offered again (the window's other segments already show them) — by <see cref="MusicTrack.Key"/>.</summary>
     public bool Excludes(MusicTrack track) => Exclude is { } e && e.Contains(track.Key);
 }

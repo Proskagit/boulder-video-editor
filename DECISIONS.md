@@ -13572,3 +13572,14 @@ git-ignored) for the owner to copy; a release delivers it through the models pac
    (`ccnd=false`, `ccnc` / `ccsa` when the chosen licences agree): 100 usable of 100. **Jamendo has no CC0 tracks** (Openverse: 0 too), so
    CC0 alone finds nothing.
 Also fixed: a playing track that leaves the list stops; after a catalogue failure the other pieces no longer say «Поиск треков…».
+
+### 10. Amendment 5 — «Фильтры» (the owner, 2026-12-08)
+
+A button beside «Подобрать заново» opens a panel with Jamendo's filters: genre (27), mood and theme (22), instruments (13), tempo (5),
+singing (none / any / female / male), sound (acoustic / electric); the button shows how many are on, «Сбросить» clears them. Only tags
+with hundreds of usable tracks, one of each set of Jamendo's synonyms (calm = relaxing = peaceful).
+- Within a group any choice fits, the groups all hold. Without a mood the piece's scene weighs in first and is dropped when too little is
+  found; without a tempo the piece's tempo holds. Jamendo checks it all (`tags` all, `fuzzytags` any; up to 6 combinations at once).
+- For this window only. «Найти» by the words ignores them; «Похожие» keeps the singing and the sound.
+- Openverse does not know them: with a filter on it adds nothing, and Jamendo's failure is told.
+- Checked live: rock / jazz by the scene; with happy / epic and no words; an impossible set says «Ничего не нашлось».

@@ -308,6 +308,41 @@ public class MusicSuggestionsViewModelTests
     }
 
     [Fact]
+    public async Task The_filters_go_into_the_repeated_search_and_clear()
+    {
+        var catalog = ByLicence();
+        var vm = Vm(catalog, new Player(), [Segment(0, 60)]);
+        await vm.LoadAsync();
+        Assert.True(vm.ChosenFilter.IsNone);
+        Assert.Equal((Strings.Music_Filters, false), (vm.FiltersText, vm.ClearFiltersCommand.CanExecute(null)));
+        MusicFilterOption Option(int group, string name) => vm.Filters[group].Options.Single(o => o.Name == name);
+
+        Option(0, Strings.MusicTag_rock).IsOn = Option(0, Strings.MusicTag_jazz).IsOn = true;
+        Option(1, Strings.MusicTag_happy).IsOn = true;
+        Option(2, Strings.MusicTag_piano).IsOn = true;
+        Option(3, Strings.Music_Tempo4).IsOn = true;
+        Option(4, Strings.Music_VoiceFemale).IsOn = true;
+        Option(4, Strings.Music_VoiceNone).IsOn = true;                          // one of the group: the female voice is released
+        Option(5, Strings.Music_SoundAcoustic).IsOn = true;
+        Assert.Equal(Strings.Music_Filters + " (7)", vm.FiltersText);
+        await vm.SearchAgainCommand.ExecuteAsync(null);
+        var asked = catalog.Queries[^1].Asked;
+        Assert.Equal(new[] { "rock", "jazz" }, asked.Genres.ToArray());
+        Assert.Equal(new[] { "happy", "piano" }, asked.Moods.Concat(asked.Instruments).ToArray());
+        Assert.Equal(new[] { MusicSpeed.High }, asked.Speeds.ToArray());
+        Assert.Equal((MusicVoice.Instrumental, MusicSound.Acoustic), (asked.Voice, asked.Sound));
+
+        vm.ClearFiltersCommand.Execute(null);
+        Assert.True(vm.ChosenFilter.IsNone);
+        Assert.Equal(Strings.Music_Filters, vm.FiltersText);
+    }
+
+    [Fact]
+    public void Every_filter_tag_has_its_name() =>
+        Assert.All(MusicFilter.AllGenres.Concat(MusicFilter.AllMoods).Concat(MusicFilter.AllInstruments),
+            t => Assert.NotNull(Strings.ResourceManager.GetString("MusicTag_" + t, Strings.Culture)));
+
+    [Fact]
     public async Task A_chosen_track_stays_while_its_licence_fits()
     {
         var vm = Vm(ByLicence(), new Player(), [Segment(0, 60)]);

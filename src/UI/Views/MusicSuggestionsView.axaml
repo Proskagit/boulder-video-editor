@@ -27,6 +27,15 @@
     <Style Selector="Button.track.picked">
       <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
     </Style>
+    <Style Selector="ToggleButton.chip">
+      <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}"/>
+      <Setter Property="Padding" Value="8,3"/>
+      <Setter Property="Margin" Value="0,0,4,0"/>
+    </Style>
+    <Style Selector="FlyoutPresenter.filters">
+      <Setter Property="MaxWidth" Value="640"/>
+      <Setter Property="MaxHeight" Value="680"/>
+    </Style>
     <Style Selector="Button.play">
       <Setter Property="Width" Value="32"/>
       <Setter Property="Height" Value="28"/>
@@ -48,6 +57,42 @@
     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
       <Button x:Name="SearchAgainButton" DockPanel.Dock="Right" Content="{x:Static l:Strings.Music_SearchAgain}" Command="{Binding SearchAgainCommand}"
               ToolTip.Tip="{x:Static l:Strings.Music_SearchAgainTip}" FontSize="{DynamicResource FontSizeCaption}" VerticalAlignment="Center"/>
+      <!-- D086 amendment 5 (the owner): Jamendo's other filters in a panel of their own. -->
+      <Button x:Name="FiltersButton" DockPanel.Dock="Right" Content="{Binding FiltersText}" ToolTip.Tip="{x:Static l:Strings.Music_FiltersTip}"
+              FontSize="{DynamicResource FontSizeCaption}" VerticalAlignment="Center" Margin="0,0,6,0">
+        <Button.Flyout>
+          <Flyout Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="filters">
+            <DockPanel Width="560" MaxHeight="620" Margin="4">
+              <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                <Button DockPanel.Dock="Right" x:Name="FiltersSearchButton" Content="{x:Static l:Strings.Music_SearchAgain}" Command="{Binding SearchAgainCommand}" Classes="accent"/>
+                <Button HorizontalAlignment="Right" Margin="0,0,8,0" Content="{x:Static l:Strings.Music_FiltersClear}" Command="{Binding ClearFiltersCommand}"/>
+              </DockPanel>
+              <ScrollViewer>
+                <ItemsControl x:Name="FilterGroups" ItemsSource="{Binding Filters}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <StackPanel Margin="0,0,0,8" Spacing="4">
+                        <TextBlock Text="{Binding Title}" FontSize="{DynamicResource FontSizeCaption}" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                        <ItemsControl ItemsSource="{Binding Options}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                              <ToggleButton Content="{Binding Name}" IsChecked="{Binding IsOn, Mode=TwoWay}"
+                                            FontSize="{DynamicResource FontSizeCaption}" Padding="8,3" Margin="0,0,4,4"/>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </DockPanel>
+          </Flyout>
+        </Button.Flyout>
+      </Button>
       <TextBlock Classes="note" Text="{x:Static l:Strings.Music_Licences}" ToolTip.Tip="{x:Static l:Strings.Music_LicencesTip}" VerticalAlignment="Center" Margin="0,0,8,0"/>
       <ItemsControl x:Name="LicenceFilters" ItemsSource="{Binding Licences}" VerticalAlignment="Center">
         <ItemsControl.ItemsPanel>
@@ -55,8 +100,7 @@
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate>
-            <ToggleButton Content="{Binding Name}" IsChecked="{Binding IsOn, Mode=TwoWay}" ToolTip.Tip="{Binding Tip}"
-                          FontSize="{DynamicResource FontSizeCaption}" Padding="8,3" Margin="0,0,4,0"/>
+            <ToggleButton Content="{Binding Name}" IsChecked="{Binding IsOn, Mode=TwoWay}" ToolTip.Tip="{Binding Tip}" Classes="chip"/>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>

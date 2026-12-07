@@ -32,7 +32,15 @@ public sealed class JamendoMusicCatalog : IMusicCatalog
     public async Task<IReadOnlyList<MusicTrack>> SearchAsync(MusicQuery query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
-        return MusicHttp.Pick(await GetTracksAsync(SearchUrl(query), cancellationToken).ConfigureAwait(false), query);
+        var found = new List<MusicTrack>();
+        foreach (var step in SearchSteps(query))
+        {
+            // Each combination's best in turn, so every chosen tag is heard.
+            var answers = await Task.WhenAll(step.Select(url => GetTracksAsync(url, cancellationToken))).ConfigureAwait(false);
+            for (var i = 0; i < answers.Max(x => x.Count); i++) found.AddRange(answers.Where(x => i < x.Count).Select(x => x[i]));
+            if (MusicHttp.Pick(found, query) is var picked && picked.Count >= query.Count) return picked;
+        }
+        return MusicHttp.Pick(found, query);
     }
 
     public async Task<IReadOnlyList<MusicTrack>> FindAsync(string text, MusicQuery query, CancellationToken cancellationToken)
@@ -52,7 +60,7 @@ public sealed class JamendoMusicCatalog : IMusicCatalog
     {
         ArgumentNullException.ThrowIfNull(track);
         ArgumentNullException.ThrowIfNull(query);
-        var url = $"{BaseUrl}tracks/similar/?{Common(query.Count * 4, query.Licences)}&id={Uri.EscapeDataString(track.Id)}";
+        var url = $"{BaseUrl}tracks/similar/?{Common(query.Count * 4, query.Licences)}&id={Uri.EscapeDataString(track.Id)}" + SoundOf(query.Asked);
         var similar = MusicHttp.Pick(await GetTracksAsync(url, cancellationToken).ConfigureAwait(false), query, track.Key);
         if (similar.Count > 0) return similar;
         // Jamendo's «similar» answers nothing for every track (checked 2026-12-06): the tracks sharing the seed's own tags (genres,
@@ -69,6 +77,7 @@ public sealed class JamendoMusicCatalog : IMusicCatalog
         MoodTags = seed.Tags.IsDefaultOrEmpty ? query.MoodTags : [.. seed.Tags.Take(MaxLikeTags)],
         Speed = seed.Speed ?? query.Speed,
         Count = query.Count + 1,
+        Filter = query.Asked.ForSimilar(),
     };
 
     public const int MaxLikeTags = 6;
@@ -99,21 +108,62 @@ public sealed class JamendoMusicCatalog : IMusicCatalog
     private static bool HasFullCount(JsonElement root) =>
         root.TryGetProperty("headers", out var h) && h.ValueKind == JsonValueKind.Object && h.TryGetProperty("results_fullcount", out _);
 
-    /// <summary>The search's address (tested).</summary>
-    public string SearchUrl(MusicQuery query)
+    /// <summary>The first address of the search (tested).</summary>
+    public string SearchUrl(MusicQuery query) => SearchSteps(query)[0][0];
+
+    /// <summary>The most combinations of chosen tags asked at once.</summary>
+    public const int MaxCombinations = 6;
+
+    /// <summary>
+    /// The searches tried in turn (tested). Without chosen tags: the piece's own. With them (D086 amendment 5): Jamendo's <c>tags</c> must
+    /// all match, of its <c>fuzzytags</c> one — so the largest group goes there and the others' combinations each get a request; without
+    /// a chosen mood the piece's tags narrow the first step, and are dropped when too little is found.
+    /// </summary>
+    public IReadOnlyList<IReadOnlyList<string>> SearchSteps(MusicQuery query)
     {
-        var url = $"{BaseUrl}tracks/?{Common(query.Count * 6 + (query.Exclude?.Count ?? 0), query.Licences)}&speed={MusicHttp.Word(query.Speed)}" +
+        var chosen = new[] { query.Asked.Genres, query.Asked.Moods, query.Asked.Instruments }.Where(g => !g.IsDefaultOrEmpty).ToList();
+        if (chosen.Count == 0) return [[Address(query, [], query.MoodTags)]];
+        var plain = Combine(query, chosen);
+        return query.Asked.Moods.IsDefaultOrEmpty && !query.MoodTags.IsDefaultOrEmpty ? [Combine(query, [.. chosen, query.MoodTags]), plain] : [plain];
+    }
+
+    private List<string> Combine(MusicQuery query, List<System.Collections.Immutable.ImmutableArray<string>> groups)
+    {
+        var any = groups.MaxBy(g => g.Length);
+        IEnumerable<IReadOnlyList<string>> required = [[]];
+        foreach (var group in groups.Where(g => g != any)) required = required.SelectMany(r => group.Select(t => (IReadOnlyList<string>)[.. r, t]));
+        return required.Take(MaxCombinations).Select(r => Address(query, r, any)).ToList();
+    }
+
+    private string Address(MusicQuery query, IReadOnlyList<string> required, System.Collections.Immutable.ImmutableArray<string> any)
+    {
+        var speeds = query.Asked.Speeds.IsDefaultOrEmpty ? [query.Speed] : query.Asked.Speeds;
+        var url = $"{BaseUrl}tracks/?{Common(query.Count * 6 + (query.Exclude?.Count ?? 0), query.Licences)}" +
+                  $"&speed={string.Join('+', speeds.Select(MusicHttp.Word))}{SoundOf(query.Asked)}" +
                   $"&durationbetween={(int)Math.Ceiling(query.MinDuration.TotalSeconds)}_3600";
-        if (!query.MoodTags.IsDefaultOrEmpty)
-            url += "&fuzzytags=" + string.Join('+', query.MoodTags.Select(Uri.EscapeDataString));
-        url += query.Popularity switch
+        if (required.Count > 0) url += "&tags=" + string.Join('+', required.Select(Uri.EscapeDataString));
+        if (!any.IsDefaultOrEmpty) url += "&fuzzytags=" + string.Join('+', any.Select(Uri.EscapeDataString));
+        return url + query.Popularity switch
         {
             MusicPopularity.Week => "&boost=popularity_week",
             MusicPopularity.Month => "&boost=popularity_month",
             _ => "&order=relevance",
         };
-        return url;
     }
+
+    private static string SoundOf(MusicFilter filter) => filter.Voice switch
+    {
+        MusicVoice.Instrumental => "&vocalinstrumental=instrumental",
+        MusicVoice.Vocal => "&vocalinstrumental=vocal",
+        MusicVoice.Female => "&vocalinstrumental=vocal&gender=female",
+        MusicVoice.Male => "&vocalinstrumental=vocal&gender=male",
+        _ => "",
+    } + filter.Sound switch
+    {
+        MusicSound.Acoustic => "&acousticelectric=acoustic",
+        MusicSound.Electric => "&acousticelectric=electric",
+        _ => "",
+    };
 
     /// <summary>D086 amendment 4: the licences filtered by Jamendo itself — nine answers of ten were «-ND», thrown away here
     /// (2026-12-08): never ND; NC and SA asked or left out when every chosen licence agrees. The exact set is still checked here.</summary>

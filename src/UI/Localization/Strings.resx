@@ -4614,6 +4614,252 @@ Everything else works without the models. They can also be installed later: «Se
     <value>Search again</value>
   </data>
   <data name="Music_SearchAgainTip" xml:space="preserve">
-    <value>Search for every piece again by the chosen licences (none chosen — every one). The tracks you chose stay if their licence fits.</value>
+    <value>Search for every piece again by the chosen licences and filters. The tracks you chose stay if their licence fits.</value>
+  </data>
+  <data name="MusicTag_pop" xml:space="preserve">
+    <value>Pop</value>
+  </data>
+  <data name="MusicTag_rock" xml:space="preserve">
+    <value>Rock</value>
+  </data>
+  <data name="MusicTag_indie" xml:space="preserve">
+    <value>Indie</value>
+  </data>
+  <data name="MusicTag_electronic" xml:space="preserve">
+    <value>Electronic</value>
+  </data>
+  <data name="MusicTag_hiphop" xml:space="preserve">
+    <value>Hip-hop</value>
+  </data>
+  <data name="MusicTag_lofi" xml:space="preserve">
+    <value>Lo-fi</value>
+  </data>
+  <data name="MusicTag_chillout" xml:space="preserve">
+    <value>Chillout</value>
+  </data>
+  <data name="MusicTag_lounge" xml:space="preserve">
+    <value>Lounge</value>
+  </data>
+  <data name="MusicTag_ambient" xml:space="preserve">
+    <value>Ambient</value>
+  </data>
+  <data name="MusicTag_jazz" xml:space="preserve">
+    <value>Jazz</value>
+  </data>
+  <data name="MusicTag_blues" xml:space="preserve">
+    <value>Blues</value>
+  </data>
+  <data name="MusicTag_soul" xml:space="preserve">
+    <value>Soul</value>
+  </data>
+  <data name="MusicTag_funk" xml:space="preserve">
+    <value>Funk</value>
+  </data>
+  <data name="MusicTag_disco" xml:space="preserve">
+    <value>Disco</value>
+  </data>
+  <data name="MusicTag_dance" xml:space="preserve">
+    <value>Dance</value>
+  </data>
+  <data name="MusicTag_house" xml:space="preserve">
+    <value>House</value>
+  </data>
+  <data name="MusicTag_techno" xml:space="preserve">
+    <value>Techno</value>
+  </data>
+  <data name="MusicTag_drumnbass" xml:space="preserve">
+    <value>Drum &amp; bass</value>
+  </data>
+  <data name="MusicTag_reggae" xml:space="preserve">
+    <value>Reggae</value>
+  </data>
+  <data name="MusicTag_latin" xml:space="preserve">
+    <value>Latin</value>
+  </data>
+  <data name="MusicTag_folk" xml:space="preserve">
+    <value>Folk</value>
+  </data>
+  <data name="MusicTag_country" xml:space="preserve">
+    <value>Country</value>
+  </data>
+  <data name="MusicTag_world" xml:space="preserve">
+    <value>World</value>
+  </data>
+  <data name="MusicTag_classical" xml:space="preserve">
+    <value>Classical</value>
+  </data>
+  <data name="MusicTag_soundtrack" xml:space="preserve">
+    <value>Soundtrack</value>
+  </data>
+  <data name="MusicTag_punk" xml:space="preserve">
+    <value>Punk</value>
+  </data>
+  <data name="MusicTag_metal" xml:space="preserve">
+    <value>Metal</value>
+  </data>
+  <data name="MusicTag_calm" xml:space="preserve">
+    <value>Calm</value>
+  </data>
+  <data name="MusicTag_happy" xml:space="preserve">
+    <value>Happy</value>
+  </data>
+  <data name="MusicTag_positive" xml:space="preserve">
+    <value>Positive</value>
+  </data>
+  <data name="MusicTag_fun" xml:space="preserve">
+    <value>Fun</value>
+  </data>
+  <data name="MusicTag_energetic" xml:space="preserve">
+    <value>Energetic</value>
+  </data>
+  <data name="MusicTag_groovy" xml:space="preserve">
+    <value>Groovy</value>
+  </data>
+  <data name="MusicTag_uplifting" xml:space="preserve">
+    <value>Uplifting</value>
+  </data>
+  <data name="MusicTag_motivational" xml:space="preserve">
+    <value>Motivational</value>
+  </data>
+  <data name="MusicTag_epic" xml:space="preserve">
+    <value>Epic</value>
+  </data>
+  <data name="MusicTag_dramatic" xml:space="preserve">
+    <value>Dramatic</value>
+  </data>
+  <data name="MusicTag_romantic" xml:space="preserve">
+    <value>Romantic</value>
+  </data>
+  <data name="MusicTag_dreamy" xml:space="preserve">
+    <value>Dreamy</value>
+  </data>
+  <data name="MusicTag_emotional" xml:space="preserve">
+    <value>Emotional</value>
+  </data>
+  <data name="MusicTag_melancholic" xml:space="preserve">
+    <value>Melancholic</value>
+  </data>
+  <data name="MusicTag_sad" xml:space="preserve">
+    <value>Sad</value>
+  </data>
+  <data name="MusicTag_dark" xml:space="preserve">
+    <value>Dark</value>
+  </data>
+  <data name="MusicTag_travel" xml:space="preserve">
+    <value>Travel</value>
+  </data>
+  <data name="MusicTag_adventure" xml:space="preserve">
+    <value>Adventure</value>
+  </data>
+  <data name="MusicTag_nature" xml:space="preserve">
+    <value>Nature</value>
+  </data>
+  <data name="MusicTag_summer" xml:space="preserve">
+    <value>Summer</value>
+  </data>
+  <data name="MusicTag_sport" xml:space="preserve">
+    <value>Sport</value>
+  </data>
+  <data name="MusicTag_party" xml:space="preserve">
+    <value>Party</value>
+  </data>
+  <data name="MusicTag_piano" xml:space="preserve">
+    <value>Piano</value>
+  </data>
+  <data name="MusicTag_acousticguitar" xml:space="preserve">
+    <value>Acoustic guitar</value>
+  </data>
+  <data name="MusicTag_electricguitar" xml:space="preserve">
+    <value>Electric guitar</value>
+  </data>
+  <data name="MusicTag_ukulele" xml:space="preserve">
+    <value>Ukulele</value>
+  </data>
+  <data name="MusicTag_synthesizer" xml:space="preserve">
+    <value>Synthesizer</value>
+  </data>
+  <data name="MusicTag_drums" xml:space="preserve">
+    <value>Drums</value>
+  </data>
+  <data name="MusicTag_strings" xml:space="preserve">
+    <value>Strings</value>
+  </data>
+  <data name="MusicTag_violin" xml:space="preserve">
+    <value>Violin</value>
+  </data>
+  <data name="MusicTag_orchestra" xml:space="preserve">
+    <value>Orchestra</value>
+  </data>
+  <data name="MusicTag_saxophone" xml:space="preserve">
+    <value>Saxophone</value>
+  </data>
+  <data name="MusicTag_trumpet" xml:space="preserve">
+    <value>Trumpet</value>
+  </data>
+  <data name="MusicTag_flute" xml:space="preserve">
+    <value>Flute</value>
+  </data>
+  <data name="MusicTag_accordion" xml:space="preserve">
+    <value>Accordion</value>
+  </data>
+  <data name="Music_Filters" xml:space="preserve">
+    <value>Filters</value>
+  </data>
+  <data name="Music_FiltersTip" xml:space="preserve">
+    <value>Genre, mood, instruments, tempo, singing — then «Search again»</value>
+  </data>
+  <data name="Music_FiltersClear" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="Music_FilterGenres" xml:space="preserve">
+    <value>Genre</value>
+  </data>
+  <data name="Music_FilterMoods" xml:space="preserve">
+    <value>Mood and theme (none — by the video)</value>
+  </data>
+  <data name="Music_FilterInstruments" xml:space="preserve">
+    <value>Instruments</value>
+  </data>
+  <data name="Music_FilterTempo" xml:space="preserve">
+    <value>Tempo (none — by the video)</value>
+  </data>
+  <data name="Music_FilterVoice" xml:space="preserve">
+    <value>Singing</value>
+  </data>
+  <data name="Music_FilterSound" xml:space="preserve">
+    <value>Sound</value>
+  </data>
+  <data name="Music_Tempo1" xml:space="preserve">
+    <value>Very slow</value>
+  </data>
+  <data name="Music_Tempo2" xml:space="preserve">
+    <value>Slow</value>
+  </data>
+  <data name="Music_Tempo3" xml:space="preserve">
+    <value>Medium</value>
+  </data>
+  <data name="Music_Tempo4" xml:space="preserve">
+    <value>Fast</value>
+  </data>
+  <data name="Music_Tempo5" xml:space="preserve">
+    <value>Very fast</value>
+  </data>
+  <data name="Music_VoiceNone" xml:space="preserve">
+    <value>No words</value>
+  </data>
+  <data name="Music_VoiceAny" xml:space="preserve">
+    <value>With singing</value>
+  </data>
+  <data name="Music_VoiceFemale" xml:space="preserve">
+    <value>Female</value>
+  </data>
+  <data name="Music_VoiceMale" xml:space="preserve">
+    <value>Male</value>
+  </data>
+  <data name="Music_SoundAcoustic" xml:space="preserve">
+    <value>Acoustic</value>
+  </data>
+  <data name="Music_SoundElectric" xml:space="preserve">
+    <value>Electric</value>
   </data>
 </root>

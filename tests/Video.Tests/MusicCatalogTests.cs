@@ -249,6 +249,47 @@ public class MusicCatalogTests
             Assert.Equal(flags, string.Concat(url.Split('&').Where(p => p.StartsWith("cc", StringComparison.Ordinal)).Select(p => "&" + p)));
     }
 
+    private static string Tags(string url) =>
+        string.Join('&', url.Split('&').Where(p => p.StartsWith("tags=", StringComparison.Ordinal) || p.StartsWith("fuzzytags=", StringComparison.Ordinal)));
+
+    [Fact]
+    public void Jamendo_filters_any_tag_of_a_group_and_every_group_and_drops_the_scene_last()
+    {
+        var catalog = new JamendoMusicCatalog(new HttpClient(), "k");
+        string[][] Steps(MusicFilter f) => catalog.SearchSteps(Query() with { Filter = f }).Select(s => s.Select(Tags).ToArray()).ToArray();
+
+        Assert.Equal([["fuzzytags=calm+peaceful"]], Steps(MusicFilter.None));                       // the piece's own
+        // A genre, no mood: the piece's tags first, then the genre alone.
+        Assert.Equal([["tags=rock&fuzzytags=calm+peaceful"], ["fuzzytags=rock"]], Steps(MusicFilter.None with { Genres = ["rock"] }));
+        // (rock or jazz) and (happy, epic or sad): the larger group in one request, the other's tags each in theirs.
+        Assert.Equal([["tags=rock&fuzzytags=happy+epic+sad", "tags=jazz&fuzzytags=happy+epic+sad"]],
+            Steps(MusicFilter.None with { Genres = ["rock", "jazz"], Moods = ["happy", "epic", "sad"] }));
+        Assert.Equal(JamendoMusicCatalog.MaxCombinations,
+            Steps(MusicFilter.None with { Genres = MusicFilter.AllGenres, Moods = ["happy", "epic", "sad"], Instruments = ["piano", "drums", "flute"] })[0].Length);
+    }
+
+    [Fact]
+    public void Jamendo_filters_the_tempo_the_singing_and_the_sound()
+    {
+        var catalog = new JamendoMusicCatalog(new HttpClient(), "k");
+        var filter = MusicFilter.None with { Speeds = [MusicSpeed.High, MusicSpeed.VeryHigh], Voice = MusicVoice.Female, Sound = MusicSound.Acoustic };
+        var url = catalog.SearchUrl(Query() with { Filter = filter });
+        Assert.Contains("&speed=high+veryhigh&vocalinstrumental=vocal&gender=female&acousticelectric=acoustic", url);
+        Assert.Contains("&fuzzytags=calm+peaceful", url);
+        var like = JamendoMusicCatalog.LikeQuery(T("1"), Query() with { Filter = filter with { Genres = ["rock"] } });
+        Assert.Equal((MusicVoice.Female, MusicSound.Acoustic, true, true), (like.Asked.Voice, like.Asked.Sound, like.Asked.Genres.IsEmpty, like.Asked.Speeds.IsEmpty));
+    }
+
+    [Fact]
+    public async Task With_a_filter_openverse_offers_nothing_and_jamendos_failure_is_told()
+    {
+        var query = Query() with { Filter = MusicFilter.None with { Genres = ["rock"] } };
+        var openverse = new OpenverseMusicCatalog(new HttpClient(new FakeHandler(_ => throw new InvalidOperationException("not asked"))));
+        Assert.Empty(await openverse.SearchAsync(query, CancellationToken.None));
+        var refusing = new Fixed("J", () => throw new MusicCatalogException(MusicCatalogFailure.Refused, "x"));
+        await Assert.ThrowsAsync<MusicCatalogException>(() => new FallbackMusicCatalog(refusing, openverse).SearchAsync(query, CancellationToken.None));
+    }
+
     [Fact]
     public void Jamendo_finds_by_the_words_with_the_popularity()
     {

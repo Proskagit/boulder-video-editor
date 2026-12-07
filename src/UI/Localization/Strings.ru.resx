@@ -4618,6 +4618,252 @@
     <value>Подобрать заново</value>
   </data>
   <data name="Music_SearchAgainTip" xml:space="preserve">
-    <value>Повторить подбор для всех кусков по выбранным лицензиям (ничего не выбрано — по всем). Выбранные вами треки остаются, если подходят по лицензии.</value>
+    <value>Повторить подбор для всех кусков по выбранным лицензиям и фильтрам. Выбранные вами треки остаются, если подходят по лицензии.</value>
+  </data>
+  <data name="MusicTag_pop" xml:space="preserve">
+    <value>Поп</value>
+  </data>
+  <data name="MusicTag_rock" xml:space="preserve">
+    <value>Рок</value>
+  </data>
+  <data name="MusicTag_indie" xml:space="preserve">
+    <value>Инди</value>
+  </data>
+  <data name="MusicTag_electronic" xml:space="preserve">
+    <value>Электронная</value>
+  </data>
+  <data name="MusicTag_hiphop" xml:space="preserve">
+    <value>Хип-хоп</value>
+  </data>
+  <data name="MusicTag_lofi" xml:space="preserve">
+    <value>Лоу-фай</value>
+  </data>
+  <data name="MusicTag_chillout" xml:space="preserve">
+    <value>Чилаут</value>
+  </data>
+  <data name="MusicTag_lounge" xml:space="preserve">
+    <value>Лаунж</value>
+  </data>
+  <data name="MusicTag_ambient" xml:space="preserve">
+    <value>Эмбиент</value>
+  </data>
+  <data name="MusicTag_jazz" xml:space="preserve">
+    <value>Джаз</value>
+  </data>
+  <data name="MusicTag_blues" xml:space="preserve">
+    <value>Блюз</value>
+  </data>
+  <data name="MusicTag_soul" xml:space="preserve">
+    <value>Соул</value>
+  </data>
+  <data name="MusicTag_funk" xml:space="preserve">
+    <value>Фанк</value>
+  </data>
+  <data name="MusicTag_disco" xml:space="preserve">
+    <value>Диско</value>
+  </data>
+  <data name="MusicTag_dance" xml:space="preserve">
+    <value>Танцевальная</value>
+  </data>
+  <data name="MusicTag_house" xml:space="preserve">
+    <value>Хаус</value>
+  </data>
+  <data name="MusicTag_techno" xml:space="preserve">
+    <value>Техно</value>
+  </data>
+  <data name="MusicTag_drumnbass" xml:space="preserve">
+    <value>Драм-н-бейс</value>
+  </data>
+  <data name="MusicTag_reggae" xml:space="preserve">
+    <value>Регги</value>
+  </data>
+  <data name="MusicTag_latin" xml:space="preserve">
+    <value>Латино</value>
+  </data>
+  <data name="MusicTag_folk" xml:space="preserve">
+    <value>Фолк</value>
+  </data>
+  <data name="MusicTag_country" xml:space="preserve">
+    <value>Кантри</value>
+  </data>
+  <data name="MusicTag_world" xml:space="preserve">
+    <value>Этническая</value>
+  </data>
+  <data name="MusicTag_classical" xml:space="preserve">
+    <value>Классика</value>
+  </data>
+  <data name="MusicTag_soundtrack" xml:space="preserve">
+    <value>Саундтрек</value>
+  </data>
+  <data name="MusicTag_punk" xml:space="preserve">
+    <value>Панк</value>
+  </data>
+  <data name="MusicTag_metal" xml:space="preserve">
+    <value>Метал</value>
+  </data>
+  <data name="MusicTag_calm" xml:space="preserve">
+    <value>Спокойное</value>
+  </data>
+  <data name="MusicTag_happy" xml:space="preserve">
+    <value>Радостное</value>
+  </data>
+  <data name="MusicTag_positive" xml:space="preserve">
+    <value>Позитивное</value>
+  </data>
+  <data name="MusicTag_fun" xml:space="preserve">
+    <value>Весёлое</value>
+  </data>
+  <data name="MusicTag_energetic" xml:space="preserve">
+    <value>Энергичное</value>
+  </data>
+  <data name="MusicTag_groovy" xml:space="preserve">
+    <value>Грувовое</value>
+  </data>
+  <data name="MusicTag_uplifting" xml:space="preserve">
+    <value>Воодушевляющее</value>
+  </data>
+  <data name="MusicTag_motivational" xml:space="preserve">
+    <value>Мотивирующее</value>
+  </data>
+  <data name="MusicTag_epic" xml:space="preserve">
+    <value>Эпичное</value>
+  </data>
+  <data name="MusicTag_dramatic" xml:space="preserve">
+    <value>Драматичное</value>
+  </data>
+  <data name="MusicTag_romantic" xml:space="preserve">
+    <value>Романтичное</value>
+  </data>
+  <data name="MusicTag_dreamy" xml:space="preserve">
+    <value>Мечтательное</value>
+  </data>
+  <data name="MusicTag_emotional" xml:space="preserve">
+    <value>Эмоциональное</value>
+  </data>
+  <data name="MusicTag_melancholic" xml:space="preserve">
+    <value>Меланхоличное</value>
+  </data>
+  <data name="MusicTag_sad" xml:space="preserve">
+    <value>Грустное</value>
+  </data>
+  <data name="MusicTag_dark" xml:space="preserve">
+    <value>Мрачное</value>
+  </data>
+  <data name="MusicTag_travel" xml:space="preserve">
+    <value>Путешествие</value>
+  </data>
+  <data name="MusicTag_adventure" xml:space="preserve">
+    <value>Приключение</value>
+  </data>
+  <data name="MusicTag_nature" xml:space="preserve">
+    <value>Природа</value>
+  </data>
+  <data name="MusicTag_summer" xml:space="preserve">
+    <value>Лето</value>
+  </data>
+  <data name="MusicTag_sport" xml:space="preserve">
+    <value>Спорт</value>
+  </data>
+  <data name="MusicTag_party" xml:space="preserve">
+    <value>Вечеринка</value>
+  </data>
+  <data name="MusicTag_piano" xml:space="preserve">
+    <value>Пианино</value>
+  </data>
+  <data name="MusicTag_acousticguitar" xml:space="preserve">
+    <value>Акустическая гитара</value>
+  </data>
+  <data name="MusicTag_electricguitar" xml:space="preserve">
+    <value>Электрогитара</value>
+  </data>
+  <data name="MusicTag_ukulele" xml:space="preserve">
+    <value>Укулеле</value>
+  </data>
+  <data name="MusicTag_synthesizer" xml:space="preserve">
+    <value>Синтезатор</value>
+  </data>
+  <data name="MusicTag_drums" xml:space="preserve">
+    <value>Ударные</value>
+  </data>
+  <data name="MusicTag_strings" xml:space="preserve">
+    <value>Струнные</value>
+  </data>
+  <data name="MusicTag_violin" xml:space="preserve">
+    <value>Скрипка</value>
+  </data>
+  <data name="MusicTag_orchestra" xml:space="preserve">
+    <value>Оркестр</value>
+  </data>
+  <data name="MusicTag_saxophone" xml:space="preserve">
+    <value>Саксофон</value>
+  </data>
+  <data name="MusicTag_trumpet" xml:space="preserve">
+    <value>Труба</value>
+  </data>
+  <data name="MusicTag_flute" xml:space="preserve">
+    <value>Флейта</value>
+  </data>
+  <data name="MusicTag_accordion" xml:space="preserve">
+    <value>Аккордеон</value>
+  </data>
+  <data name="Music_Filters" xml:space="preserve">
+    <value>Фильтры</value>
+  </data>
+  <data name="Music_FiltersTip" xml:space="preserve">
+    <value>Жанр, настроение, инструменты, темп, голос — затем «Подобрать заново»</value>
+  </data>
+  <data name="Music_FiltersClear" xml:space="preserve">
+    <value>Сбросить</value>
+  </data>
+  <data name="Music_FilterGenres" xml:space="preserve">
+    <value>Жанр</value>
+  </data>
+  <data name="Music_FilterMoods" xml:space="preserve">
+    <value>Настроение и тема (не выбрано — по видео)</value>
+  </data>
+  <data name="Music_FilterInstruments" xml:space="preserve">
+    <value>Инструменты</value>
+  </data>
+  <data name="Music_FilterTempo" xml:space="preserve">
+    <value>Темп (не выбрано — по видео)</value>
+  </data>
+  <data name="Music_FilterVoice" xml:space="preserve">
+    <value>Голос</value>
+  </data>
+  <data name="Music_FilterSound" xml:space="preserve">
+    <value>Звучание</value>
+  </data>
+  <data name="Music_Tempo1" xml:space="preserve">
+    <value>Очень медленный</value>
+  </data>
+  <data name="Music_Tempo2" xml:space="preserve">
+    <value>Медленный</value>
+  </data>
+  <data name="Music_Tempo3" xml:space="preserve">
+    <value>Средний</value>
+  </data>
+  <data name="Music_Tempo4" xml:space="preserve">
+    <value>Быстрый</value>
+  </data>
+  <data name="Music_Tempo5" xml:space="preserve">
+    <value>Очень быстрый</value>
+  </data>
+  <data name="Music_VoiceNone" xml:space="preserve">
+    <value>Без слов</value>
+  </data>
+  <data name="Music_VoiceAny" xml:space="preserve">
+    <value>С голосом</value>
+  </data>
+  <data name="Music_VoiceFemale" xml:space="preserve">
+    <value>Женский</value>
+  </data>
+  <data name="Music_VoiceMale" xml:space="preserve">
+    <value>Мужской</value>
+  </data>
+  <data name="Music_SoundAcoustic" xml:space="preserve">
+    <value>Акустическое</value>
+  </data>
+  <data name="Music_SoundElectric" xml:space="preserve">
+    <value>Электрическое</value>
   </data>
 </root>

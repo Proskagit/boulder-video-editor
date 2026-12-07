@@ -13,9 +13,10 @@ public sealed record MusicSegment(MediaTime Start, MediaTime End, double Energy,
 
     /// <summary>The catalogue's query of this segment under the user's settings: a track at least as long as the segment (at most
     /// <see cref="FootageSegments.LongestAsked"/>).</summary>
-    public MusicQuery Query(MusicLicences licences, MusicPopularity popularity, int count = 5, ImmutableHashSet<string>? exclude = null) =>
+    public MusicQuery Query(MusicLicences licences, MusicPopularity popularity, int count = 5, ImmutableHashSet<string>? exclude = null,
+        MusicFilter? filter = null) =>
         new(Speed, MoodTags, licences, popularity,
-            Duration < FootageSegments.LongestAsked ? Duration : FootageSegments.LongestAsked, count, exclude);
+            Duration < FootageSegments.LongestAsked ? Duration : FootageSegments.LongestAsked, count, exclude, filter);
 }
 
 /// <summary>

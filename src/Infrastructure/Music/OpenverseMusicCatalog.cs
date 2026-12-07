@@ -35,6 +35,7 @@ public sealed class OpenverseMusicCatalog : IMusicCatalog
     public async Task<IReadOnlyList<MusicTrack>> SearchAsync(MusicQuery query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
+        if (!query.Asked.IsNone) return [];   // D086 amendment 5: these are Jamendo's own filters — nothing rather than tracks that do not fit
         var found = new List<MusicTrack>();
         foreach (var url in SearchUrls(query))
         {
@@ -61,6 +62,8 @@ public sealed class OpenverseMusicCatalog : IMusicCatalog
     {
         ArgumentNullException.ThrowIfNull(track);
         ArgumentNullException.ThrowIfNull(query);
+        if (!query.Asked.ForSimilar().IsNone) return [];
+        query = query with { Filter = null };
         if (!_openverseIds.TryGetValue(track.Key, out var id))
         {
             // A track this catalogue never returned (Jamendo's, before a fallback): the same search instead.
