@@ -167,6 +167,17 @@ foreach ($component in $components) {
     $lines.Add('')
 }
 
+# D087 par. 2: whisper.cpp's native libraries are copied from their packages by App.csproj, so the deps file does not list them.
+$whisperDlls = @(Get-ChildItem -Path (Join-Path $out 'runtimes') -Recurse -Filter 'whisper.dll' -ErrorAction SilentlyContinue)
+if ($whisperDlls.Count -ne 2) { throw "whisper.cpp's libraries (processor and Vulkan) are not in $out\runtimes." }
+New-Item -ItemType Directory -Force (Join-Path $licenses 'whisper.cpp') | Out-Null
+Copy-Item (Join-Path $templates 'whisper.cpp-LICENSE.txt') (Join-Path $licenses 'whisper.cpp\LICENSE')
+$lines.Add('whisper.cpp / ggml (runtimes\win-x64, runtimes\vulkan\win-x64; from Whisper.net.Runtime and Whisper.net.Runtime.Vulkan)')
+$lines.Add('  Licence: MIT')
+$lines.Add('  Project: https://github.com/ggml-org/whisper.cpp')
+$lines.Add('  Licence files: licenses\whisper.cpp\LICENSE')
+$lines.Add('')
+
 # --- The release's FFmpeg (-FfmpegPackage, D066 par. 2) ------------------------------------------------------------------
 $ffmpegLine = 'FFmpeg: not included (DECISIONS.md D046 par. 2).'
 if ($FfmpegPackage -and $FfmpegDir) { throw 'Give -FfmpegPackage or -FfmpegDir, not both.' }

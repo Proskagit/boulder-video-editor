@@ -164,7 +164,8 @@ public sealed class PlaybackService : IPlaybackService
             Restart(range.Start);                     // Loop with an In / Out range (D030 §8, Q9)
         else if (Position >= Duration)
             Restart(MediaTime.Zero);
-        else if (_pipeline is { } current && current.Rate != _snapshot.FrameRate)
+        else if (_pendingSeek is not null || (_pipeline is { } current && current.Rate != _snapshot.FrameRate))
+            // The waiting seek starts now (D085 §8): started later, it would pull the running playhead back to its position.
             Restart(MediaTime.FromFrame(Position.ToFrameFloor(_snapshot.FrameRate), _snapshot.FrameRate));   // D057 §3.14: play on the project's grid
         StartAudio();
         _clock.Start();
@@ -183,7 +184,12 @@ public sealed class PlaybackService : IPlaybackService
         StopAudio();
         _clock.Pause();          // the last position the device reported as played
         SetState(PlaybackState.Paused);
-        if (_pipeline is { } pipeline) pipeline.Playing = false;
+        if (_pipeline is { } pipeline)
+        {
+            pipeline.Playing = false;
+            // D085 §9: a sped-up clip that left frames out while playing: the paused frame is decoded exactly.
+            if (pipeline.IsApproximate) Restart(Clamp(_clock.Position), reanchor: false);
+        }
         RestartAudio(Position, reuse: false);
     }
 
@@ -226,7 +232,10 @@ public sealed class PlaybackService : IPlaybackService
             else
             // Busy: still decoding, or finished with a picture no Update has returned yet (the owner's acceptance of
             // 2026-11-10 — every finished picture is shown, so a drag shows a picture per decode, not only the last).
-            if (State != PlaybackState.Playing && _pipeline is { } busy && (!busy.IsReady || !ReferenceEquals(_shown, busy)))
+            // A pipeline that played on from its start is not waited for: its start's picture is no longer wanted and may never
+            // come (the owner's freeze of 2026-12-08, D085 §8).
+            if (State != PlaybackState.Playing && _pipeline is { } busy && busy.LastFrame == busy.StartFrame &&
+                (!busy.IsReady || !ReferenceEquals(_shown, busy)))
             {
                 _clock.Seek(target);
                 _pendingSeekDone?.TrySetResult(false);

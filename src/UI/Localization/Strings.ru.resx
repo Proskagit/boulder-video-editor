@@ -4420,10 +4420,10 @@
     <value>Только проверенные клипы (одна отмена)</value>
   </data>
   <data name="Timeline_MomentsTip" xml:space="preserve">
-    <value>Хайлайты: яркие места клипов — лазание в центре кадра на скалодроме, лучшие куски вне его</value>
+    <value>Хайлайты клипов, подбор музыки и субтитры из речи</value>
   </data>
   <data name="Timeline_Moments" xml:space="preserve">
-    <value>Хайлайты</value>
+    <value>Распознавание</value>
   </data>
   <data name="Moments_ReadError" xml:space="preserve">
     <value>файл не удалось прочитать</value>
@@ -4943,5 +4943,110 @@
   </data>
   <data name="Music_Failed" xml:space="preserve">
     <value>Не удалось подобрать музыку (подробности в логе).</value>
+  </data>
+  <data name="ExportDialog_Subtitles" xml:space="preserve">
+    <value>Субтитры файлом .srt рядом с видео</value>
+  </data>
+  <data name="ExportDialog_SubtitlesTip" xml:space="preserve">
+    <value>Для YouTube: такие субтитры зритель включает и выключает сам. Чтобы их не было на самой картинке, скройте дорожку субтитров перед экспортом.</value>
+  </data>
+  <data name="Subtitles_Title" xml:space="preserve">
+    <value>Субтитры</value>
+  </data>
+  <data name="Subtitles_Menu" xml:space="preserve">
+    <value>Субтитры…</value>
+  </data>
+  <data name="Subtitles_Menu_Desc" xml:space="preserve">
+    <value>Речь выделенных клипов (или всего таймлайна) текстом</value>
+  </data>
+  <data name="Subtitles_Recognize" xml:space="preserve">
+    <value>Распознать речь</value>
+  </data>
+  <data name="Subtitles_RecognizeTip" xml:space="preserve">
+    <value>Выделенные клипы; ничего не выделено — весь таймлайн (музыка — только если выделен её клип). Лучше делать после монтажа.</value>
+  </data>
+  <data name="Subtitles_Language" xml:space="preserve">
+    <value>Язык:</value>
+  </data>
+  <data name="Subtitles_LanguageAuto" xml:space="preserve">
+    <value>Авто</value>
+  </data>
+  <data name="Subtitles_Empty" xml:space="preserve">
+    <value>Субтитров пока нет. Выделите клипы на таймлайне (или ничего — тогда весь таймлайн) и нажмите «Распознать речь».</value>
+  </data>
+  <data name="Subtitles_StyleAll" xml:space="preserve">
+    <value>Оформление выделенного — всем</value>
+  </data>
+  <data name="Subtitles_StyleAllTip" xml:space="preserve">
+    <value>Выделите субтитр на таймлайне, настройте шрифт, цвет и место в Inspector, затем нажмите сюда.</value>
+  </data>
+  <data name="Subtitles_SelectOne" xml:space="preserve">
+    <value>Сначала выделите субтитр на таймлайне.</value>
+  </data>
+  <data name="Subtitles_Styled" xml:space="preserve">
+    <value>Оформление применено ко всем субтитрам.</value>
+  </data>
+  <data name="Subtitles_SaveSrt" xml:space="preserve">
+    <value>Сохранить .srt…</value>
+  </data>
+  <data name="Subtitles_SaveSrtTip" xml:space="preserve">
+    <value>Файл субтитров для YouTube и плееров</value>
+  </data>
+  <data name="Subtitles_SaveTitle" xml:space="preserve">
+    <value>Сохранить субтитры</value>
+  </data>
+  <data name="Subtitles_SrtType" xml:space="preserve">
+    <value>Субтитры (.srt)</value>
+  </data>
+  <data name="Subtitles_ReplaceFile" xml:space="preserve">
+    <value>Файл «{0}» уже существует. Заменить его?</value>
+  </data>
+  <data name="Subtitles_Saved" xml:space="preserve">
+    <value>Сохранено: {0}</value>
+  </data>
+  <data name="Subtitles_SaveFailed" xml:space="preserve">
+    <value>Не удалось записать файл субтитров ({0}).</value>
+  </data>
+  <data name="Subtitles_GoToTip" xml:space="preserve">
+    <value>Перейти на это место таймлайна</value>
+  </data>
+  <data name="Subtitles_NoClips" xml:space="preserve">
+    <value>Здесь нет клипов со звуком (выключенный звук не считается).</value>
+  </data>
+  <data name="Subtitles_NoSpeech" xml:space="preserve">
+    <value>Речь не найдена.</value>
+  </data>
+  <data name="Subtitles_Cancelled" xml:space="preserve">
+    <value>Отменено.</value>
+  </data>
+  <data name="Subtitles_Locked" xml:space="preserve">
+    <value>Проект сейчас нельзя менять. Попробуйте ещё раз — распознанная речь сохранена.</value>
+  </data>
+  <data name="Subtitles_Done" xml:space="preserve">
+    <value>Добавлено субтитров: {0}. Ctrl+Z отменяет.</value>
+  </data>
+  <data name="Subtitles_FilesFailed" xml:space="preserve">
+    <value>Не удалось прочитать: {0}.</value>
+  </data>
+  <data name="Subtitles_Recognizing" xml:space="preserve">
+    <value>Распознаю {0} из {1}: {2}</value>
+  </data>
+  <data name="Subtitles_Downloading" xml:space="preserve">
+    <value>Скачиваю модель речи…</value>
+  </data>
+  <data name="Subtitles_ReplaceTitle" xml:space="preserve">
+    <value>Заменить субтитры?</value>
+  </data>
+  <data name="Subtitles_ReplaceQuestion" xml:space="preserve">
+    <value>Здесь уже есть субтитры ({0}). Новые заменят их вместе с вашими правками текста. Оформление сохранится.</value>
+  </data>
+  <data name="Subtitles_ModelTitle" xml:space="preserve">
+    <value>Скачать модель речи?</value>
+  </data>
+  <data name="Subtitles_ModelQuestion" xml:space="preserve">
+    <value>Для распознавания речи нужна модель: {0} МБ, скачивается один раз с huggingface.co. Дальше всё работает на этом компьютере, ваши видео никуда не отправляются.</value>
+  </data>
+  <data name="Subtitles_ModelDownload" xml:space="preserve">
+    <value>Скачать</value>
   </data>
 </root>

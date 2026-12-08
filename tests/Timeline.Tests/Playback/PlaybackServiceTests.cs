@@ -349,18 +349,66 @@ public sealed class PlaybackServiceTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task HardwareFailureMidStream_ReopensInSoftware()
+    public async Task A_sped_up_clip_reads_only_the_shown_frames()
     {
+        _decoder.BeforeSkip = () => Task.CompletedTask;
+        var a = Video("fast.mp4", 400);
+        AddClip(a);
+        var clip = (VideoClip)_f.V1.Clips.Single();
+        (clip.Speed, clip.Duration) = (ClipSpeed.Max, F(100));
+        Publish();
+        await SettleAsync();
+        _service.Play();
+
+        for (var frame = 1; frame < 100; frame++)
+        {
+            _clock.Advance(F(1));
+            Assert.Equal(4 * frame, Number(await SettleAsync(f => f.TimelineFrame == frame)));
+        }
+        Assert.All(_decoder.Skipped, s => Assert.Equal((0, false), (s.Number % 4, s.KeyFrame)));
+        Assert.InRange(_decoder.Skipped.Count, 98, 104);
+    }
+
+    [Fact]
+    public async Task A_late_sped_up_clip_catches_up_and_a_pause_shows_the_exact_frame()
+    {
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _decoder.BeforeSkip = () => gate.Task;
+        var a = Video("fast.mp4", 4000);
+        AddClip(a);
+        var clip = (VideoClip)_f.V1.Clips.Single();
+        (clip.Speed, clip.Duration) = (ClipSpeed.Max, F(1000));
+        Publish();
+        _service.Play();
+        _clock.Advance(F(200));
+        _service.Update();
+        gate.SetResult();
+        await UntilAsync(() => _decoder.Skipped.Any(s => s.Number >= 800));
+        Assert.True(_decoder.Skipped.Count(s => s.Number < 800) <= 2);   // the 200 frames it missed are not read one by one
+
+        _service.Pause();
+        Assert.Equal(800, Number(await SettleAsync(f => f.TimelineFrame == 200)));
+    }
+
+    [Theory]
+    [InlineData(HardwareDecoding.Auto)]
+    [InlineData(HardwareDecoding.WhereFaster)]   // D085 §8: the card plays HEVC in tiles
+    public async Task HardwareFailureMidStream_ReopensInSoftware(HardwareDecoding decoding)
+    {
+        await using var _service = new PlaybackService(_decoder, _clock, NullLogger<PlaybackService>.Instance,
+            new PlaybackSettings { BufferFrames = 4, PausedHardware = decoding, Hardware = decoding });
         var a = Video("a.mp4", 250);
         AddClip(a);
-        _decoder.FailAfter(a.FilePath, 6); // only for HardwareDecoding.Auto
-        Publish();
+        _decoder.FailAfter(a.FilePath, 6); // only while hardware is allowed
+        _service.UpdateSnapshot(PlaybackSnapshotBuilder.Build(_f.Project, 1));
         _service.Play();
 
         for (var frame = 1; frame <= 40; frame++)
         {
             _clock.Advance(F(1));
-            Assert.Equal(frame, Number(await SettleAsync(f => f.TimelineFrame == frame)));
+            PlaybackFrame? shown = null;
+            await UntilAsync(() => (shown = _service.Update()) is { IsBuffering: false } f && f.TimelineFrame == frame && f.Layers.All(l => l.IsCurrent));
+            Assert.Equal(frame, Number(shown!.Value));
         }
         Assert.Contains(_decoder.Requests, r => r.FilePath == a.FilePath && r.Hardware == HardwareDecoding.Disabled);
     }

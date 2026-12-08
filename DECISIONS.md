@@ -13377,6 +13377,34 @@ Changed: **while playing an HDR video is decoded no larger than 1920 × 1080** (
 as Follow's zoom (D081 §5). Measured on the clip: playing 0 % stale after the first second,
 a jump while playing 0.5–0.95 s. The paused drag's stall was not reproduced on the bench (paused seeks there median 120 ms); the
 owner's session had no log after 00:59 — the log files were not shared between two running instances: now `shared: true`.
+### 8. The owner's check of 1.20.3 (2026-12-08) — amendment 4: the frozen picture, the stutter
+
+The owner, on the «Карелия» project (3840 × 2160, 60 fps, 24 phone videos): playing stutters; then the picture stood still while the
+playhead and the sound went on, whatever was pressed. Older Preview code, not Phase 67's subtitles.
+- **The frozen picture**: the playhead left a clip before its slow decoder had given the first picture; that reader was disposed, so
+  the pipeline never became ready, and the next paused click waited for it for ever (Play then ran only the clock and the sound). Now:
+  a disposed start reader is not waited for; a paused click waits only for a pipeline that has not played on from its start; Play
+  starts a waiting click at once (started later, it pulled the playhead back). The cause was read from the code and repeated by two
+  tests that failed before the fix.
+- **The stutter**: these HEVC videos are cut into **tiles**; FFmpeg's frame threads hardly help them (decoding alone: 34 fps on one
+  thread, 52 on eight; the card 325–425). §6 plays everything on the processor, measured on videos without tiles.
+  `HardwareDecoding.WhereFaster` — the app's setting while playing: the processor, except HEVC in tiles (`HevcTiles`, read from the
+  file's `hvcC`), which the card plays, turned videos too (§6's exception); a failure of the card falls back to the processor. In
+  the spirit of the owner's «where the processor wins, the processor». The export decodes as before and never gets a turned
+  picture of the card from the cache.
+- Measured on a copy of the project (the bench, without the window's own drawing), the processor → the card: 14 cuts, stale ticks
+  median 35–73 % → 0; a jump while playing: 4 of 14 not there within 5 s → all in 0.08–0.3 s; memory 4.3 → 5.3 GB in the bench (the runs vary). Three files (two turned), the
+  window's and full size, against ffmpeg.exe: every compared frame byte-identical.
+
+### 9. Sped-up clips (the owner, 2026-12-08, 1.20.4: «звук идёт ускоренный, но видео не меняется») — amendment 5
+
+A 4K60 clip at 4× needs 240 source frames a second; every one was downloaded, scaled and kept (≈ 150 fps), so the reader was always
+late and an old picture stood. Now, for a clip with at least 2.5 source frames per timeline frame, `ISkippingFrameStream` prepares only
+the frames to be shown (the native decoder's forward seek; the decoder's DLLs are unchanged). While playing on a 50 / 60 fps timeline
+it shows every second frame; a late reader goes on ahead of the playhead instead of chasing it, then shows fewer pictures, at last key
+frames. A pause decodes its exact frame. The export and ffmpeg.exe's path are unchanged. Measured on the clip (the bench): stale 94–100 %
+→ 0–17 % in the first second, then 0; 29–31 pictures a second, the longest still 47–172 ms.
+
 ### Out of scope
 
 The GPU frame (FU-PV.1 C) — backlog; the browser's auto-scroll (a speed by the pointer's distance) — not chosen; the
@@ -13629,3 +13657,101 @@ with hundreds of usable tracks, one of each set of Jamendo's synonyms (calm = re
 Also: audio clips cut off a track that went with them are pasted on the nearest free audio track, else a new one; «Фильтры» is hidden
 without a Jamendo key; a Jamendo failure is told for «Похожие» with filters too; a country's pages are not asked twice.
 Closing the window does not stop a running analysis: it goes on in the background and shows its highlights.
+
+## D087 — Phase 67: subtitles from the speech *(set by the owner on 2026-12-08)*
+
+**Status: accepted by the owner on 2026-12-08 (check of 1.20.5).** Manual plan: `docs/PHASE67_MANUAL_TEST_PLAN.md`. **Branch**
+`feat/phase-67-subtitles` (from `main` `2d78f4a`). `project.json` **v31**.
+
+### 0. Step 0
+
+Phase 66 (D086, amendments 1–7) accepted by the owner on 2026-12-08 (check of 1.19.6); PR #98 merged (`a96be4a`); released as
+**v1.19.7** with **models-1.1**. D062 amendment 2 (COROS's first climb): PR #99 merged (`2d78f4a`), not released; its manual check G10
+and the items 34–37 of Phase 66's plan were not reported.
+
+### 1. The task and the owner's answers («Да, все А»)
+
+D064 left transcription out of scope; now a phase of its own. Q1 A: subtitles on the video with their text and look editable — no
+cutting by text. Q2 A: ordinary phrases in one or two lines — no word highlighting. Q3 A: drawn into the picture, and optionally an
+`.srt` for YouTube. Q4 A: the compressed `large-v3-turbo`, local, downloaded separately on first use. Q5 A: Russian and English found
+by themselves, no translation.
+
+### 2. The engine and the model
+
+- **whisper.cpp through Whisper.net 1.9.1** (both MIT): new packages `Whisper.net` (Vision), `Whisper.net.Runtime` (processor) and
+  `Whisper.net.Runtime.Vulkan` (any vendor's graphics card); only the win-x64 libraries are copied, ≈ 62 MB. ONNX Runtime, already
+  here, has no ready Whisper pipeline (mel, decoding, word times would be ours). Whisper.net brings
+  `Microsoft.Extensions.AI.Abstractions` 10.2 and with it **`System.Text.Json` 10.0.2** (8.0 before), which now writes `project.json`:
+  the persistence suites (Project, Timeline) run on that version.
+- **`ggml-large-v3-turbo-q5_0.bin`** (MIT, 574 041 195 bytes, pinned by SHA-256 and repository revision) into `models\whisper-v1`, on
+  the user's consent, continued after a break. Not in the models package (D070).
+- Measured on the owner's records (RTX 4070 SUPER; lab `C:\BoulderSubtitlesLab`): by eye as good as the full model's transcripts; 12
+  minutes of sound ≈ 19 s with the decoding and the detector; the processor ≈ 1.6 × real time (105 s of sound in 67 s).
+
+### 3. Recognition
+
+- Whisper invents text where nobody speaks («Субтитры сделал …») and may loop a phrase. So Silero VAD (D064's `audio-v1`) finds the
+  speech, only its pieces that the clips need go to the model, each without earlier text, and the answer is filtered
+  (`SpeechRules`). Invented words inside detected noise are still possible.
+- The native library runs in **a process of its own** — the editor's exe with `--speech-worker`, JSON lines over standard input and
+  output. A native crash or a full video memory never takes the editor down; the pieces left go to the processor, in the same language.
+- The recognised pieces are cached by the file's content (`cache\speech`), after a cancel too. «Авто»: one language per file, told
+  from its five longest pieces and kept with them.
+
+### 4. On the timeline
+
+- A subtitle is a `TextClip` with `IsSubtitle` (v31: optional `subtitle`), on its own top video track. A new recognition replaces the
+  subtitles that start in its clips in one Undo and keeps their look and place; it asks first. No speech found: nothing is deleted.
+- The selected clips, else every heard video clip and unlinked sound of a video; a music file only when selected.
+- The window «Распознавание ▾ → Субтитры…» is not modal: the list (time, text, delete), «Оформление выделенного — всем», «Сохранить .srt…».
+- The export's check box writes the `.srt` of the exported part beside the video. A hidden subtitle track still gives its `.srt`, so
+  the subtitles can be left out of the picture.
+
+### 5. Limits
+
+The subtitles don't follow a later trim or deletion inside a clip: best made after the cut (the window and the help say so). Swearing
+is written as heard. No translation, no speakers' names. whisper.cpp's libraries need the Visual C++ runtime as ONNX Runtime does (D046),
+and also its `VCOMP140.dll`: without it the window says the speech was not recognised.
+
+### 6. The review (`phase-reviewer`, 2026-12-08): FAIL → fixed
+
+A new recognition of one clip could delete its neighbour's subtitle over the cut; solo ignored; one long word broke every line; words
+without a time lost; the language voted anew for each job; the serializer's new version not recorded. Also fixed: too eager filters of
+invented lines, the look without its motion, a temporary sound left by a closed editor, three lines in portrait, a clip split while
+recognising, the `.srt` taken later than the export's snapshot, Ctrl+Z after Enter.
+
+### 7. Amendment 1 — the freeze of 1.20.0, the button's name (the owner, 2026-12-08)
+
+1. The editor froze when the first subtitles appeared (a dump of the hung process). The list's row used a cast to `vm:` in a binding, which
+   Avalonia cannot resolve inside a template at run time: the exception ended the interface. The binding is now the other views' form;
+   a test builds the row.
+2. **Any** failure of the interface froze the windows with nothing in the log: the host was disposed before the `catch`, on the UI thread
+   with the stopped dispatcher's context. `Program.Main` now logs it first, disposes off that thread for at most 5 s and ends the process.
+3. «Хайлайты ▾» → **«Распознавание ▾»** (English: Recognition ▾): the menu holds the highlights, the music and the subtitles. Its items and
+   the highlights' messages keep their names.
+
+### 8. Amendment 2 — the speech beside a river (the owner, 2026-12-08: one phrase of three in a clip)
+
+- Silero's memory fades in a long steady noise: loud speech at 81 s of a file scored 0–0.3, with a newly opened detector 0.99. Two detectors
+  now listen, each begun anew every 10 s, 5 s apart; the higher answer counts (`FreshDetector`; the cache's version 2).
+- 23 of the owner's videos (44 min): the detected speech 1 268 → 1 449 s, 2 471 → 2 585 words; whole exchanges came back. The detector
+  takes 19 s instead of 9 for them.
+- More noise reaches the model too. A chunk's only phrase «Спасибо.» / "Thank you" needs a probability of 0.7, and a chunk's first phrase
+  stretched back over an earlier noise starts at the pieces that can hold it. Quiet or overlapping words may still be misheard.
+
+### 9. Amendment 3 — the ducking hears it too (the owner, 2026-12-08: «Да, исправь»)
+
+- The ducking's speech analysis (D064 §4) uses the same `FreshDetector`. The speech has its own version in the cache key
+  (`SpeechVersion`): the speech is analysed again once, the cleaned sounds are kept. Saved projects with a ducking may sound different.
+- The same 23 videos at the default sensitivity: phrases with no ducking 50 → 3 of 634; ducked with no phrase near 36 → 52 s of 44 min.
+- The subtitles never change the sound: the ducking is the track's own setting, off until the user turns it on.
+
+### 10. Amendment 4 — the wrong subtitles of «Карелия» (the owner, 2026-12-08: «Да, исправь»)
+
+- **English in Russian files**: each of the five longest pieces had one vote, so three seconds of noise («en») outvoted 25 s of Russian.
+  A vote is now worth its length, and the language other than the interface's needs 2 s of sure voice (`SpeechRules.Language`). On the
+  owner's 47 videos every one with speech is Russian (4 of «Карелия» were English before).
+- **A word for 14 s**: a word lasts 2 s at most; a doubtful phrase (below 0.6) over 8 s long and slower than 2.5 letters a second is
+  dropped («Вода, вода!» over 30 s of a waterfall).
+- **A lone «Спасибо.» / "Thank you"** — a piece's only words — is dropped however sure the model is (0.60–0.88 over noise): a real lone
+  one is lost too. The cache's version 3: the files are recognised again once.

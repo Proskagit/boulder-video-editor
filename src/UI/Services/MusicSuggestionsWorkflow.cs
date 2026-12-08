@@ -20,7 +20,7 @@ public interface IMusicSuggestionsDialog
 }
 
 /// <summary>
-/// D086: «Хайлайты ▾ → Подобрать музыку…». The clips (the selected video clips, else every one of the timeline — never the moments)
+/// D086: «Распознавание ▾ → Подобрать музыку…». The clips (the selected video clips, else every one of the timeline — never the moments)
 /// have their files analysed by <see cref="HighlightsCoordinator"/> (the same pass and cache as «Найти хайлайты», with the motion),
 /// cut into segments (<see cref="FootageSegments"/>), and the window asks the catalogue for each segment's top under the user's
 /// licences and popularity. Runs on the UI context.

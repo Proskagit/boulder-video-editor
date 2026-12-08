@@ -13,6 +13,8 @@
          of the same package (the fallback). The version matches the one the E1 reference masks were made with. -->
     <PackageReference Include="Microsoft.ML.OnnxRuntime.DirectML" Version="1.24.4" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="8.0.2" />
+    <!-- D087 §2: whisper.cpp's .NET binding (MIT); its native libraries are the App project's. -->
+    <PackageReference Include="Whisper.net" Version="1.9.1" />
   </ItemGroup>
 
   <!-- DirectML.dll itself is NOT shipped: the redistributable (Microsoft.AI.DirectML, a dependency of the package above)

@@ -197,6 +197,9 @@ public sealed class TextClip : Clip
 
     /// <summary>D043 §1: the motion of the disappearance over <see cref="Clip.FadeOut"/> (none by default).</summary>
     public TextMotion MotionOut { get; set; } = TextMotion.None;
+
+    /// <summary>D087 (format v31): a subtitle — listed in the subtitles' window, written to the .srt, replaced by a new recognition.</summary>
+    public bool IsSubtitle { get; set; }
 }
 
 /// <summary>

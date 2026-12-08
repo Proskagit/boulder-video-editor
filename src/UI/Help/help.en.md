@@ -116,6 +116,16 @@ The Inspector's **«Follow and people»** section.
 - **A transition** — the «Transition» button above the timeline: for two selected neighbouring clips, for one clip (its cut nearest the playhead) or, with nothing selected, for the cut under the playhead (a click on the ruler near a cut puts the playhead exactly on it): the menu has 13 transitions with a diagram and a line each — dissolve, dip to black, flash, zoom, push, blur, wipe, circle, doors, zoom out, spin, whip, glitch. Push, wipe and whip take a side in the Inspector. Up to 5 s long: in the Inspector or by dragging an edge of the transition's zone on the timeline. Where a clip has no media beyond the cut, its edge frame is held during the transition. On a sound track it is a cross-fade.
 - The **«Heart rate»** plate is added only where the training has a heart rate for that place of the video; otherwise the editor says so in a window.
 
+# Subtitles
+
+- **«Recognition ▾ → Subtitles…»** opens the subtitles' window. «Recognise speech» takes the selected clips, or the whole timeline when nothing is selected. Music is recognised only when its clip is selected; muted clips and tracks are skipped.
+- **The first time** the editor offers to download the speech model (574 MB). After that everything works on your computer, without the internet; much faster with a graphics card. The editor's usual AI models are needed too.
+- **The language** is Russian or English, found by itself by default, one per file. There is no translation.
+- **Editing:** change the text right in the list (Enter or a click elsewhere keeps it, Esc brings the old one back), the time on the left moves the playhead, ✕ deletes a subtitle. On the timeline they are ordinary text clips: move and trim them.
+- **The look:** select one subtitle on the timeline, set it up in the Inspector and press «Selected one's look to all».
+- **Best after the cut is done:** a new recognition replaces the subtitles of that place together with your corrections.
+- **The .srt file** for YouTube: «Save .srt…» or the check box in the export window. To keep the subtitles out of the picture itself, hide their track before the export.
+
 # Sound
 
 - **A clip's volume** and its fade in / out are in the Inspector's «Audio» section. Volume points can be set and the line dragged right on the timeline.

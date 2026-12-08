@@ -61,6 +61,7 @@ internal sealed class VideoPipeline : IAsyncDisposable
         LastFrame = startFrame;
 
         if (previous is not null) TakeOver(previous);
+        Playing = playing;   // the readers taken over too
 
         // Ready once every layer visible at the start frame has its picture (or its error).
         _startReaders = DecodableLayers(Time(startFrame))
@@ -99,7 +100,7 @@ internal sealed class VideoPipeline : IAsyncDisposable
             // The clip's own reader first, then its stand-in: one that has not passed the start frame and decodes the same frames.
             var candidates = new[] { previous._readers.GetValueOrDefault(clipId), previous._standIns.GetValueOrDefault(clipId) }
                 .OfType<SpanReader>()
-                .Where(r => r.Rate == Rate && r.LastRequestedFrame <= _startFrame && PlaybackSnapshot.DecodesAlike(r.Span, span))
+                .Where(r => r.Rate == Rate && r.LastRequestedFrame <= _startFrame && (Playing || !r.IsApproximate) && PlaybackSnapshot.DecodesAlike(r.Span, span))
                 .ToList();
             var shown = previous._lastFrame.GetValueOrDefault(clipId);
             // Paused, any decoder serves; playing, one opened for the pause hands over to a hardware one (it stands in meanwhile).
@@ -116,7 +117,7 @@ internal sealed class VideoPipeline : IAsyncDisposable
                 previous.Surrender(clipId, standIn);
                 _standIns[clipId] = standIn;
             }
-            else continue;
+            else if (Playing || previous._readers.GetValueOrDefault(clipId) is not { IsApproximate: true }) continue;
             if (shown is not null) _lastFrame[clipId] = shown;
         }
     }
@@ -135,7 +136,20 @@ internal sealed class VideoPipeline : IAsyncDisposable
 
     /// <summary>D084 §2 (A): whether playback runs — the readers opened from now on decode as playing (hardware where the settings
     /// allow) or as paused (<see cref="PlaybackSettings.PausedHardware"/>).</summary>
-    public bool Playing { get; set; }
+    public bool Playing
+    {
+        get => _playing;
+        set
+        {
+            _playing = value;
+            foreach (var reader in _readers.Values.Concat(_standIns.Values)) reader.Playing = value;
+        }
+    }
+
+    private bool _playing;
+
+    /// <summary>D085 §9: a sped-up clip's reader left frames out while playing: a pause needs the exact one.</summary>
+    internal bool IsApproximate => _readers.Values.Concat(_standIns.Values).Any(r => r.IsApproximate);
 
     /// <summary>Whether a reader decodes otherwise than playing asks (opened while paused): Play hands it over (D084 §2).</summary>
     internal bool NeedsPlayingDecoders => !_settings.KeepDecodersOnPlay &&
@@ -322,13 +336,14 @@ internal sealed class VideoPipeline : IAsyncDisposable
             _failed.Remove(clipId);
             _retired.RemoveAll(t => t.IsCompleted);
             _retired.Add(reader.DisposeAsync().AsTask());
+            CheckReady();   // a start layer left behind before its first picture: it is not waited for (D085 §8)
         }
     }
 
     private SpanReader Open(PictureSpan span, long firstFrame)
     {
         var asset = _snapshot.Assets[span.AssetId];
-        var reader = new SpanReader(span, asset, Rate, firstFrame, _decoder, _settings, _logger, Hardware);
+        var reader = new SpanReader(span, asset, Rate, firstFrame, _decoder, _settings, _logger, Hardware) { Playing = Playing };
         _readers[span.ClipId] = reader;
         return reader;
     }
@@ -341,7 +356,7 @@ internal sealed class VideoPipeline : IAsyncDisposable
     {
         if (_ready.Task.IsCompleted) return;
         foreach (var reader in _startReaders)
-            if (!reader.IsReady(_startFrame) && !(_startStandIns.TryGetValue(reader.Span.ClipId, out var standIn) && standIn.IsReady(_startFrame)))
+            if (!reader.IsRetired && !reader.IsReady(_startFrame) && !(_startStandIns.TryGetValue(reader.Span.ClipId, out var standIn) && standIn.IsReady(_startFrame)))
                 return;
         _ready.TrySetResult(true);
     }

@@ -25,6 +25,9 @@
       <TextBox x:Name="FileNameBox" Text="{Binding FileName, Mode=TwoWay}"/>
       <TextBlock x:Name="InfoText" Text="{Binding Info}" FontSize="{DynamicResource FontSizeCaption}" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,8"/>
       <views:ExportEncodingEditorView x:Name="SettingsEditor" DataContext="{Binding Settings}" Margin="0,0,0,8"/>
+      <!-- D087 Q3 -->
+      <CheckBox x:Name="SubtitlesBox" Content="{x:Static l:Strings.ExportDialog_Subtitles}" IsChecked="{Binding SaveSubtitles, Mode=TwoWay}"
+                IsVisible="{Binding HasSubtitles}" ToolTip.Tip="{x:Static l:Strings.ExportDialog_SubtitlesTip}" Margin="0,0,0,8"/>
     <!-- D068 item 13: the YouTube timestamps stay one click away, folded. -->
     <Expander x:Name="TimestampsExpander" Header="{x:Static l:Strings.ExportDialog_Timestamps}" IsExpanded="False"
               HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalAlignment="Top">

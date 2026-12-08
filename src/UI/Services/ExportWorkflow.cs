@@ -263,7 +263,16 @@ public sealed class ExportWorkflow
             return await PreflightFailedAsync(check.Errors.ToList(), check.Warnings.ToList());
         var job = checkedJob.Encoding == encoding ? checkedJob : new ExportJob(checkedJob.Snapshot, checkedJob.OutputPath, encoding, checkedJob.Range);
 
+        // D087 Q3: the subtitles of the exported part, as they are in the job.
+        var subtitles = !chosen.SaveSubtitles ? "" : range is { } part
+            ? Core.Subtitles.SubtitleFile.Srt(project.Timeline, MediaTime.FromFrame(part.FirstFrame, project.Settings.FrameRate),
+                MediaTime.FromFrame(part.EndFrame, project.Settings.FrameRate))
+            : Core.Subtitles.SubtitleFile.Srt(project.Timeline);
         if (File.Exists(job.OutputPath) && !await ConfirmReplaceAsync(job.OutputPath))
+            return Report(new ExportOutcome(ExportOutcomeKind.NotStarted, Strings.Export_Cancelled));
+
+        var subtitlesPath = Path.ChangeExtension(job.OutputPath, ".srt");
+        if (subtitles.Length > 0 && File.Exists(subtitlesPath) && !await ConfirmReplaceAsync(subtitlesPath))
             return Report(new ExportOutcome(ExportOutcomeKind.NotStarted, Strings.Export_Cancelled));
 
         // 4. The export — in the background; the job is the project as it is now (D060 §2).
@@ -284,6 +293,18 @@ public sealed class ExportWorkflow
         finally
         {
             _exportTask = null;
+        }
+        if (outcome.Kind == ExportOutcomeKind.Succeeded && subtitles.Length > 0)
+        {
+            try
+            {
+                await File.WriteAllTextAsync(subtitlesPath, subtitles, new UTF8Encoding(false));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _logger.LogWarning(ex, "The subtitles {Path} were not written.", subtitlesPath);
+                outcome = outcome with { Message = outcome.Message + "\n" + string.Format(Strings.Subtitles_SaveFailed, ex.Message) };
+            }
         }
         if (outcome.Kind == ExportOutcomeKind.Succeeded)
             project.LastExportSettings.OutputPath = job.OutputPath; // session state: never dirty, never undoable (D023)

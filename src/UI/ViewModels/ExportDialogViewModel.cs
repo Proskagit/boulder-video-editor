@@ -17,6 +17,9 @@ namespace AiVideoEditor.UI.ViewModels;
 public sealed record ExportDialogResult(string OutputPath)
 {
     public ExportEncoding? Encoding { get; init; }
+
+    /// <summary>D087 Q3: the subtitles also as an .srt beside the video.</summary>
+    public bool SaveSubtitles { get; init; }
 }
 
 /// <summary>
@@ -42,6 +45,7 @@ public sealed partial class ExportDialogViewModel : ViewModelBase
         ExportRange? range = null, Func<string, string, Task<string?>>? browse = null, ExportEncoding? encoding = null,
         ExportEncoderAvailability? encoders = null, Core.Interfaces.IUserSettingsService? userSettings = null, string? musicCredits = null)
     {
+        HasSubtitles = Core.Subtitles.SubtitleFile.ClipsOf(sequence).Count > 0;
         _browse = browse;
         _canvas = output.Size;
         _duration = output.Duration;
@@ -97,6 +101,11 @@ public sealed partial class ExportDialogViewModel : ViewModelBase
     public ExportEncodingEditorViewModel Settings { get; }
 
     public bool IsRange { get; }
+
+    /// <summary>The timeline has subtitles (D087): the .srt is offered.</summary>
+    public bool HasSubtitles { get; }
+
+    [ObservableProperty] private bool _saveSubtitles;
 
     /// <summary>The YouTube timestamps of the exported part, one line per route.</summary>
     public string Timestamps { get; }
@@ -172,7 +181,7 @@ public sealed partial class ExportDialogViewModel : ViewModelBase
         // D060 §3: a preset of exactly the canvas's size is stored as the canvas — the same output, nothing new in the file.
         if (OutputPath is not { } path) return;
         Settings.Detach();
-        Closed?.Invoke(this, new ExportDialogResult(path) { Encoding = ExportResolutions.Normalize(Settings.Value, _canvas) });
+        Closed?.Invoke(this, new ExportDialogResult(path) { Encoding = ExportResolutions.Normalize(Settings.Value, _canvas), SaveSubtitles = SaveSubtitles && HasSubtitles });
     }
 
     [RelayCommand]

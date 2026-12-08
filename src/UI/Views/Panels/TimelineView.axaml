@@ -216,6 +216,15 @@
           </StackPanel>
         </MenuItem.Header>
       </MenuItem>
+      <!-- D087: the subtitles' window. -->
+      <MenuItem x:Name="SubtitlesItem" Command="{Binding ShowSubtitlesCommand}">
+        <MenuItem.Header>
+          <StackPanel Spacing="1">
+            <TextBlock Text="{x:Static l:Strings.Subtitles_Menu}" FontWeight="SemiBold"/>
+            <TextBlock Text="{x:Static l:Strings.Subtitles_Menu_Desc}" FontSize="{DynamicResource FontSizeCaption}" Foreground="{DynamicResource TextMutedBrush}"/>
+          </StackPanel>
+        </MenuItem.Header>
+      </MenuItem>
       <Separator/>
       <MenuItem x:Name="KeepMomentsItem" Command="{Binding KeepOnlyMomentsCommand}">
         <MenuItem.Header>

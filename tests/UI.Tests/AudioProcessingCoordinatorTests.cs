@@ -59,6 +59,7 @@ public sealed class AudioProcessingCoordinatorTests : IDisposable
         public bool IgnoreCancel { get; set; }
         public List<string> SpeechPaths { get; } = new();
         public string Version => "test";
+        public string SpeechVersion => "speech";
 
         public Task<string?> CheckAsync(AudioCleanup cleanup, CancellationToken ct) => Task.FromResult(cleanup.VoiceEnhancement > 0 ? Unavailable : null);
         public Task<string?> CheckSpeechAsync(CancellationToken ct) => Task.FromResult<string?>(null);

@@ -142,7 +142,7 @@ if (Run("decoder"))
 }
 
 IReferenceClock clock = new StopwatchReferenceClock();
-var playbackSettings = new PlaybackSettings { Hardware = Opt("--hw") == "off" || Opt("--playing-hw") == "off" ? HardwareDecoding.Disabled : HardwareDecoding.Auto,
+var playbackSettings = new PlaybackSettings { Hardware = Opt("--playing-hw") == "faster" ? HardwareDecoding.WhereFaster : Opt("--hw") == "off" || Opt("--playing-hw") == "off" ? HardwareDecoding.Disabled : HardwareDecoding.Auto,
     HandoverLead = inProcess is not null ? TimeSpan.FromMilliseconds(int.Parse(Opt("--lead") ?? "400")) : TimeSpan.FromSeconds(1.5),
     PausedHardware = inProcess is not null && Opt("--hw") != "off" ? HardwareDecoding.Auto : HardwareDecoding.Disabled,
     KeepDecodersOnPlay = inProcess is not null && Opt("--keep") != "off", PausedAudioDelay = TimeSpan.FromMilliseconds(300) };
@@ -235,6 +235,8 @@ if (Run("trace"))
         s.Play();
         if (rebuild) s.UpdateSnapshot(Snapshot(true));
         var staleBy = new Dictionary<string, int>();
+        // D085 §9: what the eye sees — the different pictures of the first video layer and the longest one stands still.
+        object? picture = null; var pictures = 0; double changed = 0, still = 0;
         double? firstMove = null, firstCurrent = null;
         long startFrame = -1; int stale1 = 0, n1 = 0, stale2 = 0, n2 = 0, buffering = 0;
         while (w.Elapsed.TotalSeconds < 3)
@@ -243,6 +245,7 @@ if (Run("trace"))
             var ms = w.Elapsed.TotalMilliseconds;
             var isStale = f.IsBuffering || f.Layers.Any(l => !l.IsCurrent || l.State == LayerPictureState.Pending);
             if (f.IsBuffering) buffering++;
+            if (f.Layers.FirstOrDefault(l => l.Layer is PictureLayer).Frame is { } shownFrame && !ReferenceEquals(shownFrame, picture)) { picture = shownFrame; pictures++; still = Math.Max(still, ms - changed); changed = ms; }
             foreach (var l in f.Layers.Where(l => !l.IsCurrent || l.State == LayerPictureState.Pending))
             {
                 var key = l.Layer is PictureLayer pl ? Path.GetFileName(project.MediaAssets.First(m => m.Id == pl.Span.AssetId).FilePath) + "/" + l.State : l.State.ToString();
@@ -252,11 +255,11 @@ if (Run("trace"))
             if (firstMove is null && f.TimelineFrame != startFrame) firstMove = ms;
             if (firstCurrent is null && !isStale && f.TimelineFrame != startFrame) firstCurrent = ms;
             if (ms < 1000) { n1++; if (isStale) stale1++; } else { n2++; if (isStale) stale2++; }
-            await Task.Delay(16);
+            await Task.Delay(Opt("--tick") is { } tick ? int.Parse(tick) : 16);
         }
         s.Pause();
         Console.WriteLine($"trace play ({(rebuild ? "with" : "without")} rebuild): playhead moves after {firstMove:0} ms, first current new frame {firstCurrent:0} ms; " +
-                          $"stale ticks 0–1 s {100.0 * stale1 / Math.Max(1, n1):0} %, 1–3 s {100.0 * stale2 / Math.Max(1, n2):0} %, buffering ticks {buffering}; " +
+                          $"stale ticks 0–1 s {100.0 * stale1 / Math.Max(1, n1):0} %, 1–3 s {100.0 * stale2 / Math.Max(1, n2):0} %, buffering ticks {buffering}, {pictures / 3.0:0} pictures/s, longest still {Math.Max(still, 3000 - changed):0} ms; " +
                           $"at {at.ToTimeSpan().TotalSeconds:0.0}s, decoders opened {opens.Count} ({string.Join(", ", opens.Select(x => $"{x:0}"))} ms); stale layers: {string.Join("; ", staleBy.Select(kv => $"{kv.Key} {kv.Value}"))}");
     }
 }
@@ -508,7 +511,7 @@ if (only is not null && only.Contains("throughput"))
     var bound = Opt("--bound") is { } bopt ? (bopt == "4k" ? new FrameSize(3840, 2160) : new FrameSize(int.Parse(bopt.Split('x')[0]), int.Parse(bopt.Split('x')[1]))) : playingSnap.Assets[a.Id].DecodeBound ?? new FrameSize(1920, 1080);
     var media = project.MediaAssets.First(m => m.Id == a.Id);
     var at = new MediaTime(media.Metadata!.Duration.Ticks / 3);
-    foreach (var (label, dec, hw) in new (string, IVideoDecoder?, HardwareDecoding)[] { ("in-process gpu", inProcess, HardwareDecoding.Auto), ("in-process sw", inProcess, HardwareDecoding.Disabled), ("ffmpeg.exe -hwaccel", inner, HardwareDecoding.Auto), ("ffmpeg.exe sw", inner, HardwareDecoding.Disabled) })
+    foreach (var (label, dec, hw) in new (string, IVideoDecoder?, HardwareDecoding)[] { ("in-process faster", inProcess, HardwareDecoding.WhereFaster), ("in-process gpu", inProcess, HardwareDecoding.Auto), ("in-process sw", inProcess, HardwareDecoding.Disabled), ("ffmpeg.exe -hwaccel", inner, HardwareDecoding.Auto), ("ffmpeg.exe sw", inner, HardwareDecoding.Disabled) })
     {
         if (dec is null) continue;
         await using var st = await dec.OpenAsync(new VideoDecodeRequest

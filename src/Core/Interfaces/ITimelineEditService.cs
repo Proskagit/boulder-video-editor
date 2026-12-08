@@ -57,6 +57,12 @@ public interface ITimelineEditService
     /// another clip there, room can't be made, or the timeline has no video track. One Undo step.</summary>
     TimelineEditResult AddTextClip(MediaTime start, Func<TextProperties, (double Width, double Height)>? measureBox = null);
 
+    /// <summary>D087 §4: puts <paramref name="cues"/> on the timeline as subtitles (text clips) in place of the subtitles starting in
+    /// <paramref name="covered"/> — in the look the subtitles have, on their track when it is free there, else on a new top video track.
+    /// One Undo step; refused when a replaced subtitle's track is locked.</summary>
+    TimelineEditResult SetSubtitles(IReadOnlyList<Subtitles.SubtitleCue> cues, IReadOnlyList<(MediaTime From, MediaTime To)> covered,
+        Func<TextProperties, (double Width, double Height)> measureBox);
+
     /// <summary>D045: adds a template of <paramref name="kind"/> at <paramref name="start"/> on the topmost video track (as a
     /// text, making room as D037 §3), with its default length, fields and appearance / disappearance; one Undo step.</summary>
     TimelineEditResult AddTemplateClip(TemplateKind kind, MediaTime start);

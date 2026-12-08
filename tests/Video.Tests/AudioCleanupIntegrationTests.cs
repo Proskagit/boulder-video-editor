@@ -124,6 +124,16 @@ public sealed class AudioCleanupIntegrationTests : IDisposable
     }
 
     [FfmpegFact]
+    public async Task The_speech_analysis_still_hears_after_a_long_noise()
+    {
+        var processor = new AudioCleanupProcessor(Decoder(), speech: new SpeechTranscriberTests.Fading());
+
+        var activity = await processor.AnalyseSpeechAsync(Clicks("long.wav", 30, 48_000), MediaTime.Zero, MediaTime.FromSeconds(30), null, CancellationToken.None);
+
+        Assert.All(activity.Probabilities, p => Assert.Equal(0.9f, p));
+    }
+
+    [FfmpegFact]
     public async Task Without_the_voice_model_the_clean_up_fails_with_the_reason()
     {
         var source = Clicks("none.wav", 1, 1_000);

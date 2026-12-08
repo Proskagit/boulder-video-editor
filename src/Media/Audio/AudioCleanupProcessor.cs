@@ -18,9 +18,11 @@ namespace AiVideoEditor.Media.Audio;
 /// </summary>
 public sealed class AudioCleanupProcessor : IAudioCleanupService
 {
-    /// <summary>Changes whenever the cleaned sound or the speech analysis of the same settings would change (part of the cache
-    /// key).</summary>
+    /// <summary>Changes whenever the cleaned sound of the same settings would change (part of every cache key).</summary>
     public const int AlgorithmVersion = 1;
+
+    /// <summary>Changes whenever the speech analysis alone would change: the cleaned sounds stay cached.</summary>
+    public const int SpeechAlgorithmVersion = 2;
 
     /// <summary>30 s at 48 kHz — a whole number of the model's hops.</summary>
     public const int ChunkSamples = 30 * AudioFormat.SampleRate;
@@ -42,6 +44,8 @@ public sealed class AudioCleanupProcessor : IAudioCleanupService
 
     /// <summary>The algorithms and the pinned models (the cache key's part).</summary>
     public string Version => $"clean-v{AlgorithmVersion}|audio-v1";
+
+    public string SpeechVersion => $"speech{SpeechAlgorithmVersion}";
 
     public AudioCleanupProcessor(IAudioDecoder decoder, IVoiceEnhancer? voice = null, ISpeechModel? speech = null,
         ILogger<AudioCleanupProcessor>? logger = null, int? parallelism = null)
@@ -138,8 +142,8 @@ public sealed class AudioCleanupProcessor : IAudioCleanupService
     {
         if (await CheckSpeechAsync(ct).ConfigureAwait(false) is { } unavailable) throw new AudioCleanupException(unavailable);
         var expected = Math.Max(1, AudioTiming.CeilingSample(duration));
-        using var model = _speech!.Open();
-        var window = _speech.WindowSamples;                                     // 512 at 16 kHz
+        using var model = new FreshDetector(_speech!);
+        var window = _speech!.WindowSamples;                                    // 512 at 16 kHz
         var pending = new float[window];
         var filled = 0;
         var decimate = new float[3];
