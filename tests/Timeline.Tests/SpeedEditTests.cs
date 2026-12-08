@@ -69,6 +69,8 @@ public class SpeedEditTests
     [InlineData(1.05, 142)]   // 6 s / 1.05 = 5.714 s = 142.86 frames
     [InlineData(2.00, 75)]
     [InlineData(4.00, 37)]    // 37.5 frames
+    [InlineData(8.00, 18)]    // D089: 18.75
+    [InlineData(32.00, 4)]    // 4.69
     public void Boundary_speeds(double speed, long frames)
     {
         var (f, clip, _) = Example();
@@ -182,6 +184,22 @@ public class SpeedEditTests
         var tiny = f.V1.Clips.OfType<VideoClip>().Single();
         Assert.True(f.Service.TrimClip(tiny.Id, ClipEdge.End, tiny.TimelineStart).Success);   // clamps to one frame
         Assert.Contains("shorter than one frame", f.Service.SetClipSpeed(tiny.Id, X(4m)).Message);
+        f.AssertValid();
+    }
+
+    [Fact]
+    public void The_sound_above_4x_setting_is_one_undo_step_and_survives_a_split()
+    {
+        var (f, clip, _) = Example();   // D089
+        SetSpeed(f, clip, 8m);
+        Assert.True(f.Service.SetClipProperties(clip.Id, new ClipPropertyChange { Audio = AudioProperties.Of(clip)!.Value with { FastSound = true } }).Success);
+        Assert.True(clip.FastSound);
+        f.UndoRedo.Undo();
+        Assert.False(clip.FastSound);
+        f.UndoRedo.Redo();
+
+        Assert.True(f.Service.Split(F(108), TimelineFixture.Ids(clip)).Success);
+        Assert.All(f.V1.Clips.OfType<VideoClip>(), c => Assert.True(c.FastSound));
         f.AssertValid();
     }
 
@@ -443,7 +461,7 @@ public class SpeedEditTests
         var start = f.Snapshot();
         f.Service.AddTrack(TrackType.Video);
         var random = new Random(seed);
-        var speeds = new[] { 0.25m, 0.5m, 0.95m, 1m, 1.05m, 1.35m, 2m, 4m };
+        var speeds = new[] { 0.25m, 0.5m, 0.95m, 1m, 1.05m, 1.35m, 2m, 4m, 7.35m, 8m, 16m, 32m };
 
         for (var step = 0; step < 500; step++)
         {

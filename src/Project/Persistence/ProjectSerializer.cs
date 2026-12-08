@@ -29,7 +29,7 @@ namespace AiVideoEditor.Project.Persistence;
 public static class ProjectSerializer
 {
     public const string FormatId = "AiVideoEditor.Project";
-    /// <summary>32 since Phase 68 (D088): a text background's rounding and «По строкам», the plates' X / Y offsets.
+    /// <summary>33 since Phase 69 (D089): clip speeds up to 32× and the sound above 4×. 32 since Phase 68 (D088): a text background's rounding and «По строкам», the plates' X / Y offsets.
     /// 31 since Phase 67 (D087): a text clip that is a subtitle.
     /// 27 since Phase 54 (D073): «Итоги» (a template kind), FLASH (a status), a template's language and «Боулдер»'s stated attempts.
     /// 26 since Phase 50 (D069): the main track's magnet and a video clip's colour correction.
@@ -46,7 +46,7 @@ public static class ProjectSerializer
     /// files without the text style and motion, version 7 files with dissolves only; all are saved as version 8. A newer
     /// version is refused, so an older build never drops what it doesn't know on a save.
     /// </summary>
-    public const int CurrentFormatVersion = 32;
+    public const int CurrentFormatVersion = 33;
     public const string RecoveryFormatId = "AiVideoEditor.Recovery";
 
     /// <summary>The first version with fades and anchored transitions (D025).</summary>
@@ -57,6 +57,9 @@ public static class ProjectSerializer
 
     /// <summary>The first version with the background's rounding, «По строкам» and the plates' offsets (D088).</summary>
     private const int CloudsAndOffsetsVersion = 32;
+
+    /// <summary>The first version with clip speeds above 4× (D089).</summary>
+    private const int FastSpeedVersion = 33;
 
     /// <summary>The first version with links, unlinked sound and audio clips of video files (D032).</summary>
     private const int AudioEditingVersion = 4;
@@ -637,7 +640,7 @@ public static class ProjectSerializer
             VideoClip v => new VideoClipDto
             {
                 PositionX = v.PositionX, PositionY = v.PositionY, Scale = v.Scale, RotationDegrees = v.RotationDegrees,
-                Opacity = v.Opacity, Volume = v.Volume, IsMuted = v.IsMuted, Crop = ToDto(v.Crop),
+                Opacity = v.Opacity, Volume = v.Volume, IsMuted = v.IsMuted, FastSound = v.FastSound, Crop = ToDto(v.Crop),
                 IsAudioDetached = v.IsAudioDetached,
                 Background = v.Background == ClipBackground.Blur ? "blur" : null,
                 Color = v.Color.IsNeutral ? null : new ColorDto
@@ -659,7 +662,7 @@ public static class ProjectSerializer
                 HidesOutlinesBehindPeople = v.HidesOutlinesBehindPeople,
                 Routes = v.Routes.IsDefaultOrEmpty ? null : v.Routes.Select(r => (HoldMarkupDto?)ToDto(r)).ToList()
             },
-            AudioClip a => new AudioClipDto { Volume = a.Volume, IsMuted = a.IsMuted, VolumePoints = ToDto(a.Volumes), Cleanup = ToDto(a.Cleanup) },
+            AudioClip a => new AudioClipDto { Volume = a.Volume, IsMuted = a.IsMuted, FastSound = a.FastSound, VolumePoints = ToDto(a.Volumes), Cleanup = ToDto(a.Cleanup) },
             ImageClip i => new ImageClipDto
             {
                 PositionX = i.PositionX, PositionY = i.PositionY, Scale = i.Scale, RotationDegrees = i.RotationDegrees,
@@ -1236,6 +1239,7 @@ public static class ProjectSerializer
             {
                 Id = v.Id, MediaAssetId = v.MediaAssetId, PositionX = v.PositionX, PositionY = v.PositionY, Scale = v.Scale,
                 RotationDegrees = v.RotationDegrees, Opacity = v.Opacity, Volume = v.Volume, IsMuted = v.IsMuted,
+                FastSound = formatVersion >= FastSpeedVersion && v.FastSound,
                 Crop = FromDto(v.Crop),
                 // v1–v3 have no unlinked sound (D032).
                 IsAudioDetached = formatVersion >= AudioEditingVersion && v.IsAudioDetached,
@@ -1261,6 +1265,7 @@ public static class ProjectSerializer
             AudioClipDto a => new AudioClip
             {
                 Id = a.Id, MediaAssetId = a.MediaAssetId, Volume = a.Volume, IsMuted = a.IsMuted,
+                FastSound = formatVersion >= FastSpeedVersion && a.FastSound,
                 Volumes = formatVersion < AudioMixVersion ? null : FromDto(a.VolumePoints),
                 Cleanup = formatVersion < AudioMixVersion ? null : FromDto(a.Cleanup)
             },
@@ -1378,7 +1383,7 @@ public static class ProjectSerializer
     }
 
     /// <summary>v1: the speed number, which must be exactly 1 (the editor couldn't write anything
-    /// else). v2: the exact fraction, a multiple of 0.05 from 0.25× to 4×.</summary>
+    /// else). v2: the exact fraction, a multiple of 0.05 from 0.25× to 4×; v33: to 32×.</summary>
     private static ClipSpeed ReadSpeed(MediaBackedClipDto dto, int formatVersion)
     {
         if (formatVersion == 1)
@@ -1388,7 +1393,8 @@ public static class ProjectSerializer
         }
 
         if (dto.Speed is not null) throw Damaged("a clip speed in the version 1 form");
-        if (dto.SpeedRatio is not { } ratio || !ClipSpeed.TryFromRatio(ratio.Numerator, ratio.Denominator, out var speed))
+        if (dto.SpeedRatio is not { } ratio || !ClipSpeed.TryFromRatio(ratio.Numerator, ratio.Denominator, out var speed) ||
+            (speed.IsFast && formatVersion < FastSpeedVersion))
             throw Damaged("invalid clip speed");
         return speed;
     }

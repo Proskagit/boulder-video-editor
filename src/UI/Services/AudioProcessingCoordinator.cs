@@ -276,7 +276,7 @@ public sealed class AudioProcessingCoordinator : IDisposable
             if (tracks.FirstOrDefault(t => t.Id == ducked.Ducking!.SpeechTrackId) is { } speechTrack)
                 foreach (var clip in speechTrack.Clips.OfType<MediaBackedClip>())
                 {
-                    if (clip is VideoClip { IsAudioDetached: true } || AudioProperties.Of(clip) is not { IsMuted: false } sound) continue;
+                    if (clip is VideoClip { IsAudioDetached: true } || AudioProperties.IsSilencedBySpeed(clip) || AudioProperties.Of(clip) is not { IsMuted: false } sound) continue;
                     var cleanup = AudioCleanup.Normalize(sound.Cleanup) ?? AudioCleanup.None;
                     if (JobOf(clip, cleanup, JobKind.Speech) is not { } job) continue;
                     speech[(clip.MediaAssetId, cleanup)] = job;

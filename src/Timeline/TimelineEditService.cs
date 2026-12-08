@@ -285,7 +285,7 @@ public sealed partial class TimelineEditService : ITimelineEditService
             VideoClip v => new VideoClip
             {
                 MediaAssetId = v.MediaAssetId, Speed = v.Speed, PositionX = v.PositionX, PositionY = v.PositionY,
-                Scale = v.Scale, RotationDegrees = v.RotationDegrees, Opacity = v.Opacity, Volume = v.Volume, IsMuted = v.IsMuted,
+                Scale = v.Scale, RotationDegrees = v.RotationDegrees, Opacity = v.Opacity, Volume = v.Volume, IsMuted = v.IsMuted, FastSound = v.FastSound,
                 Crop = v.Crop, IsAudioDetached = v.IsAudioDetached,
                 // D064 §1: the volume points (source time), the sound-only fades (a split clears the inner edges) and the clean-up.
                 Volumes = v.Volumes, SoundFadeIn = v.SoundFadeIn, SoundFadeOut = v.SoundFadeOut, Cleanup = v.Cleanup,
@@ -300,7 +300,7 @@ public sealed partial class TimelineEditService : ITimelineEditService
             },
             AudioClip a => new AudioClip
             {
-                MediaAssetId = a.MediaAssetId, Speed = a.Speed, Volume = a.Volume, IsMuted = a.IsMuted, Volumes = a.Volumes, Cleanup = a.Cleanup
+                MediaAssetId = a.MediaAssetId, Speed = a.Speed, Volume = a.Volume, IsMuted = a.IsMuted, FastSound = a.FastSound, Volumes = a.Volumes, Cleanup = a.Cleanup
             },
             ImageClip i => new ImageClip
             {

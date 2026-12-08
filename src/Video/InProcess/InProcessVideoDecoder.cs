@@ -69,6 +69,7 @@ public sealed class InProcessVideoDecoder : IVideoDecoder, IDisposable
     // D085 §5: files the card did not take, until when (a failure can be the card's memory running out: tried again later).
     private readonly Dictionary<string, long> _softwareUntil = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, bool> _tiled = new(StringComparer.OrdinalIgnoreCase);   // D085 §8: HEVC in tiles
+    private readonly Dictionary<string, System.Collections.Immutable.ImmutableArray<long>> _keyFrames = new(StringComparer.OrdinalIgnoreCase);   // D089
     private Task<bool>? _loaded;
     private bool _disposed;
 
@@ -166,8 +167,12 @@ public sealed class InProcessVideoDecoder : IVideoDecoder, IDisposable
 
         bool softwareFile;
         lock (_gate) softwareFile = _softwareUntil.TryGetValue(request.FilePath, out var until) && until > Environment.TickCount64;
-        var tiled = !softwareFile && !request.StrictEnd && request.Hardware != HardwareDecoding.Disabled && IsTiled(request.FilePath);
-        var hardware = !softwareFile && (request.Hardware == HardwareDecoding.Auto || tiled || (request.StrictEnd && _settings.GraphicsCardForExport));
+        // D089: the export's sped-up HEVC in tiles too (its request asks for software, D023; the card's frames are the same bytes, and a
+        // failure of the card goes on in software).
+        var onCard = !softwareFile && (request.StrictEnd
+            ? request.Skips && IsTiled(request.FilePath)
+            : request.Hardware != HardwareDecoding.Disabled && (request.Skips || IsTiled(request.FilePath)));
+        var hardware = !softwareFile && (request.Hardware == HardwareDecoding.Auto || onCard || (request.StrictEnd && _settings.GraphicsCardForExport));
         int rotation;
         lock (_gate) rotation = _rotations.GetValueOrDefault(request.FilePath);
         if (rotation != 0)
@@ -175,8 +180,8 @@ public sealed class InProcessVideoDecoder : IVideoDecoder, IDisposable
             filters = RotationFilters(rotation) + "," + filters;
             // A turned picture from the card differed from ffmpeg.exe's on FFmpeg 9.0.2 (8-bit HEVC at full size; equal on 9.1):
             // turned videos are decoded on the processor inside the app — byte for byte ffmpeg.exe's (D085 §6) — except the
-            // Preview's HEVC in tiles, too slow there (§8).
-            hardware &= tiled;
+            // Preview's HEVC in tiles (§8) and sped-up clips (D089: in the export HEVC in tiles), too slow there.
+            hardware &= onCard;
         }
         try
         {
@@ -209,12 +214,28 @@ public sealed class InProcessVideoDecoder : IVideoDecoder, IDisposable
     internal static bool Takes(VideoDecodeRequest request) => !request.Background && !request.KeyframesOnly;
 
 
-    private bool IsTiled(string path)
+    /// <summary>D089: the card failed in the middle of an export: this file in software for a minute.</summary>
+    internal void CardFailed(string path, string reason)
+    {
+        _logger.LogWarning("The graphics card failed on '{Path}' ({Reason}); the export goes on in software.", path, reason);
+        lock (_gate) _softwareUntil[path] = Environment.TickCount64 + 60_000;
+    }
+
+    internal bool IsTiled(string path)
     {
         lock (_gate) if (_tiled.TryGetValue(path, out var known)) return known;
         var tiled = HevcTiles.InFile(path);
         lock (_gate) _tiled[path] = tiled;
         return tiled;
+    }
+
+    /// <summary>D089: the key frames of <paramref name="path"/>, read from its header once.</summary>
+    internal System.Collections.Immutable.ImmutableArray<long> KeyFramesOf(string path)
+    {
+        lock (_gate) if (_keyFrames.TryGetValue(path, out var known)) return known;
+        var keys = Mp4KeyFrames.InFile(path);
+        lock (_gate) _keyFrames[path] = keys;
+        return keys;
     }
 
     private IVideoFrameStream Open(VideoDecodeRequest request, string filters, bool hardware, CancellationToken ct)
@@ -224,11 +245,16 @@ public sealed class InProcessVideoDecoder : IVideoDecoder, IDisposable
         // repacked pictures are the software decoder's bytes).
         var key = $"{request.FilePath}\n{filters}\n{(hardware ? "hw" : "sw")}";
         var cacheKey = $"{request.FilePath}\n{filters}";
-        // D085 §8: a turned picture from the card may differ by a few levels: never served to the export.
+        // D085 §8: a turned picture from the card is kept apart: never served to an export decoding on the processor.
         bool turned;
         lock (_gate) turned = _rotations.ContainsKey(request.FilePath);
         if (hardware && turned) cacheKey += "\nhw";
         NativeDecoder Acquire() => Take(key) ?? Create(request, filters, hardware);
+        // D089: an export must not fail with the card: its stream goes on with a decoder on the processor.
+        var softwareKey = $"{request.FilePath}\n{filters}\nsw";
+        (string, Func<NativeDecoder>)? software = hardware && request.StrictEnd
+            ? (softwareKey, () => Take(softwareKey) ?? Create(request, filters, hardware: false)) : null;
+        var pays = hardware || !request.StrictEnd || !IsTiled(request.FilePath);
         var decoder = Acquire();
         var target = TargetPts(request, decoder);
         var timeBase = new TimeBase(decoder.TimeBaseNumerator, decoder.TimeBaseDenominator);
@@ -237,12 +263,12 @@ public sealed class InProcessVideoDecoder : IVideoDecoder, IDisposable
         if (_cache.StartAt(cacheKey, target) is { } cached)
         {
             Return(key, decoder);
-            return new InProcessFrameStream(this, key, cacheKey, Acquire, null, timeBase, cached);
+            return new InProcessFrameStream(this, request.FilePath, key, cacheKey, Acquire, null, timeBase, cached) { Software = software, SkippingPays = pays };
         }
 
         try
         {
-            var stream = new InProcessFrameStream(this, key, cacheKey, Acquire, decoder, timeBase, null);
+            var stream = new InProcessFrameStream(this, request.FilePath, key, cacheKey, Acquire, decoder, timeBase, null) { Software = software, SkippingPays = pays };
             var second = (long)Math.Max(1, Math.Round((double)decoder.TimeBaseDenominator / decoder.TimeBaseNumerator));
             stream.SeekAndReadFirst(request.FilePath, target, second, 10 * second);
             if (hardware && !decoder.Hardware)

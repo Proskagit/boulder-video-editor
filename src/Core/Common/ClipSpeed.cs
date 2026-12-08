@@ -3,8 +3,8 @@ using System.Globalization;
 namespace AiVideoEditor.Core.Common;
 
 /// <summary>
-/// Playback speed of a video or audio clip (D022): an exact multiple of 0.05 from 0.25× to 4×,
-/// i.e. <c>k/20</c> with <c>5 ≤ k ≤ 80</c>. Never a floating-point factor; <see cref="Numerator"/> /
+/// Playback speed of a video or audio clip (D022): an exact multiple of 0.05 from 0.25× to 32×,
+/// i.e. <c>k/20</c> with <c>5 ≤ k ≤ 640</c>. Never a floating-point factor; <see cref="Numerator"/> /
 /// <see cref="Denominator"/> is the reduced fraction. <c>default</c> is 1× (<see cref="Normal"/>).
 /// </summary>
 public readonly struct ClipSpeed : IEquatable<ClipSpeed>
@@ -12,7 +12,10 @@ public readonly struct ClipSpeed : IEquatable<ClipSpeed>
     /// <summary>Speeds are counted in steps of 1/20 (0.05×).</summary>
     public const int StepsPerUnit = 20;
     public const int MinSteps = 5;   // 0.25×
-    public const int MaxSteps = 80;  // 4×
+    public const int MaxSteps = 640; // 32× (D089; 4× before)
+
+    /// <summary>D089: faster than this a clip has no sound unless it asks for it.</summary>
+    public const int MaxSoundSteps = 80;   // 4×
 
     public static readonly ClipSpeed Normal = default;
     public static readonly ClipSpeed Min = new(MinSteps);
@@ -31,17 +34,20 @@ public readonly struct ClipSpeed : IEquatable<ClipSpeed>
 
     public bool IsNormal => _offset == 0;
 
-    /// <summary>The speed of <paramref name="steps"/> twentieths; false outside 5…80.</summary>
+    /// <summary>D089: above 4× — the clip's sound is off by default.</summary>
+    public bool IsFast => Steps > MaxSoundSteps;
+
+    /// <summary>The speed of <paramref name="steps"/> twentieths; false outside 5…640.</summary>
     public static bool TryFromSteps(int steps, out ClipSpeed speed)
     {
         speed = steps is >= MinSteps and <= MaxSteps ? new ClipSpeed(steps) : Normal;
         return steps is >= MinSteps and <= MaxSteps;
     }
 
-    /// <summary>The speed of <paramref name="steps"/> twentieths (5…80).</summary>
-    /// <exception cref="ArgumentOutOfRangeException">Outside 0.25×…4×.</exception>
+    /// <summary>The speed of <paramref name="steps"/> twentieths (5…640).</summary>
+    /// <exception cref="ArgumentOutOfRangeException">Outside 0.25×…32×.</exception>
     public static ClipSpeed FromSteps(int steps) =>
-        TryFromSteps(steps, out var speed) ? speed : throw new ArgumentOutOfRangeException(nameof(steps), steps, "Speed must be 5…80 twentieths.");
+        TryFromSteps(steps, out var speed) ? speed : throw new ArgumentOutOfRangeException(nameof(steps), steps, "Speed must be 5…640 twentieths.");
 
     /// <summary>The speed equal to <paramref name="numerator"/>/<paramref name="denominator"/>;
     /// false unless it is exactly a multiple of 0.05 in range.</summary>

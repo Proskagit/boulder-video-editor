@@ -22,7 +22,7 @@ public static class SubtitleBuilder
         var timeline = project.Timeline;
         var anySolo = timeline.VideoTracks.Concat(timeline.AudioTracks).Any(t => t.IsSolo);
         var clips = timeline.VideoTracks.Concat(timeline.AudioTracks).Where(t => !t.IsMuted && (!anySolo || t.IsSolo) && t.Volume > 0).SelectMany(t => t.Clips).OfType<MediaBackedClip>()
-            .Where(c => assets.TryGetValue(c.MediaAssetId, out var asset) && !asset.IsMissing && asset.Metadata?.AudioCodec is not null && c switch
+            .Where(c => assets.TryGetValue(c.MediaAssetId, out var asset) && !asset.IsMissing && asset.Metadata?.AudioCodec is not null && !AudioProperties.IsSilencedBySpeed(c) && c switch
             {
                 VideoClip v => !v.IsMuted && !v.IsAudioDetached && v.Volume > 0,
                 AudioClip a => !a.IsMuted && a.Volume > 0,

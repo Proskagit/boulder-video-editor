@@ -49,7 +49,8 @@ public sealed partial class TimelineEditService
             FadeOut = TransitionRules.Frames(video.FadeOut, rate) == fadeOut ? video.FadeOut : MediaTime.FromFrame(fadeOut, rate),
             // D064 §1: the volume points and the clean-up go with the sound.
             Volumes = video.Volumes,
-            Cleanup = video.Cleanup
+            Cleanup = video.Cleanup,
+            FastSound = video.FastSound   // D089
         };
         // D064 §1: a sound-only fade becomes the audio clip's fade — the longer of the two on an edge.
         if (TransitionRules.Frames(video.SoundFadeIn, rate) > TransitionRules.Frames(sound.FadeIn, rate)) sound.FadeIn = video.SoundFadeIn;

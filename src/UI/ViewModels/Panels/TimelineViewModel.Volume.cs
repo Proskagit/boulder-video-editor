@@ -52,7 +52,7 @@ public sealed partial class TimelineViewModel
         var (fadeIn, fadeOut) = SoundFadeWidths(clip, sound);
         var selected = _selectedVolumePoint is { } s && s.ClipId == clip.Id ? s.PointId : (Guid?)null;
         return new ClipVolumeShape(sound.Volume, sound.Volumes, media.SourceIn, (double)media.Speed.ToDecimal(), PixelsPerSecond,
-            vm.Width, clip is VideoClip, fadeIn, fadeOut, sound.IsMuted || track.IsMuted, vm.IsSelected, selected);
+            vm.Width, clip is VideoClip, fadeIn, fadeOut, sound.IsMuted || track.IsMuted || AudioProperties.IsSilencedBySpeed(clip), vm.IsSelected, selected);
     }
 
     /// <summary>The sound fades' widths in pixels: an audio clip's D025 fades, a video clip's sound-only fades, each clamped to the

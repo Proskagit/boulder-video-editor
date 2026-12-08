@@ -143,7 +143,7 @@ public static class PlaybackSnapshotBuilder
                     });
 
                 // An unlinked video clip's sound is its audio clip's (D032 R10).
-                if (media is VideoClip { IsAudioDetached: false } video && Sounds(track) && asset?.Metadata?.AudioCodec is not null)
+                if (media is VideoClip { IsAudioDetached: false } video && Sounds(track) && !AudioProperties.IsSilencedBySpeed(video) && asset?.Metadata?.AudioCodec is not null)
                 {
                     var (audioStatus, audioReason) = AudioStatus(media, asset);
                     var frames = TransitionRules.ClipFrames(clip, rate);
@@ -170,7 +170,7 @@ public static class PlaybackSnapshotBuilder
         {
             if (!Sounds(track)) continue;
             var crossfades = Dissolves(track, rate);   // the same zones on an audio track: crossfades (D032 R9)
-            foreach (var clip in track.Clips.OfType<AudioClip>().OrderBy(c => c.TimelineStart))
+            foreach (var clip in track.Clips.OfType<AudioClip>().Where(c => !AudioProperties.IsSilencedBySpeed(c)).OrderBy(c => c.TimelineStart))
             {
                 assets.TryGetValue(clip.MediaAssetId, out var asset);
                 Remember(asset, used);
@@ -314,7 +314,7 @@ public static class PlaybackSnapshotBuilder
         var intervals = new List<(long Start, long End)>();
         foreach (var clip in speechTrack.Clips.OfType<MediaBackedClip>())
         {
-            if (clip is VideoClip { IsAudioDetached: true } || AudioProperties.Of(clip) is not { IsMuted: false } sound) continue;
+            if (clip is VideoClip { IsAudioDetached: true } || AudioProperties.IsSilencedBySpeed(clip) || AudioProperties.Of(clip) is not { IsMuted: false } sound) continue;
             var key = (clip.MediaAssetId, Audio.AudioCleanup.Normalize(sound.Cleanup) ?? Audio.AudioCleanup.None);
             if (!speech.ByAsset.TryGetValue(key, out var activity)) continue;
             var placement = AudioPlacement.Of(clip.TimelineStart, clip.TimelineEnd, clip.SourceIn, clip.Speed);

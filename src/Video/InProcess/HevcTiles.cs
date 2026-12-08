@@ -45,7 +45,7 @@ internal static class HevcTiles
         return false;
     }
 
-    private static IEnumerable<(string Type, long Start, long End)> Boxes(Stream file, long from, long to)
+    internal static IEnumerable<(string? Type, long Start, long End)> Boxes(Stream file, long from, long to)
     {
         var header = new byte[16];
         while (from + 8 <= to)

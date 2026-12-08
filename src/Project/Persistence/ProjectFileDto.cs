@@ -378,6 +378,10 @@ internal sealed class VideoClipDto : MediaBackedClipDto
     /// which then load unmuted.</summary>
     public bool IsMuted { get; set; }
 
+    /// <summary>Format v33 (D089): the sound plays above 4× too; written only when true.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool FastSound { get; set; }
+
     public CropDto? Crop { get; set; }
 
     /// <summary>Format v19 (D057 §3.7): «blur» — the canvas around the picture is the picture blurred; written only then
@@ -501,6 +505,10 @@ internal sealed class AudioClipDto : MediaBackedClipDto
 {
     public double Volume { get; set; }
     public bool IsMuted { get; set; }
+
+    /// <summary>Format v33 (D089): the sound plays above 4× too; written only when true.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool FastSound { get; set; }
 
     /// <summary>Format v25 (D064 §1): the volume points and the clean-up; written only when set.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

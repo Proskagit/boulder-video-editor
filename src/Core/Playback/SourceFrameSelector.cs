@@ -93,6 +93,16 @@ public static class SourceFrameSelector
         return SamplePoint(clip.TimelineStart, clip.SourceIn, clip.Speed, timelineFrame, projectRate, NominalRate(metadata));
     }
 
+    /// <summary>D085 §9 / D089: a clip so fast that at least 2.5 of its frames pass in one of the timeline's (an unknown source rate
+    /// counts as the timeline's): the Preview and the export prepare only the frames they show.</summary>
+    public static bool SkipsFrames(ClipSpeed speed, FrameRate? nominalSourceRate, FrameRate timelineRate)
+    {
+        if (!timelineRate.IsValid) return false;
+        var source = nominalSourceRate is { IsValid: true } nominal ? nominal : timelineRate;
+        return (Int128)2 * source.Numerator * speed.Numerator * timelineRate.Denominator >=
+               (Int128)5 * source.Denominator * speed.Denominator * timelineRate.Numerator;
+    }
+
     /// <summary>True when the frame at <paramref name="timestamp"/> starts at or before
     /// <paramref name="point"/>, with source time measured from <paramref name="startTime"/>.</summary>
     public static bool IsAtOrBefore(SourceTimestamp timestamp, MediaTime startTime, SourceSamplePoint point)

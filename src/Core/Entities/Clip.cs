@@ -48,7 +48,7 @@ public abstract class MediaBackedClip : Clip
     /// frames the source range allows (<see cref="SpeedTiming"/>, D022).</summary>
     public MediaTime SourceOut { get; set; }
 
-    /// <summary>Playback speed (D022): exact multiples of 0.05 from 0.25× to 4× for video and audio
+    /// <summary>Playback speed (D022): exact multiples of 0.05 from 0.25× to 32× for video and audio
     /// clips; always 1× for images.</summary>
     public ClipSpeed Speed { get; set; }
 
@@ -70,6 +70,9 @@ public sealed class VideoClip : MediaBackedClip
 
     /// <summary>Silences the clip's own audio without touching <see cref="Volume"/>.</summary>
     public bool IsMuted { get; set; }
+
+    /// <summary>D089 (format v33): the sound plays above 4× too, where it is off by default; no effect at 4× and slower.</summary>
+    public bool FastSound { get; set; }
 
     /// <summary>D064 §1 (format v25): the volume points of the clip's own sound (source time), relative to
     /// <see cref="Volume"/>; null — none. Immutable, replaced as a whole by each edit; Split, Duplicate and Paste copy them.</summary>
@@ -137,6 +140,9 @@ public sealed class AudioClip : MediaBackedClip
 {
     public double Volume { get; set; } = 1.0;
     public bool IsMuted { get; set; }
+
+    /// <summary>D089 (format v33): the sound plays above 4× too, where it is off by default; no effect at 4× and slower.</summary>
+    public bool FastSound { get; set; }
 
     /// <summary>D064 §1 (format v25): the volume points (source time), relative to <see cref="Volume"/>; null — none. An audio
     /// clip's sound fades are its D025 <see cref="Clip.FadeIn"/> / <see cref="Clip.FadeOut"/>.</summary>

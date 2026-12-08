@@ -540,6 +540,7 @@ public sealed class SetClipPropertiesCommand(Clip clip, ClipPropertyValues befor
         _ when (fields & ~ClipPropertyFields.Crop) == 0 => "Change Crop",
         ClipPropertyFields.Volume => "Change Volume",
         ClipPropertyFields.Mute => "Mute Clip",
+        ClipPropertyFields.FastSound => "Sound Above 4×",
         _ when fields != 0 && (fields & ~(ClipPropertyFields.VolumePoints | ClipPropertyFields.VolumePointValues)) == 0 => "Change Volume Points",
         _ when fields != 0 && (fields & ~(ClipPropertyFields.SoundFadeIn | ClipPropertyFields.SoundFadeOut)) == 0 => "Change Sound Fade",
         ClipPropertyFields.Cleanup => "Change Sound Clean-up",

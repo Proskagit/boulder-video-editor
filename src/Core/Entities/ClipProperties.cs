@@ -52,14 +52,21 @@ public readonly record struct AudioProperties(double Volume, bool IsMuted)
     /// <summary>D064 §5: the clean-up; null — none.</summary>
     public Audio.AudioCleanup? Cleanup { get; init; }
 
+    /// <summary>D089: the sound plays above 4× too.</summary>
+    public bool FastSound { get; init; }
+
+    /// <summary>D089: whether <paramref name="clip"/>'s sound is off because of its speed alone (above 4×, not asked for). Slower again,
+    /// it sounds as before: nothing of the clip is changed.</summary>
+    public static bool IsSilencedBySpeed(Clip clip) => clip is MediaBackedClip { Speed.IsFast: true } and not (VideoClip { FastSound: true } or AudioClip { FastSound: true });
+
     /// <summary>The clip's current values, or null when the clip has no audio (image, text).</summary>
     public static AudioProperties? Of(Clip clip) => clip switch
     {
         VideoClip v => new AudioProperties(v.Volume, v.IsMuted)
         {
-            Volumes = v.Volumes, SoundFadeIn = v.SoundFadeIn, SoundFadeOut = v.SoundFadeOut, Cleanup = v.Cleanup
+            Volumes = v.Volumes, SoundFadeIn = v.SoundFadeIn, SoundFadeOut = v.SoundFadeOut, Cleanup = v.Cleanup, FastSound = v.FastSound
         },
-        AudioClip a => new AudioProperties(a.Volume, a.IsMuted) { Volumes = a.Volumes, Cleanup = a.Cleanup },
+        AudioClip a => new AudioProperties(a.Volume, a.IsMuted) { Volumes = a.Volumes, Cleanup = a.Cleanup, FastSound = a.FastSound },
         _ => null
     };
 }

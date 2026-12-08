@@ -355,7 +355,7 @@ public sealed class PlaybackServiceTests : IAsyncLifetime
         var a = Video("fast.mp4", 400);
         AddClip(a);
         var clip = (VideoClip)_f.V1.Clips.Single();
-        (clip.Speed, clip.Duration) = (ClipSpeed.Max, F(100));
+        (clip.Speed, clip.Duration) = (ClipSpeed.FromSteps(80), F(100));
         Publish();
         await SettleAsync();
         _service.Play();
@@ -377,7 +377,7 @@ public sealed class PlaybackServiceTests : IAsyncLifetime
         var a = Video("fast.mp4", 4000);
         AddClip(a);
         var clip = (VideoClip)_f.V1.Clips.Single();
-        (clip.Speed, clip.Duration) = (ClipSpeed.Max, F(1000));
+        (clip.Speed, clip.Duration) = (ClipSpeed.FromSteps(80), F(1000));
         Publish();
         _service.Play();
         _clock.Advance(F(200));
@@ -388,6 +388,54 @@ public sealed class PlaybackServiceTests : IAsyncLifetime
 
         _service.Pause();
         Assert.Equal(800, Number(await SettleAsync(f => f.TimelineFrame == 200)));
+    }
+
+    [Fact]
+    public async Task A_sped_up_clip_too_slow_to_decode_plays_its_key_frames_and_a_pause_shows_the_exact_frame()
+    {
+        // D089: at 32× every read of a frame takes long; the key frames (every 60) are known.
+        _decoder.KnowsKeyFrames = true;
+        _decoder.KeyFrameEvery = 60;
+        _decoder.BeforeSkip = () => Task.Delay(30);
+        var a = Video("fast.mp4", 32_000);
+        AddClip(a);
+        var clip = (VideoClip)_f.V1.Clips.Single();
+        (clip.Speed, clip.Duration) = (ClipSpeed.Max, F(1000));
+        Publish();
+        await SettleAsync();
+        _service.Play();
+
+        var worst = 0;
+        for (var frame = 1; frame <= 50; frame++)
+        {
+            _clock.Advance(F(1));
+            await Task.Delay(40);   // the clock in real time, 25 fps
+            if (frame > 15) worst = Math.Max(worst, Math.Abs(32 * frame - Number(_service.Update())));
+        }
+        Assert.Contains(_decoder.Skipped, s => s.KeyFrame);
+        Assert.All(_decoder.Skipped.Where(s => s.KeyFrame), s => Assert.Equal(0, s.Number % 60));
+        Assert.True(worst < 32 * 25, $"the picture is {worst} source frames away");   // within a second of the playhead
+
+        _service.Pause();
+        Assert.Equal(32 * 50, Number(await SettleAsync(f => f.TimelineFrame == 50)));
+    }
+
+    [Fact]
+    public async Task A_paused_sped_up_clip_shows_the_exact_frame_of_every_step()
+    {
+        _decoder.KnowsKeyFrames = true;   // D089
+        _decoder.BeforeSkip = () => Task.CompletedTask;
+        var a = Video("fast.mp4", 32_000);
+        AddClip(a);
+        var clip = (VideoClip)_f.V1.Clips.Single();
+        (clip.Speed, clip.Duration) = (ClipSpeed.Max, F(1000));
+        Publish();
+        foreach (var frame in new[] { 0, 1, 2, 3, 2, 500, 501, 999 })
+        {
+            await _service.SeekAsync(F(frame));
+            Assert.Equal(32 * frame, Number(await SettleAsync(f => f.TimelineFrame == frame)));
+        }
+        Assert.DoesNotContain(_decoder.Skipped, s => s.KeyFrame);
     }
 
     [Theory]

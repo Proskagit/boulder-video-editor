@@ -11,9 +11,10 @@ namespace AiVideoEditor.Video.InProcess;
 internal sealed class InProcessFrameStream : ISkippingFrameStream
 {
     private readonly InProcessVideoDecoder _owner;
-    private readonly string _key;
+    private readonly string _path;
+    private string _key;
     private readonly string _cacheKey;
-    private readonly Func<NativeDecoder> _acquire;
+    private Func<NativeDecoder> _acquire;
     private readonly TimeBase _timeBase;
     private NativeDecoder? _decoder;
     private FrameCache.Entry? _cached;       // the next cached picture to return
@@ -23,16 +24,36 @@ internal sealed class InProcessFrameStream : ISkippingFrameStream
     private int _decoded;
     private bool _skipping;                  // D085 §9: its pictures do not follow each other: not cached
 
-    public InProcessFrameStream(InProcessVideoDecoder owner, string key, string cacheKey, Func<NativeDecoder> acquire, NativeDecoder? decoder,
+    public InProcessFrameStream(InProcessVideoDecoder owner, string path, string key, string cacheKey, Func<NativeDecoder> acquire, NativeDecoder? decoder,
         TimeBase timeBase, FrameCache.Entry? cached)
     {
         _owner = owner;
+        _path = path;
         _key = key;
         _cacheKey = cacheKey;
         _acquire = acquire;
         _decoder = decoder;
         _timeBase = timeBase;
         _cached = cached;
+    }
+
+    /// <summary>D089: the processor's decoder (its pool key, its source) an export goes on with when the card fails; null — none.</summary>
+    public (string Key, Func<NativeDecoder> Acquire)? Software { get; set; }
+
+    public bool SkippingPays { get; set; } = true;
+
+    /// <summary>The card failed in the middle of an export: the processor from here.</summary>
+    private void GoOnInSoftware(string reason)
+    {
+        _owner.CardFailed(_path, reason);
+        SkippingPays = !_owner.IsTiled(_path);
+        var (key, acquire) = Software!.Value;
+        Software = null;
+        _decoder?.Dispose();
+        _decoder = null;
+        _key = key;
+        _acquire = acquire;
+        _ended = false;
     }
 
     /// <summary>Positions the decoder on the last frame at or before <paramref name="target"/> and reads it (the open's check, as
@@ -98,11 +119,18 @@ internal sealed class InProcessFrameStream : ISkippingFrameStream
             }
             return ValueTask.FromResult(Decode());
         }
+        catch (NativeDecoderException ex) when (Software is not null)
+        {
+            GoOnInSoftware(ex.Message);
+            return Read(ct);   // after the last picture returned
+        }
         catch (NativeDecoderException ex)
         {
             throw new VideoDecodeException(VideoDecodeError.DecoderFailed, $"The in-process decoder failed: {ex.Message}");
         }
     }
+
+    public System.Collections.Immutable.ImmutableArray<long> KeyFrames => _owner.KeyFramesOf(_path);
 
     public ValueTask<DecodedFrame?> ReadAtAsync(SourceSamplePoint point, MediaTime startTime, bool keyFrame, CancellationToken ct = default)
     {
@@ -120,10 +148,15 @@ internal sealed class InProcessFrameStream : ISkippingFrameStream
                 return ValueTask.FromResult(Decode());
             }
             var second = (long)Math.Max(1, Math.Round((double)_timeBase.Denominator / _timeBase.Numerator));
-            SeekAndReadFirst("", target, second, 10 * second);
+            SeekAndReadFirst(_path, target, second, 10 * second);
             var frame = _pushedBack;
             _pushedBack = null;
             return ValueTask.FromResult(frame);
+        }
+        catch (NativeDecoderException ex) when (Software is not null)
+        {
+            GoOnInSoftware(ex.Message);
+            return ReadAtAsync(point, startTime, keyFrame, ct);
         }
         catch (NativeDecoderException ex)
         {

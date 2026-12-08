@@ -24,6 +24,9 @@ Sections (`--only`):
 - `edit` — the snapshot rebuilt after an edit elsewhere (the last clip one frame shorter): until the picture is current again.
 - `load` — seeks while two background ffmpeg decodes run (as the analyses do).
 
+- `fast` (only when named; D089) — clips of `--files a;b` at `--speeds 4,8,16,32` on a `--fps 60` timeline: pictures a second, the
+  longest still, how far the picture is from its moment.
+
 Phase 65 (D085 §1) — only when named in `--only`:
 
 - `scrub-app` — dragging the playhead on today's path: a 3-s drag at 1 and 4 timeline s/s, each new position a `SeekAsync`

@@ -181,6 +181,97 @@ public class InProcessVideoDecoderIntegrationTests
         foreach (var frame in new[] { 2, 3, 4 }) Assert.Equal(frame, FfmpegVideoDecoderIntegrationTests.ReadNumber((await plain.ReadFrameAsync())!));
     }
 
+    [InProcessTheory]
+    [InlineData("-c:v libx264 -preset veryfast -bf 3 -g 24 -x264-params open-gop=1:scenecut=0", HardwareDecoding.Disabled)]
+    [InlineData("-c:v libx264 -preset veryfast -bf 3 -g 24 -x264-params open-gop=1:scenecut=0", HardwareDecoding.Auto)]
+    [InlineData("-c:v libx264 -preset veryfast -bf 2 -g 50", HardwareDecoding.Disabled)]
+    public async Task Skipping_gives_the_bytes_of_reading_every_frame(string codec, HardwareDecoding hardware)
+    {
+        // D089: the export of a sped-up clip. Open GOPs: the frames shown before a key frame need the GOP before it.
+        var dir = Directory.CreateTempSubdirectory("aive-skip").FullName;
+        try
+        {
+            var path = Path.Combine(dir, "a.mp4");
+            TestMedia.Run(FfmpegTools.Ffmpeg!, ["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=25:d=12",
+                .. codec.Split(' '), "-pix_fmt", "yuv420p", path]);
+            using var decoder = InProcessTools.New(cacheBytes: 0);
+            var request = new VideoDecodeRequest
+            {
+                FilePath = path, NominalFrameRate = FrameRate.Fps25, Hardware = hardware, StrictEnd = true,
+                FirstSamplePoint = SourceFrameSelector.SamplePoint(MediaTime.Zero, MediaTime.Zero, 0, FrameRate.Fps25, FrameRate.Fps25)
+            };
+            var all = new List<DecodedFrame>();
+            await using (var plain = await decoder.OpenAsync(request))
+                while (await plain.ReadFrameAsync() is { } frame) all.Add(frame);
+            Assert.Equal(300, all.Count);
+
+            foreach (var speed in new[] { 80, 101, 160, 333, 640 }.Select(ClipSpeed.FromSteps))
+            {
+                await using var stream = (ISkippingFrameStream)await decoder.OpenAsync(request);
+                for (var n = 1L; n * speed.ToDecimal() < 310; n++)   // the last ones lie after the end: its last frame
+                {
+                    var point = SourceFrameSelector.SamplePoint(MediaTime.Zero, MediaTime.Zero, speed, n, FrameRate.Fps25, FrameRate.Fps25);
+                    var expected = all[SourceFrameSelector.Select(all.ConvertAll(f => f.Timestamp), MediaTime.Zero, point)];
+                    var got = (await stream.ReadAtAsync(point, MediaTime.Zero, keyFrame: false))!;
+                    Assert.Equal(expected.Timestamp, got.Timestamp);
+                    Assert.True(expected.Pixels.Span.SequenceEqual(got.Pixels.Span), $"{speed}, frame {n}: other pixels");
+                }
+            }
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    [InProcessFact]
+    public async Task An_export_goes_on_in_software_when_the_card_fails()
+    {
+        var file = _media.Get("cfr25.mp4");   // D089
+        using var decoder = InProcessTools.New();
+        var origin = file.Metadata.StartTime ?? MediaTime.Zero;
+        SourceSamplePoint Point(int frame) => SourceFrameSelector.SamplePoint(MediaTime.Zero, MediaTime.Zero, frame, FrameRate.Fps25, FrameRate.Fps25);
+        NativeDecoder Software() => NativeDecoder.Open(file.Path, "format=bgra", false, 1);
+        NativeDecoder Broken() => throw new NativeDecoderException("the card is gone");
+        InProcessFrameStream Stream(TimeBase timeBase) =>
+            new(decoder, file.Path, "hw", "test", Broken, null, timeBase, null) { Software = ("sw", Software) };
+        using var probe = Software();
+        var tb = new TimeBase(probe.TimeBaseNumerator, probe.TimeBaseDenominator);
+
+        await using var stream = Stream(tb);
+        Assert.Equal(40, FfmpegVideoDecoderIntegrationTests.ReadNumber((await stream.ReadAtAsync(Point(40), origin, keyFrame: false))!));
+        Assert.Equal(41, FfmpegVideoDecoderIntegrationTests.ReadNumber((await stream.ReadFrameAsync())!));
+        Assert.Null(stream.Software);   // once: a failure of the processor is the export's
+    }
+
+    [FfmpegTheory]
+    [InlineData("-bf 3 -g 24", "")]
+    [InlineData("-bf 0 -g 50", "")]
+    [InlineData("-bf 2 -g 25", "-itsoffset 0.5")]
+    public void The_key_frames_of_an_mp4_are_those_ffprobe_names(string codec, string input)
+    {
+        var dir = Directory.CreateTempSubdirectory("aive-keys").FullName;   // D089
+        try
+        {
+            var path = Path.Combine(dir, "a.mp4");
+            TestMedia.Run(FfmpegTools.Ffmpeg!, ["-hide_banner", "-loglevel", "error", "-y", .. input.Split(' ', StringSplitOptions.RemoveEmptyEntries),
+                "-f", "lavfi", "-i", "testsrc2=s=160x90:r=30000/1001:d=6", "-c:v", "libx264", .. codec.Split(' '), path]);
+            using var probe = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(FfmpegTools.Ffprobe!,
+                ["-v", "error", "-select_streams", "v:0", "-skip_frame", "nokey", "-show_entries", "frame=pts_time", "-of", "csv=p=0", path]) { RedirectStandardOutput = true })!;
+            var expected = probe.StandardOutput.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                .Select(l => decimal.Parse(l.Trim().TrimEnd(','), System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+
+            var keys = Mp4KeyFrames.InFile(path);
+
+            Assert.True(expected.Length >= 3);
+            Assert.Equal(expected, keys.Select(k => Math.Round(k / 10_000_000m, 6)).ToArray(), (a, b) => Math.Abs(a - b) <= 0.000002m);
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
     [InProcessFact]
     public async Task A_click_forward_within_the_GOP_continues_without_skipping_and_the_cache_stays_true()
     {

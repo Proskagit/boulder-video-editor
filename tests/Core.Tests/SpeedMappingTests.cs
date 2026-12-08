@@ -74,7 +74,8 @@ public class SpeedMappingTests
 
         Assert.Equal(new[] { 0, 2, 4, 6, 8 }, Enumerable.Range(0, 5).Select(n => Shown(ClipSpeed.FromSteps(40), n)));
         Assert.Equal(new[] { 0, 0, 1, 1, 2, 2 }, Enumerable.Range(0, 6).Select(n => Shown(ClipSpeed.FromSteps(10), n)));
-        Assert.Equal(new[] { 0, 4, 8, 12 }, Enumerable.Range(0, 4).Select(n => Shown(ClipSpeed.Max, n)));
+        Assert.Equal(new[] { 0, 4, 8, 12 }, Enumerable.Range(0, 4).Select(n => Shown(ClipSpeed.FromSteps(80), n)));
+        Assert.Equal(new[] { 0, 32, 64, 96 }, Enumerable.Range(0, 4).Select(n => Shown(ClipSpeed.Max, n)));   // D089
         Assert.Equal(new[] { 0, 0, 0, 0, 1, 1, 1, 1, 2 }, Enumerable.Range(0, 9).Select(n => Shown(ClipSpeed.Min, n)));
     }
 

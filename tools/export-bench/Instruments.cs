@@ -47,7 +47,8 @@ internal sealed class TimedDecoder(IVideoDecoder inner) : IVideoDecoder
     public long Frames => Interlocked.Read(ref _frames);
 
     public async Task<IVideoFrameStream> OpenAsync(VideoDecodeRequest request, CancellationToken ct = default) =>
-        new Stream(await inner.OpenAsync(Experiment(request), ct), this);
+        await inner.OpenAsync(Experiment(request), ct) is var stream && stream is ISkippingFrameStream skipping && Environment.GetEnvironmentVariable("AIVE_BENCH_NOSKIP") != "1"
+            ? new SkippingStream(skipping, this) : new Stream(stream, this);
 
     /// <summary>FU-EX.2 research only (never the app's behaviour): <c>AIVE_BENCH_HWDEC=1</c> decodes the export's sources with
     /// <c>-hwaccel auto</c>; <c>AIVE_BENCH_DECODE_MAX=WxH</c> has the decoder scale the sources down to that bound (the
@@ -60,7 +61,7 @@ internal sealed class TimedDecoder(IVideoDecoder inner) : IVideoDecoder
         return request;
     }
 
-    private sealed class Stream(IVideoFrameStream inner, TimedDecoder owner) : IVideoFrameStream
+    private class Stream(IVideoFrameStream inner, TimedDecoder owner) : IVideoFrameStream
     {
         public async ValueTask<DecodedFrame?> ReadFrameAsync(CancellationToken ct = default)
         {
@@ -72,6 +73,21 @@ internal sealed class TimedDecoder(IVideoDecoder inner) : IVideoDecoder
         }
 
         public ValueTask DisposeAsync() => inner.DisposeAsync();
+    }
+
+    /// <summary>D089: a sped-up clip's stream (<c>AIVE_BENCH_NOSKIP=1</c> hides it: every frame is read, as before).</summary>
+    private sealed class SkippingStream(ISkippingFrameStream skipping, TimedDecoder owner) : Stream(skipping, owner), ISkippingFrameStream
+    {
+        private readonly TimedDecoder _owner = owner;
+
+        public async ValueTask<DecodedFrame?> ReadAtAsync(SourceSamplePoint point, AiVideoEditor.Core.Common.MediaTime startTime, bool keyFrame, CancellationToken ct = default)
+        {
+            var t = Stopwatch.GetTimestamp();
+            var frame = await skipping.ReadAtAsync(point, startTime, keyFrame, ct);
+            Interlocked.Add(ref _owner._ticks, Stopwatch.GetTimestamp() - t);
+            if (frame is not null) Interlocked.Increment(ref _owner._frames);
+            return frame;
+        }
     }
 }
 

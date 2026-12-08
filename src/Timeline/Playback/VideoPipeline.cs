@@ -252,7 +252,7 @@ internal sealed class VideoPipeline : IAsyncDisposable
             else
             {
                 var stood = standIn.TryGet(timelineFrame);
-                if (stood.Frame is { } standInFrame)
+                if (stood is { IsLate: false, Frame: { } standInFrame })
                 {
                     _lastFrame[span.ClipId] = standInFrame;
                     return new LayerPicture(layer, LayerPictureState.Frame, standInFrame);
@@ -275,7 +275,7 @@ internal sealed class VideoPipeline : IAsyncDisposable
         if (result.Frame is { } frame)
         {
             _lastFrame[span.ClipId] = frame;
-            return new LayerPicture(layer, LayerPictureState.Frame, frame);
+            return new LayerPicture(layer, LayerPictureState.Frame, frame, IsCurrent: !result.IsLate);
         }
         return _lastFrame.TryGetValue(span.ClipId, out var late)
             ? new LayerPicture(layer, LayerPictureState.Frame, late, IsCurrent: false)

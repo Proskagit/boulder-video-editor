@@ -148,6 +148,16 @@ var playbackSettings = new PlaybackSettings { Hardware = Opt("--playing-hw") == 
     KeepDecodersOnPlay = inProcess is not null && Opt("--keep") != "off", PausedAudioDelay = TimeSpan.FromMilliseconds(300) };
 PlaybackService NewService() => new(decoder, clock, NullLogger<PlaybackService>.Instance, playbackSettings);
 
+// --- fast (D089): one sped-up clip of each --files a;b at each of --speeds, played in real time ---------------------------------
+if (only is not null && only.Contains("fast"))
+{
+    await FastBench.RunAsync((Opt("--files") ?? throw new ArgumentException("--files a;b")).Split(';'),
+        (Opt("--speeds") ?? "4,8,16,32").Split(',').Select(int.Parse).ToList(), new FrameRate(int.Parse(Opt("--fps") ?? "60"), 1),
+        new FfprobeMediaAnalysisService(new FfprobeLocator(Microsoft.Extensions.Options.Options.Create(new FfmpegOptions { FfprobePath = Path.Combine(Path.GetDirectoryName(ffmpeg)!, "ffprobe.exe") }),
+            NullLogger<FfprobeLocator>.Instance), NullLogger<FfprobeMediaAnalysisService>.Instance), NewService, aw, ah, scaling, decoder);
+    return 0;
+}
+
 // --- seek: a click on the timeline while paused --------------------------------------------------------------------------------
 if (Run("seek"))
 {

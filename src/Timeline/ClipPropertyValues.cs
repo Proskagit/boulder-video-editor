@@ -94,6 +94,8 @@ public enum ClipPropertyFields : long
     TemplateHeartX = 1L << 60,
     TemplateHeartY = 1L << 61,
 
+    FastSound = 1L << 62,   // D089
+
     Template = TemplateDate | TemplateRoute | TemplateGrade | TemplateStatus | TemplateAccent | TemplateTitle | TemplateSubtitle |
                TemplateStatusAt | TemplateLook | TemplateCorner | TemplateShowHeartRate | TemplateHeart | TemplatePlateCorner |
                TemplateAttempts | TemplateLanguage | TemplateBackground | TemplatePlateX | TemplatePlateY | TemplateHeartX | TemplateHeartY,
@@ -143,11 +145,12 @@ public readonly record struct ClipPropertyValues(VisualProperties? Visual, Audio
             switch (clip)
             {
                 case VideoClip c:
-                    (c.Volume, c.IsMuted, c.Volumes, c.SoundFadeIn, c.SoundFadeOut, c.Cleanup) =
-                        (a.Volume, a.IsMuted, a.Volumes, a.SoundFadeIn, a.SoundFadeOut, Core.Audio.AudioCleanup.Normalize(a.Cleanup));
+                    (c.Volume, c.IsMuted, c.FastSound, c.Volumes, c.SoundFadeIn, c.SoundFadeOut, c.Cleanup) =
+                        (a.Volume, a.IsMuted, a.FastSound, a.Volumes, a.SoundFadeIn, a.SoundFadeOut, Core.Audio.AudioCleanup.Normalize(a.Cleanup));
                     break;
                 case AudioClip c:
-                    (c.Volume, c.IsMuted, c.Volumes, c.Cleanup) = (a.Volume, a.IsMuted, a.Volumes, Core.Audio.AudioCleanup.Normalize(a.Cleanup));
+                    (c.Volume, c.IsMuted, c.FastSound, c.Volumes, c.Cleanup) =
+                        (a.Volume, a.IsMuted, a.FastSound, a.Volumes, Core.Audio.AudioCleanup.Normalize(a.Cleanup));
                     break;
                 default: throw new InvalidOperationException($"{clip.GetType().Name} has no audio properties.");
             }
@@ -206,6 +209,7 @@ public readonly record struct ClipPropertyValues(VisualProperties? Visual, Audio
         {
             if (!aa.Volume.Equals(ab.Volume)) fields |= ClipPropertyFields.Volume;
             if (aa.IsMuted != ab.IsMuted) fields |= ClipPropertyFields.Mute;
+            if (aa.FastSound != ab.FastSound) fields |= ClipPropertyFields.FastSound;
             if (aa.Volumes != ab.Volumes) fields |= VolumePointDiff(aa.Volumes, ab.Volumes);
             if (aa.SoundFadeIn != ab.SoundFadeIn) fields |= ClipPropertyFields.SoundFadeIn;
             if (aa.SoundFadeOut != ab.SoundFadeOut) fields |= ClipPropertyFields.SoundFadeOut;

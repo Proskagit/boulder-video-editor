@@ -331,16 +331,36 @@ public sealed partial class InspectorViewModel : ViewModelBase
 
     // --- Speed (Phase 7 Step 9, D022): video and audio clips ----------------------------------
     // Sent live to SetClipSpeed (a timing edit, not a property); consecutive changes merge into one
-    // undo step. The value must be a multiple of 0.05× from 0.25× to 4×; anything else is reported
+    // undo step. The value must be a multiple of 0.05× from 0.25× to 32×; anything else is reported
     // and the field shows the model again. Null while the field is empty (never an edit).
 
     [ObservableProperty] private bool _hasSpeed;
 
-    [ObservableProperty] private decimal? _speedValue = 1m;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SpeedIncrement))]
+    private decimal? _speedValue = 1m;
 
     public decimal MinSpeed => ClipSpeed.Min.ToDecimal();
     public decimal MaxSpeed => ClipSpeed.Max.ToDecimal();
-    public decimal SpeedIncrement => 1m / ClipSpeed.StepsPerUnit;
+
+    /// <summary>D089: the arrows' step — 0.05× below 4×, 0.5× from 4×, 1× from 8×. Any multiple of 0.05× can be typed.</summary>
+    public decimal SpeedIncrement => SpeedValue switch { >= 8m => 1m, >= 4m => 0.5m, _ => 1m / ClipSpeed.StepsPerUnit };
+
+    /// <summary>D089: the speeds under the field.</summary>
+    public IReadOnlyList<decimal> SpeedPresets { get; } = [0.5m, 1m, 2m, 4m, 8m, 16m, 32m];
+
+    [RelayCommand]
+    private void SetSpeed(decimal speed) => SpeedValue = speed;
+
+    /// <summary>D089: above 4× a clip with sound is silent unless <see cref="FastSound"/> is on; the box is shown only then.</summary>
+    [ObservableProperty] private bool _hasFastSound;
+
+    [ObservableProperty] private bool _fastSound;
+
+    partial void OnFastSoundChanged(bool value)
+    {
+        if (!_syncing) EditAudio(a => a with { FastSound = value });
+    }
 
     partial void OnSpeedValueChanged(decimal? value)
     {
@@ -704,7 +724,9 @@ public sealed partial class InspectorViewModel : ViewModelBase
             {
                 VolumePercent = (decimal)audio.Volume * 100m;
                 IsMuted = audio.IsMuted;
+                FastSound = audio.FastSound;
             }
+            HasFastSound = HasAudioProperties && _clip is MediaBackedClip { Speed.IsFast: true };
             SyncAudioExtras(_clip);   // D064
             SyncColor();              // D069 §7
             if (VisualProperties.Of(_clip) is { } visual)
@@ -818,6 +840,7 @@ public sealed partial class InspectorViewModel : ViewModelBase
         RefreshPeople();
         _transition = null;
         HasAudioProperties = false;
+        HasFastSound = false;
         HasVisualProperties = false;
         HasCrop = false;
         HasTextProperties = false;

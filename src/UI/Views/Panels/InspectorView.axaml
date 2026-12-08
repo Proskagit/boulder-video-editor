@@ -1530,7 +1530,7 @@
             <!-- Fades (Phase 10, D025): every clip kind, in whole frames of the project rate; the time is shown next to
                  each. On an edge with a dissolve the fade is kept but not applied (PO-8). -->
 
-            <!-- Speed (Phase 7 Step 9, D022): video and audio clips; 0.25×–4× in steps of 0.05×. The start and
+            <!-- Speed (Phase 7 Step 9, D022): video and audio clips; 0.25×–32× (D089) in steps of 0.05×. The start and
                  the source range stay, the duration follows. Consecutive changes merge into one undo step. -->
             <Panel Classes="category" Tag="Timing">
             <controls:InspectorSection SectionId="timing" Title="{x:Static l:Strings.Inspector_TimingHeading}" Summary="{Binding SpeedValue, StringFormat={}{0:0.##}×}">
@@ -1585,6 +1585,20 @@
                                  Minimum="{Binding MinSpeed}" Maximum="{Binding MaxSpeed}" FormatString="0.00"/>
                   <TextBlock Text="×" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
                 </StackPanel>
+                <!-- D089: the usual speeds; not focusable: Space stays Play/Pause. -->
+                <ItemsControl x:Name="SpeedPresetButtons" ItemsSource="{Binding SpeedPresets}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Button Content="{Binding StringFormat={}{0:0.##}×}" FontSize="{DynamicResource FontSizeCaption}" Margin="0,0,4,4" Focusable="False"
+                              Command="{Binding $parent[UserControl].DataContext.SetSpeedCommand}" CommandParameter="{Binding}"/>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <CheckBox Content="{x:Static l:Strings.Inspector_FastSound}" IsChecked="{Binding FastSound, Mode=TwoWay}" Focusable="False" IsVisible="{Binding HasFastSound}"
+                          ToolTip.Tip="{x:Static l:Strings.Inspector_FastSoundTip}" Margin="128,0,0,0" Foreground="{DynamicResource TextPrimaryBrush}"/>
               </StackPanel>
               </StackPanel>
               </StackPanel>
@@ -1611,6 +1625,8 @@
                 <!-- Not focusable: Space stays Play/Pause instead of toggling the box after a click. -->
                 <CheckBox Content="{x:Static l:Strings.Inspector_Mute}" IsChecked="{Binding IsMuted, Mode=TwoWay}" Focusable="False"
                           Margin="128,0,0,0" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                <CheckBox Content="{x:Static l:Strings.Inspector_FastSound}" IsChecked="{Binding FastSound, Mode=TwoWay}" Focusable="False" IsVisible="{Binding HasFastSound}"
+                          ToolTip.Tip="{x:Static l:Strings.Inspector_FastSoundTip}" Margin="128,0,0,0" Foreground="{DynamicResource TextPrimaryBrush}"/>
 
                 <!-- D064 §2: the volume points (edited on the timeline's line). -->
                 <StackPanel Orientation="Horizontal" Spacing="8">

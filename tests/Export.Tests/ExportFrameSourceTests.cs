@@ -25,12 +25,12 @@ public sealed class ExportFrameSourceTests
     private static MediaTime F(long frame) => MediaTime.FromFrame(frame, Rate);
 
     /// <summary>One video clip [0, frames) of <see cref="File"/> at 1×, source = timeline.</summary>
-    private static PlaybackSnapshot Snapshot(long frames, SpanStatus status = SpanStatus.Video)
+    private static PlaybackSnapshot Snapshot(long frames, SpanStatus status = SpanStatus.Video, ClipSpeed speed = default)
     {
         var clip = Guid.NewGuid();
         var asset = Guid.NewGuid();
         var span = new PictureSpan(clip, asset, status, F(0), F(frames), MediaTime.Zero,
-            status == SpanStatus.Video ? null : "not playable");
+            status == SpanStatus.Video ? null : "not playable") { Speed = speed };
         return new PlaybackSnapshot(1, Rate, F(frames),
             ImmutableArray.Create(new VideoLayer(Guid.NewGuid(), ImmutableArray.Create(span))),
             ImmutableArray<AudioSpan>.Empty,
@@ -103,6 +103,35 @@ public sealed class ExportFrameSourceTests
         Assert.Contains("a.mp4", error.Message);
         await source.DisposeAsync();
         Assert.Equal(0, _decoder.LiveStreams);
+    }
+
+    [Theory]
+    [InlineData(80)]
+    [InlineData(147)]
+    [InlineData(640)]
+    public async Task A_sped_up_clip_gets_the_same_frames_without_reading_the_ones_between(int steps)
+    {
+        // D089: the source ends before the clip does — its last frame is held.
+        var speed = ClipSpeed.FromSteps(steps);
+        _decoder.Add(File, new FakeSource(Rate, 1000));
+        var frames = (long)(1000 / speed.ToDecimal()) + 5;
+        var snapshot = Snapshot(frames, speed: speed);
+        async Task<List<int>> All()
+        {
+            var numbers = new List<int>();
+            await using var source = new ExportFrameSource(snapshot, _decoder);
+            for (var n = 0L; n < frames; n++) numbers.Add(Number(await source.GetFrameAsync(n)));
+            return numbers;
+        }
+
+        var plain = await All();
+        _decoder.BeforeSkip = () => Task.CompletedTask;
+        Assert.Equal(plain, await All());
+
+        Assert.Equal(999, plain[^1]);
+        Assert.InRange(_decoder.Skipped.Count, 1, frames);
+        Assert.True(_decoder.Requests.Last().Skips);
+        Assert.DoesNotContain(_decoder.Skipped, s => s.KeyFrame);
     }
 
     [Fact]

@@ -114,15 +114,23 @@ internal sealed class FakeVideoDecoder : IVideoDecoder
     /// <summary>The streams can skip; each such read waits for this.</summary>
     public Func<Task>? BeforeSkip { get; set; }
 
-    private sealed class SkippingStream(FakeVideoDecoder owner, IVideoFrameStream inner, FakeSource source) : ISkippingFrameStream
+    /// <summary>D089: a key frame every this many frames, and whether the streams say where they are.</summary>
+    public int KeyFrameEvery { get; set; } = 25;
+    public bool KnowsKeyFrames { get; set; }
+
+    private sealed class SkippingStream(FakeVideoDecoder owner, Stream inner, FakeSource source) : ISkippingFrameStream
     {
+        public System.Collections.Immutable.ImmutableArray<long> KeyFrames { get; } = !owner.KnowsKeyFrames ? [] :
+            [.. source.Timestamps().Where((_, i) => i % owner.KeyFrameEvery == 0).Select(t => t.Pts * t.TimeBase.Numerator * TimeSpan.TicksPerSecond / t.TimeBase.Denominator)];
+
         public ValueTask<DecodedFrame?> ReadFrameAsync(CancellationToken ct = default) => inner.ReadFrameAsync(ct);
 
         public async ValueTask<DecodedFrame?> ReadAtAsync(SourceSamplePoint point, MediaTime startTime, bool keyFrame, CancellationToken ct = default)
         {
             await owner.BeforeSkip!().WaitAsync(ct);
             var index = Math.Max(0, SourceFrameSelector.Select(source.Timestamps(), startTime, point));
-            if (keyFrame) index -= index % 25;
+            if (keyFrame) index -= index % owner.KeyFrameEvery;
+            inner.GoTo(index + 1);
             owner.Skipped.Enqueue((index, keyFrame));
             return source.Frame(index);
         }
@@ -142,6 +150,8 @@ internal sealed class FakeVideoDecoder : IVideoDecoder
 
         public Stream(FakeSource source, int first, int failAfter, Action onDispose, (int, TaskCompletionSource)? hold = null) =>
             (_source, _next, _remainingBeforeFailure, _onDispose, _hold) = (source, first, failAfter, onDispose, hold);
+
+        public void GoTo(int next) => _next = next;
 
         public async ValueTask<DecodedFrame?> ReadFrameAsync(CancellationToken ct = default)
         {

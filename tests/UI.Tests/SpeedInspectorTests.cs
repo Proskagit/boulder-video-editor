@@ -17,7 +17,7 @@ namespace AiVideoEditor.UI.Tests;
 
 /// <summary>
 /// Phase 7 Step 9 (D022) through the real shell wiring: the Inspector Speed field (video and audio
-/// only, multiples of 0.05× from 0.25× to 4×, live, merged undo, rejection → status + model value) and
+/// only, multiples of 0.05× from 0.25× to 32×, live, merged undo, rejection → status + model value) and
 /// the timeline following the new duration.
 /// </summary>
 public sealed class SpeedInspectorTests : IAsyncLifetime
@@ -90,7 +90,7 @@ public sealed class SpeedInspectorTests : IAsyncLifetime
         Add(Asset(MediaKind.Video));
         Assert.True(Inspector.HasSpeed);
         Assert.Equal(1.00m, Inspector.SpeedValue);
-        Assert.Equal((0.25m, 4m, 0.05m), (Inspector.MinSpeed, Inspector.MaxSpeed, Inspector.SpeedIncrement));
+        Assert.Equal((0.25m, 32m, 0.05m), (Inspector.MinSpeed, Inspector.MaxSpeed, Inspector.SpeedIncrement));
 
         Add(Asset(MediaKind.Audio));
         Assert.True(Inspector.HasSpeed);
@@ -141,7 +141,7 @@ public sealed class SpeedInspectorTests : IAsyncLifetime
     [Theory]
     [InlineData(1.33)]
     [InlineData(0.2)]
-    [InlineData(5)]
+    [InlineData(32.05)]
     public void Values_off_the_grid_or_out_of_range_are_reported_and_the_model_is_shown(double value)
     {
         var clip = (VideoClip)Add(Asset(MediaKind.Video));
@@ -154,6 +154,39 @@ public sealed class SpeedInspectorTests : IAsyncLifetime
         Assert.Equal(1.5m, Inspector.SpeedValue);
         Assert.Contains("multiple of 0.05", _status.Message);
         Assert.Same(depth, _undo.CurrentPosition);
+    }
+
+    [Fact]
+    public void The_presets_set_the_speed_and_the_arrows_step_grows_with_it()
+    {
+        var clip = (VideoClip)Add(Asset(MediaKind.Video, 60));   // D089
+        foreach (var (preset, step) in new[] { (0.5m, 0.05m), (2m, 0.05m), (4m, 0.5m), (8m, 1m), (16m, 1m), (32m, 1m) })
+        {
+            Assert.Contains(preset, Inspector.SpeedPresets);
+            Inspector.SetSpeedCommand.Execute(preset);
+            Assert.Equal((preset, preset, step), (clip.Speed.ToDecimal(), Inspector.SpeedValue, Inspector.SpeedIncrement));
+        }
+    }
+
+    [Fact]
+    public void Above_4x_the_sound_is_off_unless_asked_for_and_comes_back_at_4x()
+    {
+        var clip = (VideoClip)Add(Asset(MediaKind.Video, 60));   // D089
+        bool Sounds() => PlaybackSnapshotBuilder.Build(_projects.Current, 1).AudioSpans.Length > 0;
+        Assert.False(Inspector.HasFastSound);
+
+        Inspector.SpeedValue = 4.05m;
+        Assert.True(Inspector.HasFastSound);
+        Assert.False(Sounds());
+        Assert.False(clip.IsMuted);
+        Inspector.FastSound = true;
+        Assert.True(clip.FastSound && Sounds());
+        Inspector.FastSound = false;
+        Assert.False(Sounds());
+
+        Inspector.SpeedValue = 4m;
+        Assert.False(Inspector.HasFastSound);
+        Assert.True(Sounds());
     }
 
     [Fact]

@@ -157,7 +157,19 @@ public sealed class FadeViewBindingTests
         inspector.ShowClip(new TimelineClipSelection(b, "B", asset, Rate, DissolveAtStart: true));
 
         var view = new InspectorView { DataContext = inspector };
-        var speed = view.GetLogicalDescendants().OfType<NumericUpDown>().Single(n => n.Maximum == 4m);
+        var speed = view.GetLogicalDescendants().OfType<NumericUpDown>().Single(n => (n.Minimum, n.Maximum) == (0.25m, 32m));
+
+        // D089: a preset's button, built as the list builds it — a binding its template cannot resolve ends the interface (D087 amendment 1).
+        var presets = view.GetLogicalDescendants().OfType<ItemsControl>().Single(c => c.Name == "SpeedPresetButtons");
+        Assert.Equal(7, presets.ItemCount);
+        var button = (Button)presets.ItemTemplate!.Build(16m)!;
+        button.DataContext = 16m;
+        Assert.Equal(("16×", (object)16m), (button.Content, button.CommandParameter));
+        inspector.SetSpeedCommand.Execute(button.CommandParameter);   // its command is found only in a window
+        Assert.Equal(ClipSpeed.FromSteps(320), ((MediaBackedClip)b).Speed);
+        undo.Undo();
+        inspector.ShowModelValues();
+        Assert.Equal(1m, inspector.SpeedValue ?? 0);
 
         track.IsLocked = true;                                                   // D069 amendment 2: refused as the track is locked
         speed.Value = 4m;
