@@ -29,7 +29,11 @@ $allowedSkips = @(
     'AiVideoEditor.Video.Tests.CodecExportEncoderTests.H264_on_nvenc',
     'AiVideoEditor.Video.Tests.CodecExportEncoderTests.Hevc_on_nvenc',
     'AiVideoEditor.Video.Tests.CodecExportEncoderTests.Av1_on_nvenc',
-    'AiVideoEditor.Video.Tests.CodecExportEncoderTests.Av1_on_the_processor'
+    'AiVideoEditor.Video.Tests.CodecExportEncoderTests.Av1_on_the_processor',
+    'AiVideoEditor.Video.Tests.CodecExportEncoderTests.H264_on_nvenc_with_a_cover',
+    'AiVideoEditor.Video.Tests.CodecExportEncoderTests.Hevc_on_nvenc_with_a_cover',
+    'AiVideoEditor.Video.Tests.CodecExportEncoderTests.Av1_on_nvenc_with_a_cover',
+    'AiVideoEditor.Video.Tests.CodecExportEncoderTests.Av1_on_the_processor_with_a_cover'
 )
 $allowedReasonPrefix = 'Heavy scenario:'
 # D059: the NVENC test is skipped on a machine without NVENC (the CI runner), with its own reason.
@@ -41,6 +45,11 @@ $allowedReasonPrefixes = @{
     'AiVideoEditor.Video.Tests.CodecExportEncoderTests.Hevc_on_nvenc' = 'NVENC Hevc unavailable'
     'AiVideoEditor.Video.Tests.CodecExportEncoderTests.Av1_on_nvenc' = 'NVENC Av1 unavailable'
     'AiVideoEditor.Video.Tests.CodecExportEncoderTests.Av1_on_the_processor' = 'this ffmpeg has no software Av1 encoder'
+    # D088 §4: the same with the export's cover.
+    'AiVideoEditor.Video.Tests.CodecExportEncoderTests.H264_on_nvenc_with_a_cover' = 'NVENC H264 unavailable'
+    'AiVideoEditor.Video.Tests.CodecExportEncoderTests.Hevc_on_nvenc_with_a_cover' = 'NVENC Hevc unavailable'
+    'AiVideoEditor.Video.Tests.CodecExportEncoderTests.Av1_on_nvenc_with_a_cover' = 'NVENC Av1 unavailable'
+    'AiVideoEditor.Video.Tests.CodecExportEncoderTests.Av1_on_the_processor_with_a_cover' = 'this ffmpeg has no software Av1 encoder'
 }
 
 $files = @(Get-ChildItem -Path $ResultsDirectory -Filter *.trx -Recurse -File)

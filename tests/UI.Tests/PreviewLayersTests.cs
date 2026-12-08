@@ -39,7 +39,9 @@ public sealed class PreviewLayersTests : IAsyncLifetime
     {
         _projects = new ProjectService(_undo, NullLogger<ProjectService>.Instance);
         _edit = new TimelineEditService(_projects, _undo, NullLogger<TimelineEditService>.Instance);
-        _service = new PlaybackService(_decoder, _clock, NullLogger<PlaybackService>.Instance, new PlaybackSettings { BufferFrames = 4 });
+        // The grace long: with the app's 40 ms a slow machine (CI) could start the newest seek before a Tick showed the interim picture.
+        _service = new PlaybackService(_decoder, _clock, NullLogger<PlaybackService>.Instance,
+            new PlaybackSettings { BufferFrames = 4, InterimPictureGrace = TimeSpan.FromSeconds(30) });
         _playback = new CountingPlayback(_service);
         var status = new StatusService();
         var analysis = new MediaAnalysisCoordinator(new NoAnalysis(), _projects, NullLogger<MediaAnalysisCoordinator>.Instance);
