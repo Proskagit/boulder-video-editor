@@ -52,11 +52,20 @@ public sealed class ModelPackageInstaller : IModelInstaller
     public ModelInstallState Check(string modelsRoot)
     {
         var missing = new List<string>();
+        long bytes = 0;
+        var inPlace = 0;
         foreach (var folder in _folders)
             foreach (var file in folder.Files)
-                if (LengthOf(Path.Combine(modelsRoot, folder.Folder, file.Name)) != file.Length)
-                    missing.Add($"{folder.Folder}\\{file.Name}");
-        return new ModelInstallState(missing);
+            {
+                if (LengthOf(Path.Combine(modelsRoot, folder.Folder, file.Name)) == file.Length)
+                {
+                    inPlace++;
+                    continue;
+                }
+                missing.Add($"{folder.Folder}\\{file.Name}");
+                bytes += file.Length;
+            }
+        return new ModelInstallState(missing) { MissingBytes = bytes, IsPartial = missing.Count > 0 && inPlace > 0 };
     }
 
     /// <summary>Installs every pinned file from <paramref name="packageRoot"/> into <paramref name="modelsRoot"/>.</summary>

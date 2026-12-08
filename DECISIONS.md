@@ -13755,3 +13755,44 @@ recognising, the `.srt` taken later than the export's snapshot, Ctrl+Z after Ent
   dropped («Вода, вода!» over 30 s of a waterfall).
 - **A lone «Спасибо.» / "Thank you"** — a piece's only words — is dropped however sure the model is (0.60–0.88 over noise): a real lone
   one is lost too. The cache's version 3: the files are recognised again once.
+
+---
+
+## D088 — Phase 68: the postponed small features (2026-12-08)
+
+**Status:** implemented on `feat/phase-68-small-features` (from `main` `53e4d8e`), the owner's check open. `project.json` **v32**. Portable 1.21.0.
+Step 0: Phase 67 accepted, PR #100 merged `53e4d8e`, not released. The owner's order of the postponed features: 68 — this phase; 69 — the
+clip's speed up to ×32; 70 — the music's pieces by hand (FU-MU.2); 71 — the highlights' list with previews and a better gym rule (FU-HL.1).
+**Dropped by the owner for good:** the Insta360 marks and the clip-bound markers (FU-21.2).
+
+### 1. The models' offer names what is missing (FU-MU.3)
+
+When only a part of the models is missing, the offer names it and gives its own size; only a full absence says «не установлены».
+`ModelInstallState` carries the missing folders and bytes; the settings' line shows the size too.
+
+### 2. The text's background: rounding and lines
+
+- `TextBackground.Corner` (share of the font size, 0–1, default 0.12 as before) and `PerLine` (default off).
+- `PerLine`: one shape of the lines' boxes (`Core/Composition/TextCloud`), round outside and inside the steps; edges closer than 0.3 em are made
+  flush; a blank line or a wide line spacing parts the shape. Painted as one opaque shape under one opacity, so overlaps are not darker.
+- Only new subtitles come with it (corner 0.45). Existing texts, subtitles and saved styles look as before.
+
+### 3. The plates' shift
+
+- «Боулдер» has `PlateOffset` and `HeartOffset`: shares of the picture from the chosen corner, in whole pixels, never past the picture's edge.
+- A heart rate stacked on a plate goes with it, and to its other side when there is no room. A click on a corner puts the shift back to 0.
+- «Положение — всем» copies the corners and shifts to the other «Боулдеры» on unlocked tracks in one Undo. A newly added one gets the default place.
+
+### 4. The export's cover
+
+- A check box in the export window, off by default: the frame at the playhead when the window opened, drawn by the export's own renderer.
+  «Экспорт» waits for it in the open window («Отмена» works), 20 s at most; then the video goes without it.
+- `<video>.jpg` beside the video: the long side at most 1920, at most 2 000 000 bytes (YouTube's limit is 2 MB); a question before replacing one. A file
+  of the project is never replaced: the cover is then `<video>-cover.jpg`.
+- MP4 only: also inside the file as `attached_pic`. MOV and MKV get the file beside only.
+- A cover that fails never stops the export: the final window says so (and now also when the `.srt` could not be written).
+- The JPEG is written by SkiaSharp, which Avalonia already ships: no new dependency.
+
+### 5. The format
+
+v32 writes the new members only when they differ from the defaults and ignores them in older files. 1.20.5 cannot open a v32 project.

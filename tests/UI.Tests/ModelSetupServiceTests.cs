@@ -94,6 +94,35 @@ public sealed class ModelSetupServiceTests
         Assert.True(setup.CanInstall);                                       // still possible later from the settings
     }
 
+    /// <summary>D088 §1: an update that brought one new model says which one and its own size, not «ИИ-модели не установлены».</summary>
+    [Fact]
+    public async Task With_only_one_model_missing_the_offer_names_it_and_its_size()
+    {
+        var installer = new FakeInstaller
+        {
+            State = new ModelInstallState(new[] { @"scene-v1\vision.onnx" }) { MissingBytes = 90L << 20, IsPartial = true }
+        };
+        var dialogs = new ScriptedDialogs(1);
+        var setup = new ModelSetupService(installer, Models, Package, new StatusService(), dialogs);
+
+        await setup.OfferAtStartupAsync();
+
+        var message = Assert.Single(dialogs.Asked).Message;
+        Assert.Equal(string.Format(Strings.ModelSetup_OfferPartMessage, "• " + Strings.ModelSetup_NameScenes,
+            string.Format(Strings.ModelSetup_Megabytes, "90"), Models), message);
+        Assert.DoesNotContain(setup.TotalGigabytes, message);
+    }
+
+    [Fact]
+    public async Task With_no_model_in_place_the_offer_is_the_full_one()
+    {
+        var installer = new FakeInstaller { State = new ModelInstallState(new[] { @"scene-v1\vision.onnx" }) { MissingBytes = 5 } };
+        var dialogs = new ScriptedDialogs(1);
+        var setup = new ModelSetupService(installer, Models, Package, new StatusService(), dialogs);
+        await setup.OfferAtStartupAsync();
+        Assert.Equal(string.Format(Strings.ModelSetup_OfferMessage, setup.TotalGigabytes, Models), Assert.Single(dialogs.Asked).Message);
+    }
+
     [Fact]
     public async Task Accepting_installs_in_the_background_with_progress_and_reports_the_result()
     {
@@ -216,7 +245,7 @@ public sealed class ModelSetupServiceTests
         Assert.True(withPackage.ModelsHavePackage);
         Assert.False(withPackage.ModelsHaveNoPackage);
         Assert.Contains(Models, withPackage.ModelsFolderText);
-        await Until(() => withPackage.ModelsStateText == string.Format(Strings.AppSettings_ModelsMissing, 1));
+        await Until(() => withPackage.ModelsStateText == string.Format(Strings.AppSettings_ModelsMissing, 1, ModelSetupService.SizeText(0)));
 
         var installed = new AppSettingsViewModel(settings, null, AppSettingsSection.Models,
             models: new ModelSetupService(new FakeInstaller { State = new ModelInstallState(Array.Empty<string>()) }, Models, null, new StatusService()));

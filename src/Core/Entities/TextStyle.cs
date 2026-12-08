@@ -51,15 +51,19 @@ public readonly record struct TextShadow(bool IsEnabled, string ColorHex, double
 }
 
 /// <summary>«Подложка» (D043 §2): a slightly rounded rectangle around the text box with a padding of
-/// <see cref="PaddingFactor"/> × the font size, at <see cref="Opacity"/>. Switched off it keeps its values.</summary>
-public readonly record struct TextBackground(bool IsEnabled, string ColorHex, double Opacity)
+/// <see cref="PaddingFactor"/> × the font size, at <see cref="Opacity"/>. Switched off it keeps its values.
+/// D088 §2: <see cref="Corner"/> — «Скругление», × the font size; <see cref="PerLine"/> — «По строкам»: a plate along each
+/// line's own width, joined into one shape (<see cref="Composition.TextCloud"/>).</summary>
+[method: System.Text.Json.Serialization.JsonConstructor]   // a saved style without the D088 members reads their defaults
+public readonly record struct TextBackground(bool IsEnabled, string ColorHex, double Opacity,
+    double Corner = TextBackground.CornerFactor, bool PerLine = false)
 {
     public const double DefaultOpacity = 0.6;
 
     /// <summary>The padding around the text box, × the font size.</summary>
     public const double PaddingFactor = 0.25;
 
-    /// <summary>The corner radius, × the font size.</summary>
+    /// <summary>The default corner radius, × the font size (every background before D088).</summary>
     public const double CornerFactor = 0.12;
 
     /// <summary>Off, black, 60 % — what a text without a background holds.</summary>

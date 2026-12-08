@@ -95,14 +95,14 @@ public sealed class KeyframeSnapRenderTests
 
     // --- the plates (D063 §C) ------------------------------------------------------------------------------------------
 
-    private static Image DrawBoulder(FrameSize canvas, OverlayCorner plate, OverlayCorner heart)
+    private static Image DrawBoulder(FrameSize canvas, OverlayCorner plate, OverlayCorner heart, PointD plateOffset = default, PointD heartOffset = default)
     {
         var background = Scene.Picture(canvas, canvas, VisualProperties.Default);
         var frame = Scene.Solid(canvas.Width, canvas.Height, 128, 128, 128);
         var fields = TemplateRules.Defaults(TemplateKind.Boulder) with
         {
             Route = "12", Grade = "7A", Status = BoulderStatus.Top, PlateCorner = plate, Corner = heart, ShowHeartRate = true,
-            Look = HeartRateLook.Plain
+            Look = HeartRateLook.Plain, PlateOffset = plateOffset, HeartOffset = heartOffset
         };
         var (intro, outro) = TemplateRules.Animation(TemplateKind.Boulder);
         var span = new TemplateSpan(Guid.NewGuid(), MediaTime.Zero, MediaTime.FromSeconds(8), TemplateKind.Boulder, fields, MediaTime.Zero);
@@ -111,6 +111,31 @@ public sealed class KeyframeSnapRenderTests
             HeartRate = 142
         };
         return Render.Export(Scene.Plan(canvas, new ResolvedLayer(background, frame), new ResolvedLayer(template, null)));
+    }
+
+    /// <summary>D088 §3: the plate with its TOP block moved by its shift and kept whole inside the picture.</summary>
+    [Fact]
+    public void A_shift_moves_the_plate_and_its_status_and_keeps_both_inside()
+    {
+        var canvas = new FrameSize(960, 540);
+        static bool Yellow(byte r, byte g, byte b) => r > 240 && g > 200 && b < 40;      // TOP
+        static bool Navy(byte r, byte g, byte b) => r < 40 && g < 50 && b is > 30 and < 80;
+        foreach (var corner in Enum.GetValues<OverlayCorner>())
+        {
+            var still = DrawBoulder(canvas, corner, OverlayCorner.TopLeft);
+            var top0 = Box(still, (r, g, b) => Yellow(r, g, b))!.Value;
+            var (dx, dy) = (CornerOverlayLayout.IsLeft(corner) ? 96 : -96, CornerOverlayLayout.IsTop(corner) ? 54 : -54);
+            var moved = Box(DrawBoulder(canvas, corner, OverlayCorner.TopLeft, new PointD(dx / 960.0, dy / 540.0)), (r, g, b) => Yellow(r, g, b))!.Value;
+            Assert.InRange(Math.Abs(top0.Left + dx - moved.Left) + Math.Abs(top0.Top + dy - moved.Top) + Math.Abs(top0.Right + dx - moved.Right), 0, 1);
+
+            foreach (var far in new[] { new PointD(1, 1), new PointD(-1, -1) })
+            {
+                var image = DrawBoulder(canvas, corner, OverlayCorner.TopLeft, far);
+                var status = Box(image, (r, g, b) => Yellow(r, g, b))!.Value;
+                Assert.InRange(Math.Abs(status.Right - status.Left - (top0.Right - top0.Left)), 0, 1);            // nothing cut off
+                Assert.NotNull(Box(image, (r, g, b) => Navy(r, g, b)));
+            }
+        }
     }
 
     private static (int Left, int Top, int Right, int Bottom)? Box(Image image, Func<byte, byte, byte, bool> match)

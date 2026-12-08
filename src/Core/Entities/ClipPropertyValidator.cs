@@ -117,6 +117,8 @@ public static class ClipPropertyValidator
             return string.Format(Messages.Prop_OutlineThickness, Pct(MinOutlineThickness), Pct(MaxOutlineThickness));
         if (!InRange(t.Background.Opacity, MinBackgroundOpacity, MaxBackgroundOpacity))
             return string.Format(Messages.Prop_BackgroundOpacity, Pct(MinBackgroundOpacity), Pct(MaxBackgroundOpacity));
+        if (!InRange(t.Background.Corner, 0, MaxBackgroundCorner))
+            return string.Format(Messages.Prop_BackgroundCorner, Pct(0), Pct(MaxBackgroundCorner));
         if (!IsMotion(t.MotionIn) || !IsMotion(t.MotionOut)) return Messages.Prop_UnknownMotion;
 
         // D075 amendment 1: the shadow (checked on or off), the line spacing, the block's width.

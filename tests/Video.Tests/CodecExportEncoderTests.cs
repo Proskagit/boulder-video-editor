@@ -102,15 +102,35 @@ public sealed class CodecExportEncoderTests : IDisposable
     [EncoderTheory(ExportVideoCodec.Av1, ExportVideoEncoder.Nvenc), InlineData(ExportContainer.Mp4), InlineData(ExportContainer.Mkv)]
     public Task Av1_on_nvenc(ExportContainer container) => Encodes(ExportVideoCodec.Av1, ExportVideoEncoder.Nvenc, container);
 
+    // D088 §4: the same with a cover inside the MP4 — a «%» in the name is no picture sequence.
+    [FfmpegTheory, InlineData(ExportContainer.Mp4), InlineData(ExportContainer.Mov), InlineData(ExportContainer.Mkv)]
+    public Task H264_on_the_processor_with_a_cover(ExportContainer container) => Encodes(ExportVideoCodec.H264, ExportVideoEncoder.Software, container, cover: true);
+
+    [EncoderTheory(ExportVideoCodec.H264, ExportVideoEncoder.Nvenc), InlineData(ExportContainer.Mp4)]
+    public Task H264_on_nvenc_with_a_cover(ExportContainer container) => Encodes(ExportVideoCodec.H264, ExportVideoEncoder.Nvenc, container, cover: true);
+
+    [EncoderTheory(ExportVideoCodec.Hevc, ExportVideoEncoder.Software), InlineData(ExportContainer.Mp4)]
+    public Task Hevc_on_the_processor_with_a_cover(ExportContainer container) => Encodes(ExportVideoCodec.Hevc, ExportVideoEncoder.Software, container, cover: true);
+
+    [EncoderTheory(ExportVideoCodec.Hevc, ExportVideoEncoder.Nvenc), InlineData(ExportContainer.Mp4)]
+    public Task Hevc_on_nvenc_with_a_cover(ExportContainer container) => Encodes(ExportVideoCodec.Hevc, ExportVideoEncoder.Nvenc, container, cover: true);
+
+    [EncoderTheory(ExportVideoCodec.Av1, ExportVideoEncoder.Software), InlineData(ExportContainer.Mp4)]
+    public Task Av1_on_the_processor_with_a_cover(ExportContainer container) => Encodes(ExportVideoCodec.Av1, ExportVideoEncoder.Software, container, cover: true);
+
+    [EncoderTheory(ExportVideoCodec.Av1, ExportVideoEncoder.Nvenc), InlineData(ExportContainer.Mp4)]
+    public Task Av1_on_nvenc_with_a_cover(ExportContainer container) => Encodes(ExportVideoCodec.Av1, ExportVideoEncoder.Nvenc, container, cover: true);
+
     /// <summary>Every frame in order, the exact rate, the audio sample-exact, the tags, the codec and the container.</summary>
-    private async Task Encodes(ExportVideoCodec codec, ExportVideoEncoder encoder, ExportContainer container)
+    private async Task Encodes(ExportVideoCodec codec, ExportVideoEncoder encoder, ExportContainer container, bool cover = false)
     {
         var available = NvencProbe.Value;
         var settings = new ExportEncoding(ExportQuality.High, ExportSpeedPreset.Medium, 192) { Codec = codec, Encoder = encoder, Container = container };
-        var path = Path.Combine(_dir, $"out{ExportFormat.ExtensionOf(container)}");
+        var path = Path.Combine(_dir, $"{(cover ? "out 50%d" : "out")}{ExportFormat.ExtensionOf(container)}");
+        var jpeg = cover ? Run(FfmpegTools.Ffmpeg!, "-v", "error", "-f", "lavfi", "-i", "color=red:s=192x108", "-frames:v", "1", "-c:v", "mjpeg", "-f", "mjpeg", "-") : null;
         var output = Output(320, 180, FrameRate.Ntsc30, 60);
         var encoderImpl = new FfmpegExportEncoder(FfmpegTools.FfmpegLocator, NullLogger<FfmpegExportEncoder>.Instance, new Fixed(available));
-        await using (var encoding = await encoderImpl.StartAsync(output, settings, path))
+        await using (var encoding = await encoderImpl.StartAsync(output, settings, path, jpeg, CancellationToken.None))
         {
             Assert.Equal(encoder == ExportVideoEncoder.Nvenc, encoding.IsHardware);
             Assert.Null(encoding.FallbackReason);
@@ -131,7 +151,17 @@ public sealed class CodecExportEncoderTests : IDisposable
             await encoding.CompleteAsync();
         }
 
-        var video = Stream(path, "video");
+        var videos = Probe(path, "-show_streams").GetProperty("streams").EnumerateArray().Where(s => s.Str("codec_type") == "video").ToList();
+        var video = videos[0];
+        Assert.Equal(cover && container == ExportContainer.Mp4 ? 2 : 1, videos.Count);
+        if (videos.Count == 2)
+        {
+            Assert.Equal(("mjpeg", "1"), (videos[1].Str("codec_name"), videos[1].GetProperty("disposition").Str("attached_pic")));
+            Assert.Equal(jpeg, Run(FfmpegTools.Ffmpeg!, "-v", "error", "-i", path, "-map", "0:v:1", "-c", "copy", "-f", "mjpeg", "-"));
+            // Added to a project again, the file is its video, not its cover.
+            var media = (await FfmpegTools.Analysis().AnalyzeAsync(path)).Metadata!;
+            Assert.Equal((320, 180, FrameRate.Ntsc30), (media.Width, media.Height, media.FrameRate));
+        }
         _log.WriteLine($"{codec} {encoder} {container}: {video}");
         var name = codec switch { ExportVideoCodec.Hevc => "hevc", ExportVideoCodec.Av1 => "av1", _ => "h264" };
         Assert.Equal((name, "320", "180", "30000/1001", "yuv420p", "tv", "bt709", "bt709", "bt709"),

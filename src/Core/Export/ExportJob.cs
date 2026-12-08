@@ -49,6 +49,9 @@ public sealed class ExportJob
     public string OutputPath { get; }
 
     public ExportOutput Output { get; }
+
+    /// <summary>D088 §4: the cover put inside the file (MP4 only: the others' players show none); null: none.</summary>
+    public byte[]? CoverJpeg { get; init; }
 }
 
 public enum ExportStage

@@ -619,6 +619,19 @@ internal sealed class TemplateClipDto : ClipDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public OverlayCorner? PlateCorner { get; set; }
 
+    /// <summary>Format v32 (D088 §3): the plate's and the heart rate's shifts; written only when not zero.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? PlateOffsetX { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? PlateOffsetY { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? HeartOffsetX { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? HeartOffsetY { get; set; }
+
     /// <summary>Format v16 (D055 §5): a «Боулдер»'s heart rate shown or not and its heart's colour (with its look and
     /// corner above); written (and required) only on it.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -714,6 +727,14 @@ internal sealed class TextBackgroundDto
     public bool? Enabled { get; set; }
     public string? ColorHex { get; set; }
     public double? Opacity { get; set; }
+
+    /// <summary>Format v32 (D088): «Скругление»; absent — the default.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? Corner { get; set; }
+
+    /// <summary>Format v32 (D088): «По строкам»; absent — off.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? PerLine { get; set; }
 }
 
 /// <summary>Format v7: an appearance / disappearance motion; its duration is the clip's fade.</summary>

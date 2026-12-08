@@ -25,7 +25,13 @@ public enum ExportOutcomeKind
 }
 
 public sealed record ExportOutcome(ExportOutcomeKind Kind, string Message, string? OutputPath = null, ExportFailure? Failure = null,
-    TimeSpan? Elapsed = null);
+    TimeSpan? Elapsed = null)
+{
+    /// <summary>D088 §4: what did not work beside the finished video (the .srt, the cover); null: nothing.</summary>
+    public string? Note { get; init; }
+
+    internal ExportOutcome WithNote(string note) => this with { Message = Message + "\n" + note, Note = Note is null ? note : Note + "\n" + note };
+}
 
 /// <summary>
 /// The UI side of an export (Phase 8 Step 7, D023), in the style of <see cref="ProjectFileWorkflow"/>:
@@ -246,7 +252,7 @@ public sealed class ExportWorkflow
 
         // 2. The output file: the export dialog (folder, name, the output's line, the YouTube timestamps), or without one the
         //    save-file picker alone.
-        var chosen = await ChooseOutputAsync(project, range);
+        var chosen = await ChooseOutputAsync(project, range, environment);
         if (chosen is null)
             return new ExportOutcome(ExportOutcomeKind.NotStarted, Strings.Export_NoOutputFile);
         var outputPath = chosen.OutputPath;
@@ -274,6 +280,14 @@ public sealed class ExportWorkflow
         var subtitlesPath = Path.ChangeExtension(job.OutputPath, ".srt");
         if (subtitles.Length > 0 && File.Exists(subtitlesPath) && !await ConfirmReplaceAsync(subtitlesPath))
             return Report(new ExportOutcome(ExportOutcomeKind.NotStarted, Strings.Export_Cancelled));
+
+        // D088 §4: the cover exactly as the dialog showed it — beside the video, and inside an MP4. Its failure never stops the export.
+        var cover = chosen.Cover;
+        var coverPath = CoverPath(job.OutputPath, project);
+        if (cover is not null && File.Exists(coverPath) && !await ConfirmReplaceAsync(coverPath))
+            return Report(new ExportOutcome(ExportOutcomeKind.NotStarted, Strings.Export_Cancelled));
+        if (cover is not null && job.Encoding.Container == Core.Entities.ExportContainer.Mp4)
+            job = new ExportJob(job.Snapshot, job.OutputPath, job.Encoding, job.Range) { CoverJpeg = cover };
 
         // 4. The export — in the background; the job is the project as it is now (D060 §2).
         var snapshotText = string.Format(Strings.Export_SnapshotLine, project.Name, DateTime.Now.ToString("HH:mm:ss"),
@@ -303,7 +317,20 @@ public sealed class ExportWorkflow
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 _logger.LogWarning(ex, "The subtitles {Path} were not written.", subtitlesPath);
-                outcome = outcome with { Message = outcome.Message + "\n" + string.Format(Strings.Subtitles_SaveFailed, ex.Message) };
+                outcome = outcome.WithNote(string.Format(Strings.Subtitles_SaveFailed, ex.Message));
+            }
+        }
+        if (outcome.Kind == ExportOutcomeKind.Succeeded && chosen.SaveCover)
+        {
+            try
+            {
+                if (cover is null) outcome = outcome.WithNote(Strings.Export_CoverNotDrawn);
+                else await File.WriteAllBytesAsync(coverPath, cover);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _logger.LogWarning(ex, "The cover {Path} was not written.", coverPath);
+                outcome = outcome.WithNote(string.Format(Strings.Export_CoverSaveFailed, ex.Message));
             }
         }
         if (outcome.Kind == ExportOutcomeKind.Succeeded)
@@ -440,7 +467,7 @@ public sealed class ExportWorkflow
         return Core.Music.MusicCredits.Text(tracks, Strings.Music_CreditsHeader);
     }
 
-    private async Task<ExportDialogResult?> ChooseOutputAsync(Core.Entities.Project project, ExportRange? range)
+    private async Task<ExportDialogResult?> ChooseOutputAsync(Core.Entities.Project project, ExportRange? range, ExportPreflightEnvironment environment)
     {
         var request = OutputRequest(project, DateTime.Now);
         if (_exportDialog is null)
@@ -457,15 +484,57 @@ public sealed class ExportWorkflow
                 StartFolder = string.IsNullOrWhiteSpace(folder) ? request.StartFolder : folder,
                 SuggestedFileName = string.IsNullOrWhiteSpace(name) ? request.SuggestedFileName : name
             }), project.Settings.Export, await EncoderAvailability.GetAsync(_encoders), _settings,
-            musicCredits: MusicCredits(project, range, _music));
+            musicCredits: MusicCredits(project, range, _music), cover: CoverOf(project, environment, range));
         try
         {
             return await _exportDialog.ShowAsync(dialog);
         }
         finally
         {
+            dialog.CancelCover();
             dialog.Settings.Detach();   // however the window closed (the title bar's ✕ too)
         }
+    }
+
+    /// <summary>D088 §4: the timeline's playhead (set by the main window) and the JPEG encoder (the app's); without either no
+    /// cover is offered.</summary>
+    public Func<MediaTime>? Playhead { get; set; }
+
+    public IJpegEncoder? CoverEncoder { get; set; }
+
+    /// <summary><c>video.jpg</c> beside the video; <c>video-cover.jpg</c> when that is a file of the project, which is never replaced.</summary>
+    private static string CoverPath(string video, Core.Entities.Project project)
+    {
+        var path = Path.ChangeExtension(video, null);
+        while (project.MediaAssets.Any(a => string.Equals(Path.GetFullPath(a.FilePath), path + ExportCover.Extension, StringComparison.OrdinalIgnoreCase)))
+            path += "-cover";
+        return path + ExportCover.Extension;
+    }
+
+    /// <summary>The cover the dialog offers: the frame at the playhead (the last one when the playhead is past the end), drawn
+    /// from the whole sequence as the export draws it — with an In / Out range it may lie outside the range.</summary>
+    private ExportCoverSource? CoverOf(Core.Entities.Project project, ExportPreflightEnvironment environment, ExportRange? range)
+    {
+        if (Playhead is null || CoverEncoder is not { } encoder) return null;
+        // Any usable path: the job is only drawn from.
+        var path = Path.Combine(Path.GetTempPath(), "cover" + ExportFormat.ExtensionOf(project.Settings.Export.Container));
+        // A file missing outside the In / Out range does not stop that export: its cover is offered too.
+        if ((ExportPreflight.Check(project, path, environment, null).Job ?? ExportPreflight.Check(project, path, environment, range).Job) is not { } job) return null;
+        var rate = job.Snapshot.FrameRate;
+        var frame = Math.Clamp(Playhead().ToFrameFloor(rate), 0, Math.Max(0, job.Snapshot.Duration.ToFrameCeiling(rate) - 1));
+        return new ExportCoverSource(TimeFormat.ToTimecode(MediaTime.FromFrame(frame, rate), rate), async ct =>
+        {
+            try
+            {
+                var drawn = await _export.RenderFrameAsync(job, frame, ExportCover.SizeFor(job.Snapshot.Canvas), ct);
+                return await Task.Run(() => ExportCover.Jpeg(drawn, encoder), ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogWarning(ex, "The cover at frame {Frame} could not be drawn.", frame);
+                throw;
+            }
+        });
     }
 
     /// <summary>D067 §4: the name an export suggests — the local date and time it is chosen at, <c>yyyyMMdd_HHmm</c>.</summary>
@@ -577,6 +646,7 @@ public sealed class ExportWorkflow
                 var finished = outcome.Elapsed is { } took
                     ? string.Format(Strings.Export_FinishedIn, Duration(took), outcome.OutputPath)
                     : string.Format(Strings.Export_Finished, outcome.OutputPath);
+                if (outcome.Note is { } note) finished += "\n\n" + note;
                 var shown = await _dialogs.AskAsync(new DialogRequest
                 {
                     Title = Strings.Export_FinishedTitle, Message = finished, Buttons = new[] { Strings.Export_ShowInFolder, Strings.Common_OK }

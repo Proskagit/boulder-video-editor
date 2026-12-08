@@ -18,6 +18,9 @@ namespace AiVideoEditor.Core.Composition;
 /// side margin (D063 amendment 1 — a plate bottom left and the heart rate bottom right on one line). When the route
 /// plate is in the same corner, the heart rate is beside it nearer the canvas centre — above the plate in a bottom corner,
 /// below it in a top one, aligned with the plate's outer edge — so it never covers the plate or its text.</item>
+/// <item><b>The shifts</b> (D088 §3): each moves from its corner by shares of the canvas's width and height, in whole pixels,
+/// and stays inside the picture. A heart rate beside a plate moves with the plate, then by its own shift; with no room on its
+/// side of the plate it stands on the other one. Without a shift everything is exactly where it was.</item>
 /// </list>
 /// </summary>
 public static class CornerOverlayLayout
@@ -81,19 +84,41 @@ public static class CornerOverlayLayout
     /// The heart rate's block of <paramref name="width"/> × <paramref name="height"/> canvas pixels (top-left) in
     /// <paramref name="corner"/>; with <paramref name="plateCorner"/> the same corner, beside the route plate nearer the centre.
     /// </summary>
-    public static RectD HeartRate(FrameSize canvas, OverlayCorner corner, double width, double height, OverlayCorner? plateCorner)
+    /// <param name="plateOffset">D088 §3: the plate's shift (used beside it).</param>
+    /// <param name="offset">D088 §3: the heart rate's own shift.</param>
+    public static RectD HeartRate(FrameSize canvas, OverlayCorner corner, double width, double height, OverlayCorner? plateCorner,
+        PointD plateOffset = default, PointD offset = default)
     {
         if (plateCorner == corner)
         {
             var (outerX, top, plateHeight) = PlateRow(canvas, corner);
             var gap = StackGapUnits * Unit(canvas);
             var x = IsLeft(corner) ? outerX : outerX - width;
-            var y = IsTop(corner) ? top + plateHeight + gap : top - gap - height;
-            return new RectD(x, y, width, height);
+            if (plateOffset != default)
+            {
+                var plate = Shift(canvas, new RectD(x, top, width, plateHeight), plateOffset);
+                (x, top) = (plate.X, plate.Y);
+            }
+            var (above, below) = (top - gap - height, top + plateHeight + gap);
+            var y = IsTop(corner)
+                ? plateOffset != default && below + height > canvas.Height ? above : below
+                : plateOffset != default && above < 0 ? below : above;
+            return Shift(canvas, new RectD(x, y, width, height), offset);
         }
         // D063 amendment 1: in another corner on the plate's line — centred on the row a plate has in this corner, at the
         // plate's side margin — so a plate bottom left and the heart rate bottom right stand on one line.
         var (x0, rowTop, rowHeight) = PlateRow(canvas, corner);
-        return new RectD(IsLeft(corner) ? x0 : x0 - width, rowTop + rowHeight / 2 - height / 2, width, height);
+        return Shift(canvas, new RectD(IsLeft(corner) ? x0 : x0 - width, rowTop + rowHeight / 2 - height / 2, width, height), offset);
     }
+
+    /// <summary>D088 §3: <paramref name="block"/> moved by <paramref name="offset"/> (shares of the canvas's width and height, whole
+    /// pixels) and kept inside the picture along the moved axis; no shift leaves it as it is.</summary>
+    public static RectD Shift(FrameSize canvas, RectD block, PointD offset) => block with
+    {
+        X = Moved(block.X, offset.X, canvas.Width, block.Width),
+        Y = Moved(block.Y, offset.Y, canvas.Height, block.Height)
+    };
+
+    private static double Moved(double start, double share, double canvas, double size) =>
+        share == 0 ? start : Math.Clamp(start + Math.Round(share * canvas), 0, Math.Max(0, canvas - size));
 }

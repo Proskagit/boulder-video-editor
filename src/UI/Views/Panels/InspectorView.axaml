@@ -637,6 +637,23 @@
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
                   </Grid>
+                  <!-- D088 §3: the plate's shift from its corner, % of the canvas. -->
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <controls:ScrubLabel Text="{x:Static l:Strings.Inspector_ShiftX}" Classes="label" Target="{Binding #PlateOffsetXBox}" StepPerPixel="0.1"
+                                         ToolTip.Tip="{x:Static l:Strings.Inspector_ShiftXTip}"/>
+                    <controls:CommitNumericUpDown Classes="wide" x:Name="PlateOffsetXBox" Value="{Binding PlateOffsetX, Mode=TwoWay}" Increment="1"
+                                                  Minimum="{Binding MinTemplateOffset}" Maximum="{Binding MaxTemplateOffset}" FormatString="0.##"
+                                                  ToolTip.Tip="{x:Static l:Strings.Inspector_ShiftXTip}"/>
+                    <TextBlock Text="%" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <controls:ScrubLabel Text="{x:Static l:Strings.Inspector_ShiftY}" Classes="label" Target="{Binding #PlateOffsetYBox}" StepPerPixel="0.1"
+                                         ToolTip.Tip="{x:Static l:Strings.Inspector_ShiftYTip}"/>
+                    <controls:CommitNumericUpDown Classes="wide" x:Name="PlateOffsetYBox" Value="{Binding PlateOffsetY, Mode=TwoWay}" Increment="1"
+                                                  Minimum="{Binding MinTemplateOffset}" Maximum="{Binding MaxTemplateOffset}" FormatString="0.##"
+                                                  ToolTip.Tip="{x:Static l:Strings.Inspector_ShiftYTip}"/>
+                    <TextBlock Text="%" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                  </StackPanel>
                   <!-- D055 §5: the area's own heart rate — shown or not; its look, corner and colour below. -->
                   <CheckBox x:Name="TemplateShowHeartRateBox" Content="{x:Static l:Strings.Inspector_AreaShowHeartRate}"
                             IsChecked="{Binding TemplateShowHeartRate, Mode=TwoWay}" ToolTip.Tip="{x:Static l:Strings.Inspector_AreaShowHeartRateTip}"/>
@@ -722,6 +739,22 @@
                     </ItemsControl>
                   </Grid>
                   <StackPanel Orientation="Horizontal" Spacing="8">
+                    <controls:ScrubLabel Text="{x:Static l:Strings.Inspector_ShiftX}" Classes="label" Target="{Binding #HeartOffsetXBox}" StepPerPixel="0.1"
+                                         ToolTip.Tip="{x:Static l:Strings.Inspector_ShiftXTip}"/>
+                    <controls:CommitNumericUpDown Classes="wide" x:Name="HeartOffsetXBox" Value="{Binding HeartOffsetX, Mode=TwoWay}" Increment="1"
+                                                  Minimum="{Binding MinTemplateOffset}" Maximum="{Binding MaxTemplateOffset}" FormatString="0.##"
+                                                  ToolTip.Tip="{x:Static l:Strings.Inspector_ShiftXTip}"/>
+                    <TextBlock Text="%" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <controls:ScrubLabel Text="{x:Static l:Strings.Inspector_ShiftY}" Classes="label" Target="{Binding #HeartOffsetYBox}" StepPerPixel="0.1"
+                                         ToolTip.Tip="{x:Static l:Strings.Inspector_ShiftYTip}"/>
+                    <controls:CommitNumericUpDown Classes="wide" x:Name="HeartOffsetYBox" Value="{Binding HeartOffsetY, Mode=TwoWay}" Increment="1"
+                                                  Minimum="{Binding MinTemplateOffset}" Maximum="{Binding MaxTemplateOffset}" FormatString="0.##"
+                                                  ToolTip.Tip="{x:Static l:Strings.Inspector_ShiftYTip}"/>
+                    <TextBlock Text="%" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="8">
                     <TextBlock Text="{x:Static l:Strings.Inspector_HeartRateColour}" Classes="label"/>
                     <Border Width="22" Height="22" CornerRadius="2" BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1"
                             Background="{Binding TemplateHeartHex}" VerticalAlignment="Center"/>
@@ -739,6 +772,8 @@
                   </ItemsControl>
                   <TextBlock x:Name="HeartRateHint" Text="{Binding HeartRateHint}" FontSize="{DynamicResource FontSizeCaption}" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
                 </StackPanel>
+                <Button x:Name="CopyPlacesButton" Content="{x:Static l:Strings.Inspector_CopyPlaces}" IsVisible="{Binding ShowsTemplateBoulder}"
+                        Command="{Binding CopyPlacesToAllCommand}" ToolTip.Tip="{x:Static l:Strings.Inspector_CopyPlacesTip}"/>
               </StackPanel>
             </controls:InspectorSection>
             </Panel>
@@ -879,6 +914,22 @@
                       <TextBlock Text="%" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
                     </StackPanel>
                   </Grid>
+                  <!-- D088 §2: «Скругление» and «По строкам». -->
+                  <Grid ColumnDefinitions="Auto,Auto,Auto">
+                    <TextBlock Grid.Column="0" Text="{x:Static l:Strings.Inspector_BackgroundCorner}" Classes="label"/>
+                    <Slider Grid.Column="1" x:Name="BackgroundCornerSlider" Classes="inline" TickFrequency="5" Focusable="False" Minimum="0"
+                          Maximum="{Binding MaxBackgroundCornerPercent, Converter={x:Static common:DecimalDouble.Instance}}"
+                          Value="{Binding BackgroundCornerPercent, Mode=TwoWay, Converter={x:Static common:DecimalDouble.Instance}}"
+                          ToolTip.Tip="{x:Static l:Strings.Inspector_BackgroundCornerTip}"/>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
+                      <controls:CommitNumericUpDown x:Name="BackgroundCornerBox" Value="{Binding BackgroundCornerPercent, Mode=TwoWay}" Increment="1"
+                                   Minimum="0" Maximum="{Binding MaxBackgroundCornerPercent}"
+                                   FormatString="0.####" ToolTip.Tip="{x:Static l:Strings.Inspector_BackgroundCornerTip}"/>
+                      <TextBlock Text="%" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </Grid>
+                  <CheckBox x:Name="BackgroundPerLineToggle" IsChecked="{Binding IsBackgroundPerLine, Mode=TwoWay}" Margin="128,0,0,0"
+                            Content="{x:Static l:Strings.Inspector_BackgroundPerLine}" ToolTip.Tip="{x:Static l:Strings.Inspector_BackgroundPerLineTip}"/>
                 </StackPanel>
                 <!-- D075 amendment 1: «Тень» — on / off, its colour, opacity, softness and offset. -->
                 <StackPanel x:Name="ShadowPanel" Spacing="6">

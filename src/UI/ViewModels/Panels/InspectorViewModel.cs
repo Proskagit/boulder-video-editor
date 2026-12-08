@@ -789,9 +789,12 @@ public sealed partial class InspectorViewModel : ViewModelBase
         {
             var values = (VolumePercent, PositionX, PositionY, ScalePercent, Rotation, OpacityPercent, CropLeftPercent, CropTopPercent,
                 CropRightPercent, CropBottomPercent, SpeedValue, FontSize, FadeInFrames, FadeOutFrames, DissolveFrames);
-            var style = (AppearSeconds, DisappearSeconds, OutlineThicknessPercent, BackgroundOpacityPercent, TransitionSeconds);
-            (AppearSeconds, DisappearSeconds, OutlineThicknessPercent, BackgroundOpacityPercent, TransitionSeconds) = (null, null, null, null, null);
-            (AppearSeconds, DisappearSeconds, OutlineThicknessPercent, BackgroundOpacityPercent, TransitionSeconds) = style;
+            var style = (AppearSeconds, DisappearSeconds, OutlineThicknessPercent, BackgroundOpacityPercent, TransitionSeconds, BackgroundCornerPercent);
+            (AppearSeconds, DisappearSeconds, OutlineThicknessPercent, BackgroundOpacityPercent, TransitionSeconds, BackgroundCornerPercent) = (null, null, null, null, null, null);
+            (AppearSeconds, DisappearSeconds, OutlineThicknessPercent, BackgroundOpacityPercent, TransitionSeconds, BackgroundCornerPercent) = style;
+            var shifts = (PlateOffsetX, PlateOffsetY, HeartOffsetX, HeartOffsetY);
+            (PlateOffsetX, PlateOffsetY, HeartOffsetX, HeartOffsetY) = (null, null, null, null);
+            (PlateOffsetX, PlateOffsetY, HeartOffsetX, HeartOffsetY) = shifts;
             (VolumePercent, PositionX, PositionY, ScalePercent, Rotation, OpacityPercent, CropLeftPercent, CropTopPercent) =
                 (null, null, null, null, null, null, null, null);
             (CropRightPercent, CropBottomPercent, SpeedValue, FontSize, FadeInFrames, FadeOutFrames, DissolveFrames) =

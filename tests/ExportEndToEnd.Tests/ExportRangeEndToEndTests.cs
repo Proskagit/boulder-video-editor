@@ -62,6 +62,10 @@ public sealed class ExportRangeEndToEndTests
         for (var m = 0; m < part.Canvases.Count; m++)
             Assert.True(part.Canvases[m].AsSpan().SequenceEqual(whole.Canvases[33 + m]), $"range frame {m} ≠ timeline frame {33 + m}");
 
+        // D088 §4: the cover's frame is the export's own canvas of that timeline frame, whatever the job's range.
+        foreach (var job in new[] { whole.Job, part.Job })
+            Assert.True((await Service(EncoderHarness.Encoder()).RenderFrameAsync(job, 60, job.Snapshot.Canvas)).Pixels.AsSpan().SequenceEqual(whole.Canvases[60]));
+
         var firstSample = (int)part.Output.FirstSample;
         Assert.Equal(AudioTiming.CeilingSample(p.F(33)), firstSample);
         Assert.Equal(AudioTiming.CeilingSample(p.F(71)) - firstSample, part.Output.AudioSampleCount);

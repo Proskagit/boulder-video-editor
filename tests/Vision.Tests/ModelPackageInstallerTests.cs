@@ -79,6 +79,28 @@ public sealed class ModelPackageInstallerTests : IDisposable
         Assert.True(reports.Select(r => r.DoneBytes).SequenceEqual(reports.Select(r => r.DoneBytes).Order()));   // never goes back
     }
 
+    /// <summary>D088 §1: what is missing and its own size; partial only when something is in place. Every catalogue folder
+    /// has a name of its own in the offer.</summary>
+    [Fact]
+    public async Task The_check_tells_a_part_missing_from_everything_missing()
+    {
+        var installer = Installer();
+        var empty = installer.Check(_models);
+        Assert.False(empty.IsPartial);
+        Assert.Equal(installer.TotalBytes, empty.MissingBytes);
+        Assert.Equal(new[] { "hold", "people" }, empty.MissingFolders);
+
+        await installer.InstallAsync(_package, _models, null, CancellationToken.None);
+        Assert.False(installer.Check(_models).IsPartial);
+        File.Delete(Target("people", "detector.onnx"));
+        var part = installer.Check(_models);
+        Assert.True(part.IsPartial);
+        Assert.Equal(2_500_000, part.MissingBytes);
+        Assert.Equal(new[] { "people" }, part.MissingFolders);
+
+        Assert.Equal(new[] { "sam2.1-large", "people-v2", "audio-v1", "scene-v1" }, ModelCatalog.Folders.Select(f => f.Folder));
+    }
+
     [Fact]
     public async Task A_second_installation_keeps_the_correct_files_and_replaces_a_damaged_one()
     {

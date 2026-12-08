@@ -681,6 +681,18 @@ The file is replaced only when the export succeeds.</value>
   <data name="Inspector_Background" xml:space="preserve">
     <value>Background</value>
   </data>
+  <data name="Inspector_BackgroundCorner" xml:space="preserve">
+    <value>Rounding</value>
+  </data>
+  <data name="Inspector_BackgroundCornerTip" xml:space="preserve">
+    <value>The rounding of the background's corners, % of the font size</value>
+  </data>
+  <data name="Inspector_BackgroundPerLine" xml:space="preserve">
+    <value>Along the lines</value>
+  </data>
+  <data name="Inspector_BackgroundPerLineTip" xml:space="preserve">
+    <value>The background follows the width of each line instead of one rectangle</value>
+  </data>
   <data name="Inspector_BackgroundOpacity" xml:space="preserve">
     <value>Opacity</value>
   </data>
@@ -3406,6 +3418,30 @@ If you don't save, your changes will be lost.</value>
   <data name="Inspector_FollowOffsetTip" xml:space="preserve">
     <value>Where the climber stands in the frame on the followed part under the playhead, in pixels from the centre (+X right, +Y down). Or drag the frame in the Preview.</value>
   </data>
+  <data name="Inspector_ShiftX" xml:space="preserve">
+    <value>Shift X</value>
+  </data>
+  <data name="Inspector_ShiftY" xml:space="preserve">
+    <value>Shift Y</value>
+  </data>
+  <data name="Inspector_ShiftXTip" xml:space="preserve">
+    <value>The shift from the corner, % of the picture's width: + to the right, − to the left. A click on a corner puts it back to 0</value>
+  </data>
+  <data name="Inspector_ShiftYTip" xml:space="preserve">
+    <value>The shift from the corner, % of the picture's height: + down, − up. A click on a corner puts it back to 0</value>
+  </data>
+  <data name="Inspector_CopyPlaces" xml:space="preserve">
+    <value>Place — for all</value>
+  </data>
+  <data name="Inspector_CopyPlacesTip" xml:space="preserve">
+    <value>The corners and shifts of this plate and heart rate for every «Boulder» of the project (one Undo)</value>
+  </data>
+  <data name="Inspector_PlacesCopied" xml:space="preserve">
+    <value>The place was copied to «Boulder» templates: {0}.</value>
+  </data>
+  <data name="Inspector_PlacesNoOthers" xml:space="preserve">
+    <value>There are no other «Boulder» templates on unlocked tracks.</value>
+  </data>
   <data name="Inspector_PlateCorner" xml:space="preserve">
     <value>Plate corner</value>
   </data>
@@ -3975,6 +4011,33 @@ Install them now from the ai-models folder of this portable version? About {0} G
 
 Everything else works without the models. They can also be installed later: «Settings…» → «AI models».</value>
   </data>
+  <data name="ModelSetup_OfferPartMessage" xml:space="preserve">
+    <value>Some AI models are missing; the others are in place. Missing:
+
+{0}
+
+Add them now from the ai-models folder of this portable version? Only what is missing, {1}, will be copied to {2}; the installed files are just checked. The installation runs in the background — the editor stays usable. Nothing is downloaded from the internet.
+
+They can also be added later: «Settings…» → «AI models».</value>
+  </data>
+  <data name="ModelSetup_NameHolds" xml:space="preserve">
+    <value>hold markup</value>
+  </data>
+  <data name="ModelSetup_NamePeople" xml:space="preserve">
+    <value>following the climber (Follow) and hiding the outlines behind people</value>
+  </data>
+  <data name="ModelSetup_NameAudio" xml:space="preserve">
+    <value>voice enhancement and ducking the music under speech</value>
+  </data>
+  <data name="ModelSetup_NameScenes" xml:space="preserve">
+    <value>choosing music by what the video shows</value>
+  </data>
+  <data name="ModelSetup_Megabytes" xml:space="preserve">
+    <value>{0} MB</value>
+  </data>
+  <data name="ModelSetup_Gigabytes" xml:space="preserve">
+    <value>{0} GB</value>
+  </data>
   <data name="ModelSetup_Install" xml:space="preserve">
     <value>Install</value>
   </data>
@@ -4027,7 +4090,7 @@ Everything else works without the models. They can also be installed later: «Se
     <value>Every model is in place (about {0} GB).</value>
   </data>
   <data name="AppSettings_ModelsMissing" xml:space="preserve">
-    <value>Model files missing: {0}. The features that need them say so.</value>
+    <value>Model files missing: {0} ({1}). The features that need them say so.</value>
   </data>
   <data name="AppSettings_ModelsChecking" xml:space="preserve">
     <value>Checking…</value>
@@ -4939,6 +5002,24 @@ Everything else works without the models. They can also be installed later: «Se
   </data>
   <data name="Music_Failed" xml:space="preserve">
     <value>The music could not be suggested (see the log).</value>
+  </data>
+  <data name="ExportDialog_Cover" xml:space="preserve">
+    <value>Cover — the frame at the playhead ({0})</value>
+  </data>
+  <data name="ExportDialog_CoverTip" xml:space="preserve">
+    <value>The frame is saved as a JPG beside the video (up to 2 MB, as YouTube asks); in an MP4 it is also the cover inside the file. For another frame, move the playhead and open the export again</value>
+  </data>
+  <data name="ExportDialog_CoverDrawing" xml:space="preserve">
+    <value>Drawing the cover…</value>
+  </data>
+  <data name="ExportDialog_CoverFailed" xml:space="preserve">
+    <value>The cover could not be drawn: {0}</value>
+  </data>
+  <data name="Export_CoverNotDrawn" xml:space="preserve">
+    <value>The cover was not saved: its frame could not be drawn.</value>
+  </data>
+  <data name="Export_CoverSaveFailed" xml:space="preserve">
+    <value>The cover was not saved: {0}</value>
   </data>
   <data name="ExportDialog_Subtitles" xml:space="preserve">
     <value>Subtitles as an .srt file beside the video</value>

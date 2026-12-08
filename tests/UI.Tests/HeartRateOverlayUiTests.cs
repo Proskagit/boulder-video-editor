@@ -145,6 +145,43 @@ public sealed class HeartRateOverlayUiTests : IAsyncLifetime
         Assert.Equal(HeartRateLook.Plate, overlay.Look);
     }
 
+    /// <summary>D088 §3: the shifts merge per axis, a corner's click puts them back; «Положение — всем» is one undo step and
+    /// leaves the locked tracks' plates.</summary>
+    [Fact]
+    public void The_shifts_are_edited_and_copied_to_every_boulder()
+    {
+        TemplateClip Plate(int second, int track)
+        {
+            var clip = new TemplateClip { Kind = TemplateKind.Boulder, Route = second.ToString(), TimelineStart = MediaTime.FromSeconds(second), Duration = MediaTime.FromSeconds(1) };
+            _projects.Current.Timeline.VideoTracks[track].Clips.Add(clip);
+            return clip;
+        }
+        _projects.Current.Timeline.VideoTracks.Add(new Track { Type = TrackType.Video, Name = "V3", Order = 2, IsLocked = true });
+        var (first, second, locked) = (Plate(1, 1), Plate(3, 1), Plate(5, 2));
+        _inspector.ShowClip(new TimelineClipSelection(first, "Боулдер", null, Rate));
+
+        _inspector.PlateOffsetX = 5m;
+        _inspector.PlateOffsetX = 7.5m;
+        _inspector.PlateOffsetY = -10m;
+        _inspector.HeartOffsetY = -3m;
+        Assert.Equal((0.075, -0.1, -0.03), (first.PlateOffset.X, first.PlateOffset.Y, first.HeartOffset.Y));
+
+        _inspector.CopyPlacesToAllCommand.Execute(null);
+        Assert.Equal((first.PlateOffset, first.HeartOffset, "3"), (second.PlateOffset, second.HeartOffset, second.Route));
+        Assert.Equal(default, locked.PlateOffset);
+        Assert.Equal(string.Format(Strings.Inspector_PlacesCopied, 1), _status.Message);
+        _undo.Undo();
+        Assert.Equal(default, second.PlateOffset);
+        Assert.Equal(0.075, first.PlateOffset.X);
+        _undo.Undo();                                                          // the heart rate's
+        _undo.Undo();                                                          // the plate's Y
+        Assert.Equal((0.075, 0.0), (first.PlateOffset.X, first.PlateOffset.Y));
+        _undo.Redo();
+
+        _inspector.SetPlateCornerCommand.Execute(OverlayCorner.TopRight);
+        Assert.Equal((OverlayCorner.TopRight, default), (first.PlateCorner, first.PlateOffset));
+    }
+
     [Fact]
     public void The_hint_names_the_project_s_reason_for_no_value()
     {

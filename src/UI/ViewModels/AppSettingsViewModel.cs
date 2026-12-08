@@ -104,7 +104,7 @@ public sealed partial class AppSettingsViewModel : ViewModelBase
     {
         null => Strings.AppSettings_ModelsChecking,
         { IsComplete: true } => string.Format(Strings.AppSettings_ModelsComplete, Models.TotalGigabytes),
-        var state => string.Format(Strings.AppSettings_ModelsMissing, state.MissingFiles.Count)
+        var state => string.Format(Strings.AppSettings_ModelsMissing, state.MissingFiles.Count, AiVideoEditor.UI.Services.ModelSetupService.SizeText(state.MissingBytes))
     };
 
     /// <summary>The running installation's percent, for the section.</summary>

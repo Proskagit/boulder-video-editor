@@ -691,6 +691,9 @@
   <data name="Prop_BackgroundOpacity" xml:space="preserve">
     <value>The background's opacity must be from {0} to {1}.</value>
   </data>
+  <data name="Prop_BackgroundCorner" xml:space="preserve">
+    <value>The background's corner rounding must be from {0} to {1}.</value>
+  </data>
   <data name="Prop_ColorFormat" xml:space="preserve">
     <value>Color must be written as #RRGGBB.</value>
   </data>
@@ -1155,6 +1158,9 @@
   </data>
   <data name="Template_FieldLength" xml:space="preserve">
     <value>A template field can hold at most {0} characters.</value>
+  </data>
+  <data name="Template_OffsetRange" xml:space="preserve">
+    <value>The shift must be from −{0} % to {0} %.</value>
   </data>
   <data name="Template_OneLine" xml:space="preserve">
     <value>A template field holds one line of text.</value>

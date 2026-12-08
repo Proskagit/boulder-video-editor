@@ -200,6 +200,7 @@ public static class ServiceCollectionExtensions
         {
             var workflow = ActivatorUtilities.CreateInstance<ExportWorkflow>(sp);
             workflow.RevealFile = FileReveal.Select;                     // D068 item 13: «Показать в папке»
+            workflow.CoverEncoder = new SkiaJpegEncoder();   // D088 §4
             return workflow;
         });
         services.AddSingleton<MediaAnalysisCoordinator>();

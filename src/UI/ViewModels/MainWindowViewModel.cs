@@ -201,6 +201,7 @@ public sealed class MainWindowViewModel : ViewModelBase
         Timeline.PlayheadChanged += (_, _) => UpdatePreviewPosition();
         // D045 §17: «На указатель» sets a template's status moment from the timeline's playhead.
         Inspector.Playhead = () => Timeline.Playhead;
+        if (export is not null) export.Playhead = () => Timeline.Playhead;   // D088 §4: the cover's frame
         // Phase 35 (D050 amendment B4): the clip's training readout follows the playhead.
         Inspector.Training = training;
         Inspector.ImportTrainingCommand = Toolbar.ImportTrainingCommand;   // D068 item 14

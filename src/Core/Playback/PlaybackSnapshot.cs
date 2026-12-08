@@ -448,11 +448,11 @@ public sealed class PlaybackSnapshot
         var plates = layers.OfType<TemplateLayer>()
             .Where(l => l.Kind == TemplateKind.Boulder && (l.Span.Fields.Route.Trim().Length > 0 || l.Span.Fields.Grade.Trim().Length > 0 ||
                                                            l.Span.Fields.Status != BoulderStatus.None))
-            .Select(l => l.Span.Fields.PlateCorner).ToHashSet();
+            .GroupBy(l => l.Span.Fields.PlateCorner).ToDictionary(g => g.Key, g => g.First().Span.Fields.PlateOffset);   // the topmost plate's
         if (plates.Count == 0) return;
         for (var i = 0; i < layers.Count; i++)
-            if (layers[i] is TemplateLayer { Kind: TemplateKind.HeartRate } heart && plates.Contains(heart.Span.Fields.Corner))
-                layers[i] = heart with { PlateCorner = heart.Span.Fields.Corner };
+            if (layers[i] is TemplateLayer { Kind: TemplateKind.HeartRate } heart && plates.TryGetValue(heart.Span.Fields.Corner, out var offset))
+                layers[i] = heart with { PlateCorner = heart.Span.Fields.Corner, PlateOffset = offset };
     }
 
     /// <summary>D063: the picture's properties on the frame of <paramref name="time"/> (its keyframes evaluated there).</summary>

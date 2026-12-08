@@ -147,6 +147,9 @@ public sealed record TemplateLayer(Guid TrackId, TemplateSpan Span, TemplateCloc
     /// <summary>D063 §C: a heart-rate overlay's corner when a «Боулдер» route plate stands in it on this frame — the heart
     /// rate is then placed beside the plate; null otherwise.</summary>
     public OverlayCorner? PlateCorner { get; init; }
+
+    /// <summary>D088 §3: that plate's shift.</summary>
+    public PointD PlateOffset { get; init; }
 }
 
 /// <summary>

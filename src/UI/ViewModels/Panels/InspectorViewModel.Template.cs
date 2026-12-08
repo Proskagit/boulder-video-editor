@@ -190,10 +190,56 @@ public sealed partial class InspectorViewModel
     private void SetHeartRateLook(HeartRateLook look) => EditTemplate(p => p with { Look = look }, "Change Heart Rate Look");
 
     [RelayCommand]
-    private void SetHeartRateCorner(OverlayCorner corner) => EditTemplate(p => p with { Corner = corner }, "Move Heart Rate");
+    private void SetHeartRateCorner(OverlayCorner corner) => EditTemplate(p => p with { Corner = corner, HeartOffset = default }, "Move Heart Rate");
 
     [RelayCommand]
-    private void SetPlateCorner(OverlayCorner corner) => EditTemplate(p => p with { PlateCorner = corner }, "Move Route Plate");
+    private void SetPlateCorner(OverlayCorner corner) => EditTemplate(p => p with { PlateCorner = corner, PlateOffset = default }, "Move Route Plate");
+
+    // --- D088 §3: the shifts from the corners (% of the canvas; a corner's button puts them back to 0) ------------------
+
+    [ObservableProperty] private decimal? _plateOffsetX;
+    [ObservableProperty] private decimal? _plateOffsetY;
+    [ObservableProperty] private decimal? _heartOffsetX;
+    [ObservableProperty] private decimal? _heartOffsetY;
+
+    public decimal MinTemplateOffset => -(decimal)TemplateRules.MaxOffset * 100;
+    public decimal MaxTemplateOffset => (decimal)TemplateRules.MaxOffset * 100;
+
+    partial void OnPlateOffsetXChanged(decimal? value) => EditOffset(value, (p, v) => p with { PlateOffset = p.PlateOffset with { X = v } });
+    partial void OnPlateOffsetYChanged(decimal? value) => EditOffset(value, (p, v) => p with { PlateOffset = p.PlateOffset with { Y = v } });
+    partial void OnHeartOffsetXChanged(decimal? value) => EditOffset(value, (p, v) => p with { HeartOffset = p.HeartOffset with { X = v } });
+    partial void OnHeartOffsetYChanged(decimal? value) => EditOffset(value, (p, v) => p with { HeartOffset = p.HeartOffset with { Y = v } });
+
+    private void EditOffset(decimal? value, Func<TemplateProperties, double, TemplateProperties> change)
+    {
+        if (_syncing || value is not { } percent) return;
+        EditTemplate(p => change(p, (double)(percent / 100m)), null);
+    }
+
+    /// <summary>D088 §3: the plate's and the heart rate's corners and shifts of this «Боулдер» on every other one (those on
+    /// locked tracks stay) — one undo step.</summary>
+    [RelayCommand]
+    private void CopyPlacesToAll()
+    {
+        if (_clip is not TemplateClip { Kind: Core.Entities.TemplateKind.Boulder } source || _training is null || RejectWhileLocked()) return;
+        var from = TemplateProperties.Of(source)!.Value;
+        var others = _training.Project.Timeline.VideoTracks.Where(t => !t.IsLocked).SelectMany(t => t.Clips).OfType<TemplateClip>()
+            .Where(c => c.Kind == Core.Entities.TemplateKind.Boulder && c.Id != source.Id).ToList();
+        if (others.Count == 0)
+        {
+            _status.Report(Strings.Inspector_PlacesNoOthers);
+            return;
+        }
+        var result = _edit.EditAsOneStep("Place All Route Plates", null, () => others.Select(c => _edit.SetClipProperties(c.Id, new ClipPropertyChange
+        {
+            Template = TemplateProperties.Of(c)!.Value with
+            {
+                PlateCorner = from.PlateCorner, PlateOffset = from.PlateOffset, Corner = from.Corner, HeartOffset = from.HeartOffset
+            }
+        })).ToList());
+        if (result.Success) _status.Report(string.Format(Strings.Inspector_PlacesCopied, others.Count));
+        else _status.ReportWarning(result.Message ?? Strings.Inspector_ClipNotChanged);
+    }
 
     /// <summary>The heart-rate hint: no training, a training whose FIT is not available, or where the value comes from (the
     /// reasons it may still show nothing) — for a green route area (D055 §4) its clip's video and, without a reliable file
@@ -290,6 +336,10 @@ public sealed partial class InspectorViewModel
             foreach (var option in HeartRateLooks) option.IsSelected = option.Value == template.Look;
             foreach (var option in HeartRateCorners) option.IsSelected = option.Value == template.Corner;
             foreach (var option in PlateCorners) option.IsSelected = option.Value == template.PlateCorner;
+            PlateOffsetX = (decimal)template.PlateOffset.X * 100m;
+            PlateOffsetY = (decimal)template.PlateOffset.Y * 100m;
+            HeartOffsetX = (decimal)template.HeartOffset.X * 100m;
+            HeartOffsetY = (decimal)template.HeartOffset.Y * 100m;
             if (template.Kind is Core.Entities.TemplateKind.HeartRate or Core.Entities.TemplateKind.Boulder) RefreshHeartRateHint();
         }
         finally

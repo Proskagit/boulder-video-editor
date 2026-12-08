@@ -250,6 +250,16 @@ public static class TemplatePainter
         }
         var textWidth = parts.Sum(p => p.InkWidth) + Math.Max(0, parts.Count - 1) * gap;
         var plateWidth = edge + padX + textWidth + padX;
+        if (fields.PlateOffset != default)
+        {
+            // D088 §3: the plate with its status block (whether shown yet or not, so nothing moves when it appears) is shifted
+            // and kept inside the picture.
+            var whole = (parts.Count > 0 ? plateWidth : 0) +
+                        (fields.Status == BoulderStatus.None ? 0 : (parts.Count > 0 ? 12 * u : 0) + StatusWidth(StatusLabel(fields, u), fields, padX, height));
+            var row = CornerOverlayLayout.Shift(op.Canvas, new RectD(left ? outerX : outerX - whole, y0, whole, height), fields.PlateOffset);
+            (outerX, y0) = (left ? row.X : row.X + row.Width, row.Y);
+            centreY = y0 + height / 2;
+        }
         var plate = new Rect(left ? outerX : outerX - plateWidth, y0, plateWidth, height);
         var side = left ? -1 : 1;   // the slides come from the plate's own side of the canvas
 
@@ -272,9 +282,8 @@ public static class TemplatePainter
         if (shown <= 0) return;
         var flash = fields.Status == BoulderStatus.Flash;
         var top = fields.Status == BoulderStatus.Top;
-        var label = Lay(TemplateWords.Of(fields.Language).StatusWord(fields.Status), FontWeight.Bold, 32 * u,
-            top || flash ? Brush(TemplateRules.PlateHex) : Brushes.White);
-        var blockWidth = label.InkWidth + 2 * padX + (flash ? FlashExtra(height) : 0);
+        var label = StatusLabel(fields, u);
+        var blockWidth = StatusWidth(label, fields, padX, height);
         var blockX = left
             ? (parts.Count > 0 ? plate.Right + 12 * u : outerX)
             : (parts.Count > 0 ? plate.X - 12 * u - blockWidth : outerX - blockWidth);
@@ -289,6 +298,13 @@ public static class TemplatePainter
         context.DrawRectangle(Brush(top ? TemplateRules.TopHex : TemplateRules.AttemptHex, top ? 1 : 0.95), null, block);
         Centred(context, label.Text, label.Ink, block.Center);
     }
+
+    private static Inked StatusLabel(TemplateProperties fields, double u) =>
+        Lay(TemplateWords.Of(fields.Language).StatusWord(fields.Status), FontWeight.Bold, 32 * u,
+            fields.Status is BoulderStatus.Top or BoulderStatus.Flash ? Brush(TemplateRules.PlateHex) : Brushes.White);
+
+    private static double StatusWidth(Inked label, TemplateProperties fields, double padX, double height) =>
+        label.InkWidth + 2 * padX + (fields.Status == BoulderStatus.Flash ? FlashExtra(height) : 0);
 
     /// <summary>D073 amendment 2: the slant of the FLASH block's edges — the horizontal shift per unit of height.</summary>
     internal const double FlashSlant = 1.0 / 3;
@@ -455,7 +471,8 @@ public static class TemplatePainter
         var blockHeight = Math.Max(capHeight, heart) + 2 * padY;
 
         var plateCorner = op.Kind == TemplateKind.Boulder ? op.Fields.PlateCorner : op.PlateCorner;
-        var placed = CornerOverlayLayout.HeartRate(op.Canvas, op.Fields.Corner, blockWidth, blockHeight, plateCorner);
+        var plateOffset = op.Kind == TemplateKind.Boulder ? op.Fields.PlateOffset : op.PlateOffset;
+        var placed = CornerOverlayLayout.HeartRate(op.Canvas, op.Fields.Corner, blockWidth, blockHeight, plateCorner, plateOffset, op.Fields.HeartOffset);
         var (left, top) = (placed.X, placed.Y);
         if (plate)
             context.DrawRectangle(Brush(TemplateRules.PlateHex, 0.78), null, new Rect(left, top, blockWidth, blockHeight), 14 * u, 14 * u);

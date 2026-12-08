@@ -195,6 +195,21 @@ public sealed class TextStyleUiTests : IAsyncLifetime
         Assert.Equal("#E53935", Inspector.TextColorSwatch);
     }
 
+    /// <summary>D088 §2: «Скругление» merges, «По строкам» is one step.</summary>
+    [Fact]
+    public void The_background_rounding_merges_and_along_the_lines_is_one_step()
+    {
+        var clip = AddText();
+        Assert.Equal((12m, false), (Inspector.BackgroundCornerPercent, Inspector.IsBackgroundPerLine));
+        Inspector.BackgroundCornerPercent = 30m;
+        Inspector.BackgroundCornerPercent = 45.3m;                                    // whole percent: 45
+        Inspector.IsBackgroundPerLine = true;
+        Assert.Equal(3, UndoDepth());                                                 // add + the merged rounding + the switch
+        Assert.Equal((0.45, true), (clip.Background.Corner, clip.Background.PerLine));
+        _undo.Undo();
+        Assert.False(Inspector.IsBackgroundPerLine);
+    }
+
     [Theory]
     [InlineData("Top,Left", TextGridRow.Top, TextGridColumn.Left)]
     [InlineData("Middle,Centre", TextGridRow.Middle, TextGridColumn.Centre)]

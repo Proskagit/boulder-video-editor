@@ -74,6 +74,21 @@ public sealed partial class ModelSetupService : ObservableObject
     public string TotalGigabytes =>
         (_installer.TotalBytes / (1024.0 * 1024 * 1024)).ToString("0.0", CultureInfo.CurrentCulture);
 
+    /// <summary>D088 §1: the models that lack a file, by what they do (an unknown folder by its name), one per line.</summary>
+    public static string NamesOf(ModelInstallState state) => string.Join(Environment.NewLine, state.MissingFolders.Select(f => "• " + f switch
+    {
+        "sam2.1-large" => Strings.ModelSetup_NameHolds,
+        "people-v2" => Strings.ModelSetup_NamePeople,
+        "audio-v1" => Strings.ModelSetup_NameAudio,
+        "scene-v1" => Strings.ModelSetup_NameScenes,
+        _ => f
+    }));
+
+    /// <summary>D088 §1: a size in MB, from 1 GB on in GB.</summary>
+    public static string SizeText(long bytes) => bytes >= 1L << 30
+        ? string.Format(Strings.ModelSetup_Gigabytes, (bytes / (double)(1L << 30)).ToString("0.0", CultureInfo.CurrentCulture))
+        : string.Format(Strings.ModelSetup_Megabytes, Math.Max(1, Math.Round(bytes / (double)(1L << 20))).ToString("0", CultureInfo.CurrentCulture));
+
     /// <summary>Checks the models folder again (sizes only, off the UI thread).</summary>
     public async Task<ModelInstallState> RefreshAsync()
     {
@@ -102,7 +117,9 @@ public sealed partial class ModelSetupService : ObservableObject
         var choice = await _dialogs.AskAsync(new DialogRequest
         {
             Title = Strings.ModelSetup_OfferTitle,
-            Message = string.Format(Strings.ModelSetup_OfferMessage, TotalGigabytes, ModelsRoot),
+            Message = state.IsPartial
+                ? string.Format(Strings.ModelSetup_OfferPartMessage, NamesOf(state), SizeText(state.MissingBytes), ModelsRoot)
+                : string.Format(Strings.ModelSetup_OfferMessage, TotalGigabytes, ModelsRoot),
             Buttons = new[] { Strings.ModelSetup_Install, Strings.ModelSetup_Later }
         });
         if (choice == 0) Start();
