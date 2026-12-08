@@ -44,8 +44,8 @@ foreach ($folder in $manifest.folders) {
         }
     }
 }
-# people-v1: the people models before 1.0 (D066 §3), still in the models folder of earlier installations.
-$folders = @($manifest.folders | ForEach-Object { $_.folder }) + 'people-v1'
+# people-v1: the people models before 1.0 (D066 §3), still in the models folder of earlier installations. whisper-v1: the speech model the editor downloads itself (D087).
+$folders = @($manifest.folders | ForEach-Object { $_.folder }) + 'people-v1' + 'whisper-v1'
 $lines.Add('')
 $lines.Add('[Code]')
 $lines.Add('function ModelFolders(): TArrayOfString;')

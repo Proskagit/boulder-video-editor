@@ -8,7 +8,7 @@ namespace AiVideoEditor.Video.InProcess;
 /// decoder (taken from the pool, positioned after the last cached one). Every picture it decodes goes into the cache with its
 /// predecessor. Disposing returns the decoder to the pool.
 /// </summary>
-internal sealed class InProcessFrameStream : IVideoFrameStream
+internal sealed class InProcessFrameStream : ISkippingFrameStream
 {
     private readonly InProcessVideoDecoder _owner;
     private readonly string _key;
@@ -21,6 +21,7 @@ internal sealed class InProcessFrameStream : IVideoFrameStream
     private long? _lastPts;                  // the last picture returned (decoded or cached)
     private bool _ended;
     private int _decoded;
+    private bool _skipping;                  // D085 §9: its pictures do not follow each other: not cached
 
     public InProcessFrameStream(InProcessVideoDecoder owner, string key, string cacheKey, Func<NativeDecoder> acquire, NativeDecoder? decoder,
         TimeBase timeBase, FrameCache.Entry? cached)
@@ -103,6 +104,33 @@ internal sealed class InProcessFrameStream : IVideoFrameStream
         }
     }
 
+    public ValueTask<DecodedFrame?> ReadAtAsync(SourceSamplePoint point, MediaTime startTime, bool keyFrame, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        _skipping = true;
+        _cached = null;
+        _pushedBack = null;
+        try
+        {
+            _decoder ??= _acquire();
+            var target = InProcessVideoDecoder.TargetPts(point, startTime, _timeBase.Numerator, _timeBase.Denominator);
+            if (keyFrame)
+            {
+                _decoder.Seek(target, long.MinValue + 1);   // no frame is at or before that: the first one decoded
+                return ValueTask.FromResult(Decode());
+            }
+            var second = (long)Math.Max(1, Math.Round((double)_timeBase.Denominator / _timeBase.Numerator));
+            SeekAndReadFirst("", target, second, 10 * second);
+            var frame = _pushedBack;
+            _pushedBack = null;
+            return ValueTask.FromResult(frame);
+        }
+        catch (NativeDecoderException ex)
+        {
+            throw new VideoDecodeException(VideoDecodeError.DecoderFailed, $"The in-process decoder failed: {ex.Message}");
+        }
+    }
+
     private DecodedFrame? Decode()
     {
         var picture = _decoder!.Read();
@@ -113,7 +141,7 @@ internal sealed class InProcessFrameStream : IVideoFrameStream
         }
         var frame = new DecodedFrame(p.Width, p.Height, p.Width * DecodedFrame.BytesPerPixel, p.Pixels, new SourceTimestamp(p.Pts, _timeBase));
         // D085 §5: the start of a stream (clicks, steps, scrubbing) is kept; a long run is playing — not kept.
-        if (++_decoded <= _owner.CachedFramesPerStream) _owner.Cache.Add(_cacheKey, frame, _lastPts);
+        if (!_skipping && ++_decoded <= _owner.CachedFramesPerStream) _owner.Cache.Add(_cacheKey, frame, _lastPts);
         _lastPts = p.Pts;
         return frame;
     }

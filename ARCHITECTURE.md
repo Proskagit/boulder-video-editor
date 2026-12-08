@@ -1173,3 +1173,11 @@ Phase 17 (D032, audio editing): the links paragraph of the Timeline section, the
 the format line of the persistence section and the Project row, written and checked against the code at the Phase 17
 closeout (Step 17.9); the project counts unchanged (18: 10 `src`, 8 `tests`).
 Re-check the code before relying on details that later phases may have changed.
+
+## Subtitles (D087)
+
+`SubtitlesViewModel` (UI) → `ISpeechTranscriber` (`Media/Audio/SpeechTranscriber`: decoding to 16 kHz, the speech detector, the cache) →
+`ISpeechRecognizer` (`Vision/Speech/WhisperRecognizer`) → a child process of the same exe (`--speech-worker`, `WhisperWorker`, handled at
+the start of `Program.Main` before anything else). Pure rules in `Core/Subtitles`: `SpeechRules` (pieces, filters), `SubtitleBuilder`
+(clips → cues), `SubtitleLayout` (lines, place), `SubtitleFile` (`.srt`). The timeline changes only through
+`ITimelineEditService.SetSubtitles`.

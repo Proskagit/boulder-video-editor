@@ -27,6 +27,14 @@
     <!-- Avalonia diagnostics overlay (Ctrl+Alt+F12 at runtime); Debug builds only. -->
     <PackageReference Include="Avalonia.Diagnostics" Version="11.1.3" Condition="'$(Configuration)' == 'Debug'" />
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="8.0.0" />
+    <!-- D087 §2: whisper.cpp's native libraries (MIT) — only the win-x64 ones, for the graphics card (Vulkan) and the processor. -->
+    <PackageReference Include="Whisper.net.Runtime" Version="1.9.1" ExcludeAssets="all" GeneratePathProperty="true" />
+    <PackageReference Include="Whisper.net.Runtime.Vulkan" Version="1.9.1" ExcludeAssets="all" GeneratePathProperty="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="$(PkgWhisper_net_Runtime)\build\win-x64\*.dll" Link="runtimes\win-x64\%(Filename)%(Extension)" Visible="false" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(PkgWhisper_net_Runtime_Vulkan)\build\win-x64\*.dll" Link="runtimes\vulkan\win-x64\%(Filename)%(Extension)" Visible="false" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

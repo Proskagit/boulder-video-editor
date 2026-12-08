@@ -122,6 +122,15 @@ public sealed partial class TimelineViewModel
         return _music!.ShowAsync(selected);
     }
 
+    private readonly SubtitlesViewModel? _subtitles;
+    private readonly ISubtitlesWindow? _subtitlesWindow;
+
+    private bool CanShowSubtitles() => _subtitles is not null && _subtitlesWindow is not null;
+
+    /// <summary>D087: «Субтитры…» — the window; its recognition takes the clips selected when it starts.</summary>
+    [RelayCommand(CanExecute = nameof(CanShowSubtitles))]
+    private void ShowSubtitles() => _subtitlesWindow!.Show(_subtitles!);
+
     /// <summary>The «Моменты» menu's two items (D084 §1 (d)): «Найти моменты (обычное видео)» — <see cref="MomentsNormal"/>, and
     /// «Найти моменты на скалодроме» — <see cref="MomentsGym"/>.</summary>
     public const string MomentsNormal = "Normal", MomentsGym = "Gym";

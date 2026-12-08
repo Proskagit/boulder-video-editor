@@ -615,3 +615,9 @@ src/Infrastructure/Music/MusicLibrary.cs	«{track.Title}» may not be downloaded
 src/Infrastructure/Music/MusicLibrary.cs	Not a sound file.
 src/UI/Services/MusicPlacement.cs	Add Music
 src/Audio/MediaFoundationMusicPreviewPlayer.cs	The track's outline can't be read.
+
+# D087 — the Undo descriptions; the lines the speech model invents, recognised to be dropped; the speech worker's exit code (detail in parentheses).
+src/Core/Subtitles/SpeechRules.cs	amara\.org|subtitles by|^thanks? (you )?for watching\W*$
+src/Timeline/TimelineEditService.Subtitles.cs	Add Subtitles
+src/UI/ViewModels/SubtitlesViewModel.cs	Style Subtitles
+src/Vision/Speech/WhisperRecognizer.cs	exit code {process.ExitCode}

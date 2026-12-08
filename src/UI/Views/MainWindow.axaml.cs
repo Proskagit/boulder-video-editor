@@ -257,6 +257,8 @@ public partial class MainWindow : Window
         public TimelineEditResult SetMarkerLabel(Guid markerId, string label) => Nothing;
         public MediaTime? AddedClipDuration(Guid mediaAssetId) => null;
         public TimelineEditResult AddTextClip(MediaTime start, Func<TextProperties, (double Width, double Height)>? measureBox = null) => Nothing;
+        public TimelineEditResult SetSubtitles(IReadOnlyList<AiVideoEditor.Core.Subtitles.SubtitleCue> cues, IReadOnlyList<(MediaTime From, MediaTime To)> covered,
+            Func<TextProperties, (double Width, double Height)> measureBox) => Nothing;
         public TimelineEditResult AddTemplateClip(TemplateKind kind, MediaTime start) => Nothing;
         public TimelineEditResult SetClipSpeed(Guid clipId, ClipSpeed speed) => Nothing;
         public TimelineEditResult LayOutIntroAndFinal(Guid videoClipId, MediaTime t, Guid? routeId = null) => Nothing;

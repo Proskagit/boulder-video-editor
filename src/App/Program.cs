@@ -23,6 +23,13 @@ internal static class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        // D087 §3: this process is the editor's speech worker, not the editor.
+        if (args.Contains(AiVideoEditor.Vision.Speech.WhisperWorker.Argument))
+        {
+            Environment.Exit(Task.Run(AiVideoEditor.Vision.Speech.WhisperWorker.RunAsync).GetAwaiter().GetResult());
+            return;
+        }
+
         using var running = new Mutex(false, RunningMutexName);
 
         // Configure Serilog first so any startup failure (including one thrown by
@@ -73,7 +80,20 @@ internal static class Program
             if (!UiLanguage.Apply(language))
                 Log.Warning("Unknown App:Language {Language}; the interface is in English.", language);
 
-            BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+            try
+            {
+                BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+            }
+            catch (Exception ex)
+            {
+                // D087 amendment 1: logged before the host's disposal, and the disposal off this thread with a limit — on it, with the
+                // stopped dispatcher's context, it never ended: frozen windows and nothing in the log.
+                Log.Fatal(ex, "The interface failed; the application closes.");
+                try { Task.Run(host.Dispose).Wait(TimeSpan.FromSeconds(5)); }
+                catch (AggregateException failure) { Log.Warning(failure, "The disposal after the failure failed."); }
+                Log.CloseAndFlush();
+                Environment.Exit(1);
+            }
 
             // Defensive only: playback is released before the window closes (MainWindowViewModel). The UI
             // dispatcher has stopped now, so anything that still awaited during the host's disposal below would

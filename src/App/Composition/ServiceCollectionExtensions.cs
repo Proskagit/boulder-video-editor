@@ -84,8 +84,9 @@ public static class ServiceCollectionExtensions
                     // D085 §5 (measured on the owner's split screen): a paused picture, a click, a drag on the graphics card (the
                     // first frame sooner); playing on the processor — inside the app it decodes 200–350 fps against the card's
                     // 75–130 (whose frame goes back and forth serially), so a jump while playing catches up: 2.9–3.5 → 0.9–1.3 s;
-                    // Play keeps the paused decoders (no hand-over).
-                    PausedHardware = HardwareDecoding.Auto, Hardware = HardwareDecoding.Disabled, KeepDecodersOnPlay = true,
+                    // Play keeps the paused decoders (no hand-over). D085 §8: except HEVC in tiles, which the processor decodes
+                    // at 50–70 fps and the card at ≈ 150.
+                    PausedHardware = HardwareDecoding.Auto, Hardware = HardwareDecoding.WhereFaster, KeepDecodersOnPlay = true,
                     HandoverLead = TimeSpan.FromMilliseconds(400), PausedAudioDelay = TimeSpan.FromMilliseconds(300)
                 }
                 : new PlaybackSettings { PausedHardware = HardwareDecoding.Disabled, PausedAudioDelay = TimeSpan.FromMilliseconds(300) };
@@ -226,6 +227,19 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<AiVideoEditor.Core.Music.IMusicLibrary>(sp => new AiVideoEditor.Infrastructure.Music.MusicLibrary(
             sp.GetRequiredService<HttpClient>(), sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<AiVideoEditor.Infrastructure.Music.MusicLibrary>>()));
         services.AddSingleton<MusicSuggestionsWorkflow>();
+        // D087: the subtitles — whisper.cpp in a process of its own (this exe), its model downloaded on the user's consent.
+        services.AddSingleton(sp => new AiVideoEditor.Vision.Speech.WhisperModelStore(
+            Path.Combine(AppPaths.ModelsFolder, AiVideoEditor.Vision.Speech.WhisperModel.FolderName), sp.GetRequiredService<HttpClient>(),
+            sp.GetService<Microsoft.Extensions.Logging.ILogger<AiVideoEditor.Vision.Speech.WhisperModelStore>>()));
+        services.AddSingleton<AiVideoEditor.Core.Subtitles.ISpeechModelStore>(sp => sp.GetRequiredService<AiVideoEditor.Vision.Speech.WhisperModelStore>());
+        services.AddSingleton<AiVideoEditor.Core.Subtitles.ISpeechTranscriber>(sp => new AiVideoEditor.Media.Audio.SpeechTranscriber(
+            sp.GetRequiredService<IAudioDecoder>(), sp.GetRequiredService<AiVideoEditor.Vision.Audio.SileroSpeechModel>(),
+            new AiVideoEditor.Vision.Speech.WhisperRecognizer(sp.GetRequiredService<AiVideoEditor.Vision.Speech.WhisperModelStore>().FilePath,
+                Environment.ProcessPath!, sp.GetService<Microsoft.Extensions.Logging.ILogger<AiVideoEditor.Vision.Speech.WhisperRecognizer>>()),
+            AppPaths.SpeechCacheFolder, sp.GetRequiredService<IHighlightAnalysisCache>().Fingerprint,
+            sp.GetService<Microsoft.Extensions.Logging.ILogger<AiVideoEditor.Media.Audio.SpeechTranscriber>>()));
+        services.AddSingleton<SubtitlesViewModel>();
+        services.AddSingleton<ISubtitlesWindow, AvaloniaSubtitlesWindow>();
         services.AddSingleton<AudioProcessingCoordinator>();  // D064: the clean-ups and the speech of the ducking
         services.AddSingleton<WaveformCoordinator>();
         services.AddSingleton<FilmstripCoordinator>();                         // D068 item 10

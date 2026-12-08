@@ -292,3 +292,10 @@ its original sound; without the speech model the ducking is unavailable (the exp
 | ONNX Runtime 1.24.4 | as for the hold model | MIT | Already shipped |
 
 Benchmark and quality notes: `docs/PHASE45_AUDIO.md`.
+
+## The speech model (`whisper-v1`, D087)
+
+OpenAI Whisper `large-v3-turbo` (MIT) as whisper.cpp's `ggml-large-v3-turbo-q5_0.bin` (repository `ggerganov/whisper.cpp`, MIT, revision
+`5359861c739e955e79d9a303bcbc70fb988958b1`; 574 041 195 bytes; SHA-256
+`394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2`). Not in the models package: the editor downloads it into
+`%LOCALAPPDATA%\BoulderVideoEditor\models\whisper-v1` when the user first asks for subtitles and agrees. By hand: put the file there.

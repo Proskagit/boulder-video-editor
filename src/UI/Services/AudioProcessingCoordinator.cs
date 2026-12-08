@@ -378,7 +378,7 @@ public sealed class AudioProcessingCoordinator : IDisposable
         }
     }
 
-    private string Key(Job job, string fingerprint) => string.Join('|', _service!.Version, job.Kind == JobKind.Clean ? "clean" : "speech",
+    private string Key(Job job, string fingerprint) => string.Join('|', _service!.Version, job.Kind == JobKind.Clean ? "clean" : _service.SpeechVersion,
         fingerprint, job.Start.Ticks.ToString(CultureInfo.InvariantCulture),
         $"nr{job.Cleanup.NoiseReduction}", $"ve{job.Cleanup.VoiceEnhancement}");
 

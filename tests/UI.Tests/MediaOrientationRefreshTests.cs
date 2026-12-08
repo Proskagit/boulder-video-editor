@@ -226,6 +226,8 @@ public sealed class MediaOrientationRefreshTests : IDisposable
         public TimelineEditResult SetMarkerLabel(Guid markerId, string label) => No;
         public MediaTime? AddedClipDuration(Guid mediaAssetId) => null;
         public TimelineEditResult AddTextClip(MediaTime start, Func<TextProperties, (double Width, double Height)>? measureBox = null) => No;
+        public TimelineEditResult SetSubtitles(IReadOnlyList<AiVideoEditor.Core.Subtitles.SubtitleCue> cues, IReadOnlyList<(MediaTime From, MediaTime To)> covered,
+            Func<TextProperties, (double Width, double Height)> measureBox) => No;
         public TimelineEditResult AddTemplateClip(TemplateKind kind, MediaTime start) => No;
         public TimelineEditResult SetClipSpeed(Guid clipId, ClipSpeed speed) => No;
         public TimelineEditResult LayOutIntroAndFinal(Guid videoClipId, MediaTime t, Guid? routeId = null) => No;

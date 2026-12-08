@@ -68,6 +68,7 @@ public sealed class InProcessVideoDecoder : IVideoDecoder, IDisposable
     private readonly Dictionary<string, int> _rotations = new(StringComparer.OrdinalIgnoreCase);   // D085 §5: the display rotation found
     // D085 §5: files the card did not take, until when (a failure can be the card's memory running out: tried again later).
     private readonly Dictionary<string, long> _softwareUntil = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, bool> _tiled = new(StringComparer.OrdinalIgnoreCase);   // D085 §8: HEVC in tiles
     private Task<bool>? _loaded;
     private bool _disposed;
 
@@ -165,15 +166,17 @@ public sealed class InProcessVideoDecoder : IVideoDecoder, IDisposable
 
         bool softwareFile;
         lock (_gate) softwareFile = _softwareUntil.TryGetValue(request.FilePath, out var until) && until > Environment.TickCount64;
-        var hardware = !softwareFile && (request.Hardware == HardwareDecoding.Auto || (request.StrictEnd && _settings.GraphicsCardForExport));
+        var tiled = !softwareFile && !request.StrictEnd && request.Hardware != HardwareDecoding.Disabled && IsTiled(request.FilePath);
+        var hardware = !softwareFile && (request.Hardware == HardwareDecoding.Auto || tiled || (request.StrictEnd && _settings.GraphicsCardForExport));
         int rotation;
         lock (_gate) rotation = _rotations.GetValueOrDefault(request.FilePath);
         if (rotation != 0)
         {
             filters = RotationFilters(rotation) + "," + filters;
             // A turned picture from the card differed from ffmpeg.exe's on FFmpeg 9.0.2 (8-bit HEVC at full size; equal on 9.1):
-            // turned videos are decoded on the processor inside the app — byte for byte ffmpeg.exe's (D085 §6).
-            hardware = false;
+            // turned videos are decoded on the processor inside the app — byte for byte ffmpeg.exe's (D085 §6) — except the
+            // Preview's HEVC in tiles, too slow there (§8).
+            hardware &= tiled;
         }
         try
         {
@@ -183,9 +186,7 @@ public sealed class InProcessVideoDecoder : IVideoDecoder, IDisposable
             }
             catch (RotationFoundException)
             {
-                lock (_gate) rotation = _rotations.GetValueOrDefault(request.FilePath);
-                var turned = RotationFilters(rotation) + "," + filters;
-                return await Task.Run(() => Open(request, turned, hardware: false, ct), ct);
+                return await OpenAsync(request, ct);   // the rotation is known now
             }
             catch (NativeDecoderException ex) when (hardware)
             {
@@ -208,6 +209,14 @@ public sealed class InProcessVideoDecoder : IVideoDecoder, IDisposable
     internal static bool Takes(VideoDecodeRequest request) => !request.Background && !request.KeyframesOnly;
 
 
+    private bool IsTiled(string path)
+    {
+        lock (_gate) if (_tiled.TryGetValue(path, out var known)) return known;
+        var tiled = HevcTiles.InFile(path);
+        lock (_gate) _tiled[path] = tiled;
+        return tiled;
+    }
+
     private IVideoFrameStream Open(VideoDecodeRequest request, string filters, bool hardware, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
@@ -215,6 +224,10 @@ public sealed class InProcessVideoDecoder : IVideoDecoder, IDisposable
         // repacked pictures are the software decoder's bytes).
         var key = $"{request.FilePath}\n{filters}\n{(hardware ? "hw" : "sw")}";
         var cacheKey = $"{request.FilePath}\n{filters}";
+        // D085 §8: a turned picture from the card may differ by a few levels: never served to the export.
+        bool turned;
+        lock (_gate) turned = _rotations.ContainsKey(request.FilePath);
+        if (hardware && turned) cacheKey += "\nhw";
         NativeDecoder Acquire() => Take(key) ?? Create(request, filters, hardware);
         var decoder = Acquire();
         var target = TargetPts(request, decoder);

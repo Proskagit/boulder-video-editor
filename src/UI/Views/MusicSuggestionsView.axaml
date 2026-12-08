@@ -4,7 +4,7 @@
              xmlns:controls="using:AiVideoEditor.UI.Controls"
              x:Class="AiVideoEditor.UI.Views.MusicSuggestionsView">
 
-  <!-- D086: «Хайлайты ▾ → Подобрать музыку…» — the pieces of the footage, each with its top tracks: ▶ listens (streamed), a click on a
+  <!-- D086: «Распознавание ▾ → Подобрать музыку…» — the pieces of the footage, each with its top tracks: ▶ listens (streamed), a click on a
        row picks it, «Похожие» replaces the list by tracks like the picked one, «Применить» puts the picked ones on the timeline. -->
   <UserControl.Styles>
     <Style Selector="TextBlock.note">

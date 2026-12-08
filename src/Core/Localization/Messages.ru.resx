@@ -1525,4 +1525,16 @@
   <data name="People_RuntimeFailed" xml:space="preserve">
     <value>не удалось загрузить среду ИИ (ONNX Runtime) в этом запуске — перезапустите приложение и нажмите «Повторить анализ».</value>
   </data>
+  <data name="Edit_CantAddSubtitles" xml:space="preserve">
+    <value>Не удалось добавить субтитры: {0}</value>
+  </data>
+  <data name="Speech_ModelDamaged" xml:space="preserve">
+    <value>Модель речи скачалась с ошибкой. Попробуйте ещё раз.</value>
+  </data>
+  <data name="Speech_DownloadFailed" xml:space="preserve">
+    <value>Не удалось скачать модель речи ({0}). Следующая попытка продолжит с этого места.</value>
+  </data>
+  <data name="Speech_Failed" xml:space="preserve">
+    <value>Не удалось распознать речь ({0}).</value>
+  </data>
 </root>

@@ -7,7 +7,11 @@ namespace AiVideoEditor.Core.Playback;
 public enum HardwareDecoding
 {
     Auto,
-    Disabled
+    Disabled,
+
+    /// <summary>D085 §8: software, except a file the decoder inside the app knows the graphics card to decode faster (HEVC in
+    /// tiles); then as <see cref="Auto"/>. <c>ffmpeg.exe</c> takes it as <see cref="Disabled"/>.</summary>
+    WhereFaster
 }
 
 /// <summary>What to decode: one source file's first video stream, starting so that the
@@ -96,6 +100,15 @@ public interface IVideoFrameStream : IAsyncDisposable
 {
     /// <summary>The next frame in presentation order, or null at the end of the stream.</summary>
     ValueTask<DecodedFrame?> ReadFrameAsync(CancellationToken ct = default);
+}
+
+/// <summary>D085 §9: a stream that can go forward without preparing the frames between (a sped-up clip shows one of several).</summary>
+public interface ISkippingFrameStream : IVideoFrameStream
+{
+    /// <summary>The frame <see cref="SourceFrameSelector"/> picks for <paramref name="point"/> (null: none). With
+    /// <paramref name="keyFrame"/> only the key frame before it — nothing between is decoded. <see cref="IVideoFrameStream.ReadFrameAsync"/>
+    /// is not used after it.</summary>
+    ValueTask<DecodedFrame?> ReadAtAsync(SourceSamplePoint point, MediaTime startTime, bool keyFrame, CancellationToken ct = default);
 }
 
 public enum VideoDecodeError

@@ -74,6 +74,9 @@ public interface IAudioCleanupService
     /// <summary>The identity of the algorithms and models (part of every cache key).</summary>
     string Version { get; }
 
+    /// <summary>The identity of the speech analysis (its cache key's kind).</summary>
+    string SpeechVersion { get; }
+
     /// <summary>Null when <paramref name="cleanup"/> can be computed here; otherwise the reason (the voice model).</summary>
     Task<string?> CheckAsync(AudioCleanup cleanup, CancellationToken ct);
 

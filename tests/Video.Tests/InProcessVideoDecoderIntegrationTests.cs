@@ -159,6 +159,29 @@ public class InProcessVideoDecoderIntegrationTests
     }
 
     [InProcessFact]
+    public async Task A_skipping_read_gives_the_frame_at_each_point_and_the_cache_stays_true()
+    {
+        var file = _media.Get("cfr25.mp4");   // D085 §9
+        using var decoder = InProcessTools.New();
+        var origin = file.Metadata.StartTime ?? MediaTime.Zero;
+        SourceSamplePoint Point(int frame) => SourceFrameSelector.SamplePoint(MediaTime.Zero, MediaTime.Zero, frame, FrameRate.Fps25, FrameRate.Fps25);
+        VideoDecodeRequest At(int frame) => new()
+        {
+            FilePath = file.Path, StartTime = origin, NominalFrameRate = FrameRate.Fps25, Hardware = HardwareDecoding.Disabled, FirstSamplePoint = Point(frame)
+        };
+        await using (var s = (ISkippingFrameStream)await decoder.OpenAsync(At(2)))
+        {
+            Assert.Equal(2, FfmpegVideoDecoderIntegrationTests.ReadNumber((await s.ReadFrameAsync())!));
+            foreach (var frame in new[] { 6, 10, 14, 50, 54, 55, 55, 100 })
+                Assert.Equal(frame, FfmpegVideoDecoderIntegrationTests.ReadNumber((await s.ReadAtAsync(Point(frame), origin, keyFrame: false))!));
+            Assert.InRange(FfmpegVideoDecoderIntegrationTests.ReadNumber((await s.ReadAtAsync(Point(110), origin, keyFrame: true))!), 0, 110);
+            Assert.Equal(112, FfmpegVideoDecoderIntegrationTests.ReadNumber((await s.ReadAtAsync(Point(112), origin, keyFrame: false))!));
+        }
+        await using var plain = await decoder.OpenAsync(At(2));
+        foreach (var frame in new[] { 2, 3, 4 }) Assert.Equal(frame, FfmpegVideoDecoderIntegrationTests.ReadNumber((await plain.ReadFrameAsync())!));
+    }
+
+    [InProcessFact]
     public async Task A_click_forward_within_the_GOP_continues_without_skipping_and_the_cache_stays_true()
     {
         // The review's finding (D085 §4): after a click that read one picture, the decoder waits in the pool with the next frame

@@ -10,7 +10,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace AiVideoEditor.UI.ViewModels;
 
 /// <summary>
-/// D086: «Хайлайты ▾ → Подобрать музыку…» — the window's state. It asks for the segments (the footage analysed, cut by its energy),
+/// D086: «Распознавание ▾ → Подобрать музыку…» — the window's state. It asks for the segments (the footage analysed, cut by its energy),
 /// then each segment's top tracks from the catalogue; the user listens (one track at a time, streamed), picks one per segment, or
 /// replaces a segment's list by tracks similar to its picked one. Runs on the UI context.
 /// </summary>

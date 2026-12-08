@@ -100,11 +100,34 @@ internal sealed class FakeVideoDecoder : IVideoDecoder
             throw new VideoDecodeException(VideoDecodeError.FileNotFound, "fake: no such file");
 
         var first = Math.Max(0, SourceFrameSelector.Select(source.Timestamps(), request.StartTime, request.FirstSamplePoint)); // −1: no frames
-        var failAfter = _failAfter.TryGetValue(request.FilePath, out var n) && (n.Software || request.Hardware == HardwareDecoding.Auto)
+        var failAfter = _failAfter.TryGetValue(request.FilePath, out var n) && (n.Software || request.Hardware != HardwareDecoding.Disabled)
             ? n.Frames : int.MaxValue;
         Interlocked.Increment(ref _liveStreams);
         var hold = _holds.TryGetValue(request.FilePath, out var h) ? h : ((int, TaskCompletionSource)?)null;
-        return new Stream(source, first, failAfter, () => Interlocked.Decrement(ref _liveStreams), hold);
+        var stream = new Stream(source, first, failAfter, () => Interlocked.Decrement(ref _liveStreams), hold);
+        return BeforeSkip is null ? stream : new SkippingStream(this, stream, source);
+    }
+
+    /// <summary>D085 §9: the frames each skipping read returned.</summary>
+    public ConcurrentQueue<(int Number, bool KeyFrame)> Skipped { get; } = new();
+
+    /// <summary>The streams can skip; each such read waits for this.</summary>
+    public Func<Task>? BeforeSkip { get; set; }
+
+    private sealed class SkippingStream(FakeVideoDecoder owner, IVideoFrameStream inner, FakeSource source) : ISkippingFrameStream
+    {
+        public ValueTask<DecodedFrame?> ReadFrameAsync(CancellationToken ct = default) => inner.ReadFrameAsync(ct);
+
+        public async ValueTask<DecodedFrame?> ReadAtAsync(SourceSamplePoint point, MediaTime startTime, bool keyFrame, CancellationToken ct = default)
+        {
+            await owner.BeforeSkip!().WaitAsync(ct);
+            var index = Math.Max(0, SourceFrameSelector.Select(source.Timestamps(), startTime, point));
+            if (keyFrame) index -= index % 25;
+            owner.Skipped.Enqueue((index, keyFrame));
+            return source.Frame(index);
+        }
+
+        public ValueTask DisposeAsync() => inner.DisposeAsync();
     }
 
     private sealed class Stream : IVideoFrameStream

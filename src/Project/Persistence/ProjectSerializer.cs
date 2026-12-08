@@ -29,7 +29,8 @@ namespace AiVideoEditor.Project.Persistence;
 public static class ProjectSerializer
 {
     public const string FormatId = "AiVideoEditor.Project";
-    /// <summary>27 since Phase 54 (D073): «Итоги» (a template kind), FLASH (a status), a template's language and «Боулдер»'s stated attempts.
+    /// <summary>31 since Phase 67 (D087): a text clip that is a subtitle.
+    /// 27 since Phase 54 (D073): «Итоги» (a template kind), FLASH (a status), a template's language and «Боулдер»'s stated attempts.
     /// 26 since Phase 50 (D069): the main track's magnet and a video clip's colour correction.
     /// 20 since Phase 42 (D061): a video clip's Follow and its outlines hidden behind people. 19 since Phase 38: a video clip's blurred background.
     /// 14 since R2 → E (K3): a hold markup's "Follow the camera" off. 13 since Phase 35.5: the heart-rate overlay (a template kind with its look and corner). 12 since Phase 37
@@ -44,11 +45,14 @@ public static class ProjectSerializer
     /// files without the text style and motion, version 7 files with dissolves only; all are saved as version 8. A newer
     /// version is refused, so an older build never drops what it doesn't know on a save.
     /// </summary>
-    public const int CurrentFormatVersion = 30;
+    public const int CurrentFormatVersion = 31;
     public const string RecoveryFormatId = "AiVideoEditor.Recovery";
 
     /// <summary>The first version with fades and anchored transitions (D025).</summary>
     private const int FadesAndTransitionsVersion = 3;
+
+    /// <summary>The first version with subtitles (D087).</summary>
+    private const int SubtitlesVersion = 31;
 
     /// <summary>The first version with links, unlinked sound and audio clips of video files (D032).</summary>
     private const int AudioEditingVersion = 4;
@@ -675,7 +679,8 @@ public static class ProjectSerializer
                     OffsetX = t.Shadow.OffsetX, OffsetY = t.Shadow.OffsetY
                 },
                 LineSpacing = t.LineSpacing == 1.0 ? null : t.LineSpacing,
-                BoxWidth = t.BoxWidth
+                BoxWidth = t.BoxWidth,
+                Subtitle = t.IsSubtitle ? true : null
             },
             TemplateClip p => new TemplateClipDto
             {
@@ -1257,7 +1262,8 @@ public static class ProjectSerializer
             {
                 Id = t.Id, Text = t.Text ?? string.Empty, FontFamily = t.FontFamily ?? string.Empty, FontSize = t.FontSize,
                 ColorHex = t.ColorHex ?? string.Empty, Alignment = Enum.IsDefined(t.Alignment) ? t.Alignment : throw Damaged("unknown text alignment"),
-                PositionX = t.PositionX, PositionY = t.PositionY, Scale = t.Scale, RotationDegrees = t.RotationDegrees, Opacity = t.Opacity
+                PositionX = t.PositionX, PositionY = t.PositionY, Scale = t.Scale, RotationDegrees = t.RotationDegrees, Opacity = t.Opacity,
+                IsSubtitle = formatVersion >= SubtitlesVersion && t.Subtitle == true
             },
             // v1–v8 have no templates (D045).
             TemplateClipDto p when formatVersion >= TemplatesVersion => new TemplateClip

@@ -17,5 +17,7 @@ Not included in this folder
   audit (DECISIONS.md D046 §2). Until then the editor uses an FFmpeg installed by the user (PATH or appsettings.json).
 - The AI hold model (SAM 2.1 Hiera Large, ONNX) — never shipped; installed by the user as docs\AI_MODEL.md describes
   (licences of the model and of its export tools: docs\AI_MODEL.md, "Licences").
+- The speech model (OpenAI Whisper large-v3-turbo, MIT, as whisper.cpp's ggml file) — not shipped; the editor downloads it
+  from huggingface.co when the user first asks for subtitles and agrees (docs\AI_MODEL.md).
 - DirectML.dll — not shipped; ONNX Runtime uses the copy that is part of Windows (docs\AI_MODEL.md, "Runtime").
 - Fonts of the templates (Bahnschrift, Consolas, Segoe UI) — not shipped; they are part of Windows 10 / 11.

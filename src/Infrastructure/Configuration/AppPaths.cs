@@ -69,6 +69,9 @@ public static class AppPaths
     /// <summary>D064 §5: the cleaned sounds and the speech analyses, keyed by the source's content and the settings.</summary>
     public static string AudioCacheFolder => Path.Combine(AppDataRoot, "cache", "audio");
 
+    /// <summary>D087: the recognised speech of files.</summary>
+    public static string SpeechCacheFolder => Path.Combine(AppDataRoot, "cache", "speech");
+
     public static string ProjectMediaFolder(string projectFolderPath) =>
         EnsureExists(Path.Combine(projectFolderPath, "media"));
 

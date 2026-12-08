@@ -313,7 +313,7 @@ public sealed partial class TimelineEditService : ITimelineEditService
                 PositionX = t.PositionX, PositionY = t.PositionY, Scale = t.Scale, RotationDegrees = t.RotationDegrees, Opacity = t.Opacity,
                 // D043: the style and both motions go with the copy (a split's parts keep them; their fades follow D025).
                 Bold = t.Bold, Outline = t.Outline, Background = t.Background, MotionIn = t.MotionIn, MotionOut = t.MotionOut,
-                Italic = t.Italic, Shadow = t.Shadow, LineSpacing = t.LineSpacing, BoxWidth = t.BoxWidth
+                Italic = t.Italic, Shadow = t.Shadow, LineSpacing = t.LineSpacing, BoxWidth = t.BoxWidth, IsSubtitle = t.IsSubtitle
             },
             TemplateClip p => new TemplateClip
             {

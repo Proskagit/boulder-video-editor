@@ -109,6 +109,52 @@ public sealed class ScrubbingTests : IAsyncLifetime
         Assert.Equal(F(250), shown.Position);
     }
 
+    /// <summary>The owner's freeze of 2026-12-08: playing left a clip before its slow decoder had the first frame; after the pause a
+    /// click waited for that frame for ever — Play moved the playhead and the sound, never the picture.</summary>
+    [Fact]
+    public async Task A_seek_after_playing_past_a_clip_without_a_picture_does_not_wait_for_it()
+    {
+        await SetupAsync();
+        var second = _f.Video(40, Rate, "next.mp4");
+        second.Metadata!.AvgFrameRate = Rate;
+        _decoder.Add(second.FilePath, new FakeSource(Rate, 1000));
+        Assert.True(_f.Service.AddClip(second.Id).Success);
+        _service.UpdateSnapshot(PlaybackSnapshotBuilder.Build(_f.Project, 2));
+        await SettleAsync();
+
+        _service.Play();
+        _decoder.Gate(_asset.FilePath);                                     // never delivers
+        _ = _service.SeekAsync(F(900));
+        _service.Update();
+        _clock.Advance(8.0);                            // into the second clip (from frame 1000)
+        _service.Update();
+        _service.Pause();
+
+        _ = _service.SeekAsync(F(1300));
+        Assert.Equal(300, Number(await SettleAsync()));
+        _service.Play();
+        _clock.Advance(1.0);
+        Assert.Equal(325, Number(await SettleAsync()));
+    }
+
+    [Fact]
+    public async Task Play_starts_the_waiting_seek_at_once_and_never_steps_back_to_it()
+    {
+        await SetupAsync();
+        var gate = _decoder.Gate(_asset.FilePath);
+        _ = _service.SeekAsync(F(300));
+        _ = _service.SeekAsync(F(500));
+        Assert.True(_service.HasPendingSeek);
+
+        _service.Play();
+        Assert.False(_service.HasPendingSeek);
+        _clock.Advance(1.0);
+        gate.SetResult();
+
+        var shown = await SettleAsync();
+        Assert.Equal((F(525), 525), (shown.Position, Number(shown)));
+    }
+
     [Fact]
     public async Task While_the_newest_waits_the_picture_is_the_waiting_pipelines_own()
     {

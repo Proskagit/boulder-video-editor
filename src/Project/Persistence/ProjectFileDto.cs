@@ -670,6 +670,10 @@ internal sealed class TextClipDto : ClipDto
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? BoxWidth { get; set; }
+
+    // Format v31 (D087): written only on a subtitle.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? Subtitle { get; set; }
 }
 
 /// <summary>Format v28: «Тень» — on / off, the colour, the opacity, the softness and the offset (× the font size).</summary>

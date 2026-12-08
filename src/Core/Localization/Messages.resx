@@ -1525,4 +1525,16 @@
   <data name="People_RuntimeFailed" xml:space="preserve">
     <value>the AI runtime (ONNX Runtime) could not be loaded in this session — restart the application and retry the analysis.</value>
   </data>
+  <data name="Edit_CantAddSubtitles" xml:space="preserve">
+    <value>Can't add the subtitles: {0}</value>
+  </data>
+  <data name="Speech_ModelDamaged" xml:space="preserve">
+    <value>The speech model was downloaded damaged. Try again.</value>
+  </data>
+  <data name="Speech_DownloadFailed" xml:space="preserve">
+    <value>The speech model was not downloaded ({0}). The next try continues from here.</value>
+  </data>
+  <data name="Speech_Failed" xml:space="preserve">
+    <value>The speech was not recognised ({0}).</value>
+  </data>
 </root>

@@ -74,8 +74,16 @@ public sealed partial class TimelineViewModel : ViewModelBase
         FilmstripCoordinator? filmstrips = null,
         AttemptEventsService? attemptEvents = null,
         HighlightsCoordinator? highlights = null,
-        MusicSuggestionsWorkflow? music = null)
+        MusicSuggestionsWorkflow? music = null,
+        SubtitlesViewModel? subtitles = null,
+        ISubtitlesWindow? subtitlesWindow = null)
     {
+        (_subtitles, _subtitlesWindow) = (subtitles, subtitlesWindow);   // D087: «Субтитры…»
+        if (subtitles is not null)
+        {
+            subtitles.SelectedClips = () => _selection.ToList();
+            subtitles.Seek = SetPlayhead;
+        }
         _music = music;                   // D086: «Подобрать музыку…»
         _attemptEvents = attemptEvents;   // D078: the lift-offs' magnet for the orange's end
         _audio = audio;                   // D083 amendment 1: the clean-up badges show the jobs' states

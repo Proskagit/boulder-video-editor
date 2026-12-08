@@ -4416,10 +4416,10 @@ Everything else works without the models. They can also be installed later: «Se
     <value>Only clips that were looked at (one Undo)</value>
   </data>
   <data name="Timeline_MomentsTip" xml:space="preserve">
-    <value>Highlights: the bright parts of the clips — the climbing in the centre of the frame in the gym, the best pieces elsewhere</value>
+    <value>The clips' highlights, music for the footage and subtitles from speech</value>
   </data>
   <data name="Timeline_Moments" xml:space="preserve">
-    <value>Highlights</value>
+    <value>Recognition</value>
   </data>
   <data name="Moments_ReadError" xml:space="preserve">
     <value>the file could not be read</value>
@@ -4939,5 +4939,110 @@ Everything else works without the models. They can also be installed later: «Se
   </data>
   <data name="Music_Failed" xml:space="preserve">
     <value>The music could not be suggested (see the log).</value>
+  </data>
+  <data name="ExportDialog_Subtitles" xml:space="preserve">
+    <value>Subtitles as an .srt file beside the video</value>
+  </data>
+  <data name="ExportDialog_SubtitlesTip" xml:space="preserve">
+    <value>For YouTube: viewers turn such subtitles on and off themselves. To keep them out of the picture, hide the subtitles' track before the export.</value>
+  </data>
+  <data name="Subtitles_Title" xml:space="preserve">
+    <value>Subtitles</value>
+  </data>
+  <data name="Subtitles_Menu" xml:space="preserve">
+    <value>Subtitles…</value>
+  </data>
+  <data name="Subtitles_Menu_Desc" xml:space="preserve">
+    <value>The speech of the selected clips (or of the whole timeline) as text</value>
+  </data>
+  <data name="Subtitles_Recognize" xml:space="preserve">
+    <value>Recognise speech</value>
+  </data>
+  <data name="Subtitles_RecognizeTip" xml:space="preserve">
+    <value>The selected clips; nothing selected — the whole timeline (music only when its clip is selected). Best after the cut is done.</value>
+  </data>
+  <data name="Subtitles_Language" xml:space="preserve">
+    <value>Language:</value>
+  </data>
+  <data name="Subtitles_LanguageAuto" xml:space="preserve">
+    <value>Auto</value>
+  </data>
+  <data name="Subtitles_Empty" xml:space="preserve">
+    <value>No subtitles yet. Select clips on the timeline (or none — for the whole of it) and press «Recognise speech».</value>
+  </data>
+  <data name="Subtitles_StyleAll" xml:space="preserve">
+    <value>Selected one's look to all</value>
+  </data>
+  <data name="Subtitles_StyleAllTip" xml:space="preserve">
+    <value>Select a subtitle on the timeline, set its font, colour and place in the Inspector, then press here.</value>
+  </data>
+  <data name="Subtitles_SelectOne" xml:space="preserve">
+    <value>Select a subtitle on the timeline first.</value>
+  </data>
+  <data name="Subtitles_Styled" xml:space="preserve">
+    <value>The look is given to every subtitle.</value>
+  </data>
+  <data name="Subtitles_SaveSrt" xml:space="preserve">
+    <value>Save .srt…</value>
+  </data>
+  <data name="Subtitles_SaveSrtTip" xml:space="preserve">
+    <value>A subtitle file for YouTube and players</value>
+  </data>
+  <data name="Subtitles_SaveTitle" xml:space="preserve">
+    <value>Save the subtitles</value>
+  </data>
+  <data name="Subtitles_SrtType" xml:space="preserve">
+    <value>Subtitles (.srt)</value>
+  </data>
+  <data name="Subtitles_ReplaceFile" xml:space="preserve">
+    <value>The file «{0}» already exists. Replace it?</value>
+  </data>
+  <data name="Subtitles_Saved" xml:space="preserve">
+    <value>Saved: {0}</value>
+  </data>
+  <data name="Subtitles_SaveFailed" xml:space="preserve">
+    <value>The subtitle file was not written ({0}).</value>
+  </data>
+  <data name="Subtitles_GoToTip" xml:space="preserve">
+    <value>Go there on the timeline</value>
+  </data>
+  <data name="Subtitles_NoClips" xml:space="preserve">
+    <value>There are no clips with sound here (muted ones don't count).</value>
+  </data>
+  <data name="Subtitles_NoSpeech" xml:space="preserve">
+    <value>No speech was found.</value>
+  </data>
+  <data name="Subtitles_Cancelled" xml:space="preserve">
+    <value>Cancelled.</value>
+  </data>
+  <data name="Subtitles_Locked" xml:space="preserve">
+    <value>The project can't be changed right now. Try again — the recognised speech is kept.</value>
+  </data>
+  <data name="Subtitles_Done" xml:space="preserve">
+    <value>Subtitles added: {0}. Ctrl+Z undoes it.</value>
+  </data>
+  <data name="Subtitles_FilesFailed" xml:space="preserve">
+    <value>Not read: {0}.</value>
+  </data>
+  <data name="Subtitles_Recognizing" xml:space="preserve">
+    <value>Recognising {0} of {1}: {2}</value>
+  </data>
+  <data name="Subtitles_Downloading" xml:space="preserve">
+    <value>Downloading the speech model…</value>
+  </data>
+  <data name="Subtitles_ReplaceTitle" xml:space="preserve">
+    <value>Replace the subtitles?</value>
+  </data>
+  <data name="Subtitles_ReplaceQuestion" xml:space="preserve">
+    <value>There are already subtitles here ({0}). New ones will replace them together with your corrections of the text. The look stays.</value>
+  </data>
+  <data name="Subtitles_ModelTitle" xml:space="preserve">
+    <value>Download the speech model?</value>
+  </data>
+  <data name="Subtitles_ModelQuestion" xml:space="preserve">
+    <value>Recognising speech needs a model: {0} MB, downloaded once from huggingface.co. After that everything works on this computer; your videos are not sent anywhere.</value>
+  </data>
+  <data name="Subtitles_ModelDownload" xml:space="preserve">
+    <value>Download</value>
   </data>
 </root>

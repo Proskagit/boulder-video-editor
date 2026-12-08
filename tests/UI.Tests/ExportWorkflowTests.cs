@@ -440,6 +440,37 @@ public sealed class ExportWorkflowTests : IDisposable
         Assert.NotNull(Assert.Single(_export.Jobs).Range);
     }
 
+    [Fact]
+    public async Task The_subtitles_of_the_exported_part_are_written_beside_the_video_when_asked()   // D087 Q3
+    {
+        ExportableProject();
+        Assert.True(_edit.SetSubtitles([new Core.Subtitles.SubtitleCue(MediaTime.FromSeconds(2), MediaTime.FromSeconds(3), "Давай")],
+            [], _ => (100, 50)).Success);
+        _projects.Current.IsDirty = false;
+        var inOut = new InOutRangeService(_projects);
+        inOut.SetIn(MediaTime.FromSeconds(1));
+        inOut.SetOut(MediaTime.FromSeconds(4));
+        var ask = false;
+        _exportDialog = new ScriptedExportDialog(d =>
+        {
+            Assert.True(d.HasSubtitles);
+            d.Folder = _root;
+            d.FileName = "out.mp4";
+            d.SaveSubtitles = ask;
+            ExportDialogResult? result = null;
+            d.Closed += (_, r) => result = r;
+            d.ExportCommand.Execute(null);
+            return Task.FromResult(result);
+        });
+
+        Assert.Equal(ExportOutcomeKind.Succeeded, (await Workflow(inOut, 0, 0, 0, 0).RunAsync()).Kind);
+        Assert.False(File.Exists(Output("out.srt")));
+        ask = true;
+        _projects.Current.IsDirty = false;
+        Assert.Equal(ExportOutcomeKind.Succeeded, (await Workflow(inOut, 0, 0, 0, 0).RunAsync()).Kind);
+        Assert.Equal("1\r\n00:00:01,000 --> 00:00:02,000\r\nДавай\r\n\r\n", File.ReadAllText(Output("out.srt")));
+    }
+
     // --- Output file ------------------------------------------------------------------------------
 
     [Fact]
