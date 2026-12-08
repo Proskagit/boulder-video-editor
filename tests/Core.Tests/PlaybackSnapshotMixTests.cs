@@ -55,6 +55,26 @@ public class PlaybackSnapshotMixTests
     }
 
     [Fact]
+    public void Above_4x_neither_a_video_nor_an_audio_clip_sounds_or_ducks_unless_asked_for()
+    {
+        // D089
+        var speech = new Core.Audio.SpeechActivity(Enumerable.Repeat(1f, 200).ToArray());
+        bool Ducks(Track track, MediaBackedClip clip) => !PlaybackSnapshotBuilder.DuckingCurveOf(track, Core.Audio.DuckingSettings.Default(track.Id),
+            new Core.Audio.SpeechAnalyses(Core.Audio.SpeechAnalyses.None.ByAsset.Add((clip.MediaAssetId, Core.Audio.AudioCleanup.None), speech))).IsEmpty;
+
+        foreach (var (track, clip, ask) in new (Track, MediaBackedClip, Action)[] { (_v1, _video, () => _video.FastSound = true), (_a1, _music, () => _music.FastSound = true) })
+        {
+            bool Sounds() => Build().AudioSpans.Any(s => s.ClipId == clip.Id);
+            clip.Speed = ClipSpeed.FromSteps(80);
+            Assert.True(Sounds() && Ducks(track, clip));
+            clip.Speed = ClipSpeed.FromSteps(81);
+            Assert.False(Sounds() || Ducks(track, clip));
+            ask();
+            Assert.True(Sounds() && Ducks(track, clip));
+        }
+    }
+
+    [Fact]
     public void Identical_timeline_is_mix_only() => Assert.True(MixOnlyAfter(() => { }));
 
     [Fact]

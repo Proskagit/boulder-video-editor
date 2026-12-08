@@ -29,7 +29,7 @@ public sealed partial class ExportServiceTests
 
     /// <summary>A [0, 40) of <see cref="FileA"/> (SourceIn 0) | B [40, 80) of <see cref="FileB"/> (SourceIn
     /// <paramref name="bSourceIn"/>) with a 10-frame <paramref name="type"/> on the cut: zone [35, 45).</summary>
-    private PlaybackSnapshot Cut(string type, int aFrames = 100, long bSourceIn = 20, int bFrames = 100)
+    private PlaybackSnapshot Cut(string type, int aFrames = 100, long bSourceIn = 20, int bFrames = 100, ClipSpeed speed = default)
     {
         _video.Add(FileA, new FakeSource(Rate, aFrames));
         _video.Add(FileB, new FakeSource(Rate, bFrames));
@@ -42,11 +42,11 @@ public sealed partial class ExportServiceTests
         var extends = zone.ExtendsPictures;
         var a = new PictureSpan(_clipA, assetA, SpanStatus.Video, F(0), F(40), MediaTime.Zero)
         {
-            SourceSize = new FrameSize(1, 1), ExtendedEnd = extends ? F(45) : null
+            SourceSize = new FrameSize(1, 1), ExtendedEnd = extends ? F(45) : null, Speed = speed
         };
         var b = new PictureSpan(_clipB, assetB, SpanStatus.Video, F(40), F(80), F(bSourceIn))
         {
-            SourceSize = new FrameSize(1, 1), ExtendedStart = extends ? F(35) : null
+            SourceSize = new FrameSize(1, 1), ExtendedStart = extends ? F(35) : null, Speed = speed
         };
         return new PlaybackSnapshot(1, Rate, F(80),
             ImmutableArray.Create(new VideoLayer(_track, ImmutableArray.Create(a, b)) { Dissolves = ImmutableArray.Create(zone) }),
@@ -163,6 +163,42 @@ public sealed partial class ExportServiceTests
         AssertMissing(error, TransitionRules.CrossDissolve, beforeRendering: false);
         AssertAbandoned();                                                       // started, never completed, disposed
         Assert.NotNull(_encoder.Encoding);
+    }
+
+    [Theory]
+    [InlineData(177, 20, null)]   // exactly A's frames up to 44 · 4
+    [InlineData(176, 20, 44L)]    // one too few
+    [InlineData(170, 20, 43L)]
+    [InlineData(177, 19, 35L)]    // B starts one frame too late
+    public async Task Sped_up_clips_take_the_same_zone_frames_by_skipping_and_miss_the_same_ones(int aFrames, long bSourceIn, long? missing)
+    {
+        // D089: both clips at 4×.
+        var snapshot = Cut(TransitionRules.CrossDissolve, aFrames, bSourceIn, 400, ClipSpeed.FromSteps(80));
+        async Task<(List<int> Numbers, long? Missing)> Run()
+        {
+            var numbers = new List<int>();
+            await using var source = new ExportFrameSource(snapshot, _video);
+            for (var n = 0L; n < 80; n++)
+            {
+                try
+                {
+                    numbers.AddRange((await source.GetFrameAsync(n)).Layers.Select(l => l.Frame).OfType<DecodedFrame>().Select(FakeVideoDecoder.Number));
+                }
+                catch (ExportException ex) when (ex.Failure == ExportFailure.TransitionSourceMissing)
+                {
+                    return (numbers, n);
+                }
+            }
+            return (numbers, null);
+        }
+
+        var plain = await Run();
+        _video.BeforeSkip = () => Task.CompletedTask;
+        var skipped = await Run();
+
+        Assert.NotEmpty(_video.Skipped);
+        Assert.Equal((missing, missing), (plain.Missing, skipped.Missing));
+        Assert.Equal(plain.Numbers, skipped.Numbers);
     }
 
     [Fact]

@@ -60,12 +60,12 @@ public sealed class CloudsAndOffsetsPersistenceTests
     [Fact]
     public void A_version_31_file_ignores_them_and_differs_only_in_the_version()
     {
-        var clips = Load(Save(Build(set: true)).Replace("\"formatVersion\": 32", "\"formatVersion\": 31")).Timeline.VideoTracks[0].Clips;
+        var clips = Load(Save(Build(set: true)).Replace("\"formatVersion\": 33", "\"formatVersion\": 31")).Timeline.VideoTracks[0].Clips;
         Assert.Equal(new TextBackground(true, "#000000", 0.5), ((TextClip)clips[0]).Background);
         Assert.Equal(default, ((TemplateClip)clips[1]).PlateOffset);
 
         var current = Save(Build(set: false));
-        Assert.Equal(current, Save(Load(current.Replace("\"formatVersion\": 32", "\"formatVersion\": 31"))), ignoreCase: false);
+        Assert.Equal(current, Save(Load(current.Replace("\"formatVersion\": 33", "\"formatVersion\": 31"))), ignoreCase: false);
     }
 
     [Fact]

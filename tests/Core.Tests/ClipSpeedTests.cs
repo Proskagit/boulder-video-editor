@@ -4,14 +4,15 @@ using Xunit;
 
 namespace AiVideoEditor.Core.Tests;
 
-/// <summary>D022: the speed value (exact multiples of 0.05 from 0.25× to 4×) and the timing rule
+/// <summary>D022: the speed value (exact multiples of 0.05 from 0.25× to 32×) and the timing rule
 /// SourceLength(N) = ⌊N·s·10⁷/R⌋, FramesFor = its inverse.</summary>
 public class ClipSpeedTests
 {
     public static readonly TheoryData<decimal, int, int> Speeds = new()
     {
         { 0.25m, 1, 4 }, { 0.50m, 1, 2 }, { 0.75m, 3, 4 }, { 0.95m, 19, 20 }, { 1.00m, 1, 1 },
-        { 1.05m, 21, 20 }, { 1.35m, 27, 20 }, { 2.00m, 2, 1 }, { 4.00m, 4, 1 }
+        { 1.05m, 21, 20 }, { 1.35m, 27, 20 }, { 2.00m, 2, 1 }, { 4.00m, 4, 1 },
+        { 4.05m, 81, 20 }, { 8.00m, 8, 1 }, { 31.95m, 639, 20 }, { 32.00m, 32, 1 }   // D089
     };
 
     [Theory]
@@ -31,8 +32,9 @@ public class ClipSpeedTests
     [InlineData(0.24)]
     [InlineData(0.33)]
     [InlineData(1.001)]
-    [InlineData(4.05)]
-    [InlineData(5)]
+    [InlineData(4.01)]
+    [InlineData(32.05)]
+    [InlineData(33)]
     [InlineData(0)]
     [InlineData(-1)]
     public void Other_values_are_not_a_speed(double value)
@@ -45,11 +47,22 @@ public class ClipSpeedTests
     public void Ratios_that_are_not_on_the_grid_or_not_positive_are_rejected()
     {
         Assert.False(ClipSpeed.TryFromRatio(1, 3, out _));
-        Assert.False(ClipSpeed.TryFromRatio(9, 2, out _));
+        Assert.False(ClipSpeed.TryFromRatio(65, 2, out _));
         Assert.False(ClipSpeed.TryFromRatio(0, 1, out _));
         Assert.False(ClipSpeed.TryFromRatio(1, 0, out _));
         Assert.False(ClipSpeed.TryFromRatio(-1, -2, out _));
     }
+
+    [Theory]
+    [InlineData(80, 60, 60, true)]     // 4×, 60 on 60
+    [InlineData(50, 60, 60, true)]     // 2.5 source frames per timeline frame
+    [InlineData(49, 60, 60, false)]
+    [InlineData(80, 30, 60, false)]    // 30 fps at 4× on 60: two
+    [InlineData(100, 30, 60, true)]
+    [InlineData(640, null, 60, true)]  // an unknown rate counts as the timeline's
+    [InlineData(20, null, 60, false)]
+    public void A_clip_skips_frames_from_two_and_a_half_per_timeline_frame(int steps, int? source, int timeline, bool skips) =>
+        Assert.Equal(skips, Core.Playback.SourceFrameSelector.SkipsFrames(ClipSpeed.FromSteps(steps), source is { } r ? new FrameRate(r, 1) : null, new FrameRate(timeline, 1)));
 
     [Fact]
     public void Default_is_normal_speed()
@@ -89,7 +102,7 @@ public class ClipSpeedTests
     public void FramesFor_is_the_largest_frame_count_that_fits()
     {
         foreach (var rate in Rates)
-            foreach (var k in new[] { 5, 10, 19, 20, 21, 27, 40, 80 })
+            foreach (var k in new[] { 5, 10, 19, 20, 21, 27, 40, 80, 81, 160, 333, 640 })
             {
                 Assert.True(ClipSpeed.TryFromSteps(k, out var speed));
                 foreach (var ticks in new long[] { 0, 1, 99_999, 333_333, 333_334, 400_000, 10_000_000, 60_000_000, 123_456_789 })

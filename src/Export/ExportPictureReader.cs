@@ -39,6 +39,10 @@ public sealed record ExportDecodeSettings
 /// picture — and any decoder failure is an <see cref="ExportException"/>.
 /// </para>
 /// <para>
+/// D089: a clip so fast that most of its frames are never shown (<see cref="SourceFrameSelector.SkipsFrames"/>) asks a decoder that
+/// can (<see cref="ISkippingFrameStream"/>) for its frames directly: the same frames, the ones between are not prepared.
+/// </para>
+/// <para>
 /// The frames of a Dissolve's or a Push's zone outside the clip (D025 §3) are never held (D025 §4 as changed in Phase 28):
 /// when such a frame's answer would be a held one — the stream's first frame lies after its sample point, the stream
 /// ended before it (the point is at or after the last frame's start plus one nominal source frame), or the decoder has no
@@ -87,6 +91,9 @@ internal sealed class ExportPictureReader : IAsyncDisposable
 
     public PictureSpan Span { get; }
 
+    /// <summary>D089: most of the clip's frames are never shown.</summary>
+    private bool Skips => !IsStill && SourceFrameSelector.SkipsFrames(Span.Speed, _asset.NominalFrameRate, _rate);
+
     private bool IsStill => Span.Status == SpanStatus.StillImage;
 
     /// <summary>The source sample point of <paramref name="timelineFrame"/> — the Preview's formula, from Core.</summary>
@@ -110,6 +117,7 @@ internal sealed class ExportPictureReader : IAsyncDisposable
         try
         {
             var point = SamplePoint(timelineFrame);
+            var readNext = !IsStill;
             if (_current is null)
             {
                 _stream = await _decoder.OpenAsync(new VideoDecodeRequest
@@ -124,7 +132,8 @@ internal sealed class ExportPictureReader : IAsyncDisposable
                     Hardware = _settings.Hardware,
                     Hdr = _asset.Hdr,   // D033: the same conversion as the Preview
                     StrictEnd = true,  // a decoder failing after some frames is an export error, never a held frame
-                    Transport = _settings.Transport
+                    Transport = _settings.Transport,
+                    Skips = Skips
                 }, ct);
                 // The decoder's first frame is at or before the point, or the stream's very first frame
                 // (hold-first) — the same contract the Preview's reader relies on.
@@ -136,21 +145,12 @@ internal sealed class ExportPictureReader : IAsyncDisposable
                 }
                 if (IsStill) _ended = true;
             }
-
-            // Advance while the next frame is at or before the point: the last such frame is the one
-            // SourceFrameSelector.Select picks; at the end of the stream the last frame stays (hold-last).
-            while (!IsStill)
+            else if (!_ended && Skips && _stream is ISkippingFrameStream { SkippingPays: true } skipping)
             {
-                if (_next is null && !_ended)
-                {
-                    _next = await _stream!.ReadFrameAsync(ct);
-                    if (_next is null) _ended = true;
-                }
-                if (_next is null || !SourceFrameSelector.IsAtOrBefore(_next.Timestamp, _asset.StartTime, point))
-                    break;
-                _current = _next;
-                _next = null;
+                readNext = await SkipToAsync(skipping, point, ct) || extended;
             }
+
+            if (readNext) await AdvanceToAsync(point, ct);
             if (extended)
             {
                 // A held frame is no answer for a zone's frame beyond the clip: the source must really have one there.
@@ -182,6 +182,36 @@ internal sealed class ExportPictureReader : IAsyncDisposable
             _faulted = true;
             throw Failure(VideoDecodeError.DecoderFailed, ex.Message, ex);
         }
+    }
+
+    /// <summary>Advances while the next frame is at or before <paramref name="point"/>: the last such frame is the one
+    /// <see cref="SourceFrameSelector.Select"/> picks; at the end of the stream the last frame stays (hold-last).</summary>
+    private async ValueTask AdvanceToAsync(SourceSamplePoint point, CancellationToken ct)
+    {
+        while (true)
+        {
+            if (_next is null && !_ended)
+            {
+                _next = await _stream!.ReadFrameAsync(ct);
+                if (_next is null) _ended = true;
+            }
+            if (_next is null || !SourceFrameSelector.IsAtOrBefore(_next.Timestamp, _asset.StartTime, point)) return;
+            _current = _next;
+            _next = null;
+        }
+    }
+
+    /// <summary>D089: goes straight to the frame of <paramref name="point"/>. True when the next frame has to be read too: the frame did
+    /// not change, so the stream may have ended (then its last frame is held without asking again).</summary>
+    private async ValueTask<bool> SkipToAsync(ISkippingFrameStream stream, SourceSamplePoint point, CancellationToken ct)
+    {
+        if (_next is not null && !SourceFrameSelector.IsAtOrBefore(_next.Timestamp, _asset.StartTime, point)) return false;
+        var last = _current!.Timestamp;
+        _next = null;
+        var frame = await stream.ReadAtAsync(point, _asset.StartTime, keyFrame: false, ct);
+        if (frame is null) return true;
+        _current = frame;
+        return frame.Timestamp == last;
     }
 
     /// <summary>The failure of a zone's frame <paramref name="timelineFrame"/> the source has no frame for.</summary>

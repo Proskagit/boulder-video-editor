@@ -4,8 +4,9 @@ using Microsoft.Extensions.Logging;
 
 namespace AiVideoEditor.Timeline.Playback;
 
-/// <summary>Result of asking a <see cref="SpanReader"/> for a timeline frame.</summary>
-internal readonly record struct ReaderResult(DecodedFrame? Frame, VideoDecodeException? Error)
+/// <summary>Result of asking a <see cref="SpanReader"/> for a timeline frame. <paramref name="IsLate"/>: the newest picture there is,
+/// not the frame's own (D089: a sped-up clip while playing).</summary>
+internal readonly record struct ReaderResult(DecodedFrame? Frame, VideoDecodeException? Error, bool IsLate = false)
 {
     public static readonly ReaderResult NotReady = default;
     public bool IsReady => Frame is not null || Error is not null;
@@ -29,8 +30,15 @@ internal sealed class SpanReader : IAsyncDisposable
     private readonly CancellationTokenSource _cts = new();
     private readonly SemaphoreSlim _space;
     private readonly object _lock = new();
-    private readonly List<DecodedFrame> _buffer = new();
+    private readonly List<Buffered> _buffer = new();
+    private readonly SemaphoreSlim _wake = new(0, 1);   // D089: a paused sped-up reader waits for Play or the next frame
     private readonly Task _task;
+
+    /// <summary>D089: a skipping read says for which timeline frames its picture is the right one; a plain read does not (From > To).</summary>
+    private readonly record struct Buffered(DecodedFrame Frame, long From = 1, long To = 0)
+    {
+        public bool IsFor(long timelineFrame) => timelineFrame >= From && timelineFrame <= To;
+    }
 
     private DecodedFrame? _still;
     private DecodedFrame? _lastSelected;
@@ -104,7 +112,7 @@ internal sealed class SpanReader : IAsyncDisposable
             if (_error is not null || (IsStill && (_still is not null || _ended))) return true;
             if (_buffer.Count == 0) return _ended;
             var index = SourceFrameSelector.Select(Timestamps(), _asset.StartTime, SamplePoint(timelineFrame));
-            return index < _buffer.Count - 1 || _ended;
+            return index < _buffer.Count - 1 || _ended || _buffer[index].IsFor(timelineFrame);
         }
     }
 
@@ -112,7 +120,7 @@ internal sealed class SpanReader : IAsyncDisposable
     /// released so decoding can continue.</summary>
     public ReaderResult TryGet(long timelineFrame)
     {
-        Interlocked.Exchange(ref _lastRequestedFrame, timelineFrame);
+        if (Interlocked.Exchange(ref _lastRequestedFrame, timelineFrame) != timelineFrame) Wake();
         lock (_lock)
         {
             if (_error is not null) return new ReaderResult(null, _error);
@@ -136,11 +144,17 @@ internal sealed class SpanReader : IAsyncDisposable
                 _space.Release(index);
             }
 
-            if (_buffer.Count == 1 && !_ended)
-                return ReaderResult.NotReady; // the next frame might still be at or before the point
+            var picture = _buffer[0];
+            var late = false;
+            if (_buffer.Count == 1 && !_ended && !picture.IsFor(timelineFrame))
+            {
+                // The next frame might still be at or before the point. D089: a sped-up clip shows the newest picture meanwhile.
+                if (!_playing || picture.From > picture.To || timelineFrame < picture.From) return ReaderResult.NotReady;
+                late = !_approximate || timelineFrame - picture.To > _rate.Numerator / (4L * _rate.Denominator);
+            }
 
-            _lastSelected = _buffer[0];
-            return new ReaderResult(_lastSelected, null);
+            _lastSelected = picture.Frame;
+            return new ReaderResult(_lastSelected, null, late);
         }
     }
 
@@ -149,7 +163,7 @@ internal sealed class SpanReader : IAsyncDisposable
         (Int128)a.Pts * a.TimeBase.Numerator * b.TimeBase.Denominator >
         (Int128)b.Pts * b.TimeBase.Numerator * a.TimeBase.Denominator;
 
-    private List<SourceTimestamp> Timestamps() => _buffer.Select(f => f.Timestamp).ToList();
+    private List<SourceTimestamp> Timestamps() => _buffer.Select(f => f.Frame.Timestamp).ToList();
 
     private VideoDecodeException NoFrame() =>
         new(VideoDecodeError.NoVideo, $"'{_asset.FilePath}' produced no frame.");
@@ -177,7 +191,8 @@ internal sealed class SpanReader : IAsyncDisposable
                     Hardware = hardware,
                     Hdr = _asset.Hdr,   // D033: the same conversion as the thumbnail and the export
                     // D071 §2: a picture above 1080p (the «Оригинал» of a 4K source) needs the export's transport (D059 E1).
-                    Transport = (long)maxWidth * maxHeight > LargePicturePixels ? DecodeTransport.HighThroughput : DecodeTransport.Standard
+                    Transport = (long)maxWidth * maxHeight > LargePicturePixels ? DecodeTransport.HighThroughput : DecodeTransport.Standard,
+                    Skips = !IsStill && SkipsFrames
                 };
 
                 // A reader retired before its task ran (e.g. superseded by the next seek at once)
@@ -223,7 +238,7 @@ internal sealed class SpanReader : IAsyncDisposable
                     delivered++;
                     Publish(() =>
                     {
-                        _buffer.Add(frame);
+                        _buffer.Add(new Buffered(frame));
                         _lastBuffered = frame.Timestamp;
                     });
                 }
@@ -257,17 +272,26 @@ internal sealed class SpanReader : IAsyncDisposable
         }
     }
 
-    /// <summary>D085 §9: a clip so fast that at least this many of its frames pass in one of the timeline's reads only the shown ones.</summary>
-    private const double SkippingRatio = 2.5;
-
-    private bool SkipsFrames => _asset.NominalFrameRate is { IsValid: true } nominal && _rate.IsValid &&
-        (double)nominal.Numerator / nominal.Denominator * Span.Speed.Numerator / Span.Speed.Denominator >=
-        SkippingRatio * _rate.Numerator / _rate.Denominator;
+    /// <summary>D085 §9: a clip so fast that the reader prepares only the shown frames.</summary>
+    private bool SkipsFrames => SourceFrameSelector.SkipsFrames(Span.Speed, _asset.NominalFrameRate, _rate);
 
     private bool _playing;
 
     /// <summary>D085 §9: whether a late reader of a sped-up clip may leave timeline frames out (while playing only).</summary>
-    internal bool Playing { set { lock (_lock) _playing = value; } }
+    internal bool Playing
+    {
+        set
+        {
+            lock (_lock) _playing = value;
+            Wake();
+        }
+    }
+
+    private void Wake()
+    {
+        lock (_lock)
+            if (!_retired && _wake.CurrentCount == 0) _wake.Release();
+    }
 
     /// <summary>D085 §9: timeline frames were left out: its pictures are near the asked ones, not exact — never kept for a pause.</summary>
     internal bool IsApproximate { get { lock (_lock) return _approximate; } }
@@ -275,45 +299,101 @@ internal sealed class SpanReader : IAsyncDisposable
     private bool _approximate;
 
     /// <summary>
-    /// D085 §9: a sped-up clip, one read per timeline frame (playing on a 50 / 60 fps timeline every second frame, 25 / 30 pictures a
-    /// second: 4K60 at 4× takes nearly all the card decodes) instead of every source frame. Behind the playhead it goes on ahead of it,
-    /// by the time its reads take; late again within a second, it shows every 2nd, 4th, 8th timeline frame, then key frames.
+    /// D085 §9, D089: a sped-up clip, one read per timeline frame (playing on a 50 / 60 fps timeline every second one, 25 / 30 pictures
+    /// a second) instead of every source frame. What a read costs is measured; while playing, when the next picture would be late and
+    /// a key frame of the file is due, that key frame is read — nothing between is decoded. With none due it goes on reading, a
+    /// little behind, until the next one. Where the key frames are not known, a late reader goes on ahead of the playhead.
+    /// Paused, only the asked frame and, once the position rests, the next two are read.
     /// </summary>
     private async Task ReadSkippingAsync(ISkippingFrameStream stream, long from, Action delivered, CancellationToken ct)
     {
         var end = Math.Max(from + 1, Span.ShownEnd.ToFrameCeiling(_rate));
         var perSecond = (double)_rate.Numerator / _rate.Denominator;
-        long next = from, read = long.MinValue, jumped = long.MinValue / 2, step = perSecond > 40 ? 2 : 1, cost = 1;
-        var keyFrames = false;
+        var sourceRate = _asset.NominalFrameRate is { IsValid: true } nominal ? (double)nominal.Numerator / nominal.Denominator : perSecond;
+        var keys = stream.KeyFrames;
+        var cadence = perSecond > 40 ? 2 : 1;
+        double jumpCost = 0.015, frameCost = 0.0025, lastCost = 0;   // seconds: a key frame alone; each frame decoded on the way
+        long read = from - 1, lastTime = long.MinValue;              // the last read's timeline frame; its picture's time in the file
+        var lastWasKey = false;
         SourceSamplePoint? lastPoint = null;
+
+        long TimeOf(long timelineFrame)
+        {
+            var p = SamplePoint(timelineFrame);
+            return (long)(p.TicksNumerator / p.TicksDenominator) + _asset.StartTime.Ticks;
+        }
+        long FrameOf(long time) => (long)Math.Ceiling(((time - _asset.StartTime.Ticks - Span.SourceIn.Ticks) * (double)Span.Speed.Denominator / Span.Speed.Numerator
+                                                       + Span.TimelineStart.Ticks) / TimeSpan.TicksPerSecond * perSecond - 1e-6);
+        long KeyBefore(long time)
+        {
+            var i = keys.AsSpan().BinarySearch(time);
+            if (i < 0) i = ~i - 1;
+            return i < 0 ? long.MinValue : keys[i];
+        }
+        long? KeyAfter(long time)
+        {
+            var i = keys.AsSpan().BinarySearch(time);
+            i = i < 0 ? ~i : i + 1;
+            return i < keys.Length ? keys[i] : null;
+        }
+        double FramesTo(long time) => Math.Max(1, (time - Math.Max(lastTime, KeyBefore(time))) * sourceRate / TimeSpan.TicksPerSecond);
+
         while (true)
         {
             await _space.WaitAsync(ct);
             DecodedFrame? frame = null;
             var kept = false;
+            long next;
             try
             {
-                var asked = LastRequestedFrame;
                 bool playing;
-                lock (_lock)
+                long asked;
+                for (var rested = false; ; )
                 {
-                    playing = _playing;
-                    if (playing && step > 1) _approximate = true;
-                    if (next < asked)
+                    lock (_lock) playing = _playing;
+                    asked = LastRequestedFrame;
+                    next = read + 1;
+                    if (playing || next <= asked || read < from || (rested && next <= asked + 2) || next >= end) break;
+                    rested = !await _wake.WaitAsync(TimeSpan.FromMilliseconds(200), ct);
+                }
+
+                long? key = null;
+                var keyFrame = false;
+                if (!playing)
+                {
+                    next = Math.Max(next, asked);
+                }
+                else if (read >= from)
+                {
+                    next = read + cadence;
+                    if (keys.Length > 0)
                     {
-                        next = asked;
-                        if (playing)
+                        var decoding = FramesTo(TimeOf(next)) * frameCost * perSecond;
+                        var ready = asked + jumpCost * perSecond + decoding;
+                        if (KeyBefore(TimeOf(Math.Min(next, end - 1))) is var passed && passed > lastTime && FrameOf(passed) > read && decoding > cadence)
                         {
-                            if (asked - jumped < perSecond)
-                            {
-                                keyFrames |= step >= 8;
-                                step = Math.Min(8, step * 2);
-                            }
-                            jumped = asked;
-                            next += 2 * cost;   // a picture is certain once the one after it is there too
-                            _approximate = true;
+                            (key, next) = (passed, FrameOf(passed));   // more work than its time from the key frame it passes: that one
+                        }
+                        else if (next < ready)
+                        {
+                            // Due: the last one by the time it is read — or the next one, when it comes before the next picture
+                            // would be decoded (it then waits for its moment).
+                            var due = asked + (long)Math.Ceiling(jumpCost * perSecond) + cadence;
+                            var k = KeyBefore(TimeOf(Math.Min(due, end - 1)));
+                            if (k <= lastTime && KeyAfter(lastTime) is { } following && FrameOf(following) is var f && f <= ready && f < end) k = following;
+                            if (k > lastTime && FrameOf(k) > read) (key, next) = (k, FrameOf(k));
+                            else if (asked - next > perSecond / 2) next += (asked - next) / 4;
                         }
                     }
+                    else if (next < asked)
+                    {
+                        next = asked + Math.Clamp((long)Math.Ceiling(lastCost * perSecond), 1, (long)perSecond);
+                        keyFrame = lastCost > 0.25 && !lastWasKey;
+                    }
+                }
+                else if (asked > next)
+                {
+                    next = asked;   // the first picture is late already
                 }
                 next = Math.Min(next, end - 1);
                 if (next <= read)
@@ -321,18 +401,43 @@ internal sealed class SpanReader : IAsyncDisposable
                     Publish(() => _ended = true);
                     return;
                 }
-                var point = SamplePoint(next);
+                if (playing && (key is not null || keyFrame || next != read + 1))
+                    lock (_lock)
+                    {
+                        if (!_playing) continue;   // paused meanwhile: the pause counts on this reader being exact
+                        _approximate = true;
+                    }
+
+                // A key frame's own time, half a frame on: the last key frame at or before it is that one.
+                var point = key is { } at
+                    ? new SourceSamplePoint(at - _asset.StartTime.Ticks + (long)(TimeSpan.TicksPerSecond / sourceRate / 2), 1)
+                    : SamplePoint(next);
                 if (point != lastPoint)   // a held edge frame repeats its point
                 {
+                    var first = lastPoint is null && next == from;
+                    var frames = lastTime == long.MinValue ? 0 : FramesTo(TimeOf(next));
                     var started = System.Diagnostics.Stopwatch.GetTimestamp();
-                    frame = lastPoint is null && next == from ? await stream.ReadFrameAsync(ct)
-                        : await stream.ReadAtAsync(point, _asset.StartTime, keyFrames && playing, ct);
-                    cost = Math.Clamp((long)Math.Ceiling(System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalSeconds * perSecond), 1, (long)perSecond);
+                    frame = first ? await stream.ReadFrameAsync(ct) : await stream.ReadAtAsync(point, _asset.StartTime, key is not null || keyFrame, ct);
+                    lastCost = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalSeconds;
+                    lastWasKey = keyFrame;
+                    if (key is not null) jumpCost = Math.Clamp(0.7 * jumpCost + 0.3 * lastCost, 0.002, 0.2);
+                    else if (!first && frames >= 4) frameCost = Math.Clamp(0.7 * frameCost + 0.3 * Math.Max(0, lastCost - jumpCost) / frames, 0.0002, 0.1);
                     lastPoint = point;
+                    if (frame is not null)
+                        lastTime = (long)((Int128)frame.Timestamp.Pts * frame.Timestamp.TimeBase.Numerator * TimeSpan.TicksPerSecond / frame.Timestamp.TimeBase.Denominator);
                 }
                 read = next;
-                next += playing ? step : 1;
-                if (frame is null || (_lastBuffered is { } last && !IsAfter(frame.Timestamp, last))) continue;
+                if (frame is null || (_lastBuffered is { } last && !IsAfter(frame.Timestamp, last)))
+                {
+                    // The same picture again: the right one for this frame too.
+                    if (key is null && !keyFrame)
+                        Publish(() =>
+                        {
+                            if (_buffer.Count > 0 && _buffer[^1] is var same && same.From <= same.To &&
+                                (frame is null || frame.Timestamp == same.Frame.Timestamp)) _buffer[^1] = same with { To = next };
+                        });
+                    continue;
+                }
                 kept = true;
             }
             finally
@@ -342,7 +447,7 @@ internal sealed class SpanReader : IAsyncDisposable
             delivered();
             Publish(() =>
             {
-                _buffer.Add(frame);
+                _buffer.Add(new Buffered(frame, next, next));
                 _lastBuffered = frame.Timestamp;
             });
         }
@@ -378,5 +483,6 @@ internal sealed class SpanReader : IAsyncDisposable
         }
         _cts.Dispose();
         _space.Dispose();
+        _wake.Dispose();
     }
 }

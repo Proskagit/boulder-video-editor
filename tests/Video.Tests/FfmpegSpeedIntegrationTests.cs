@@ -113,6 +113,28 @@ public sealed class FfmpegSpeedIntegrationTests : IDisposable
     }
 
     [FfmpegTheory]
+    [InlineData(160)]
+    [InlineData(320)]
+    [InlineData(640)]
+    public async Task Above_4x_the_sound_stays_in_place_and_reaches_the_end(int steps)
+    {
+        // D089: the sound asked for above 4× — the file is silent up to 14 s, then a tone.
+        var path = Path.Combine(_dir, "late.mp4");
+        TestMedia.Run(FfmpegTools.Ffmpeg!, new[]
+        {
+            "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", @"aevalsrc=sin(2*PI*1000*t)*0.8*gte(t\,14):s=48000:d=20", "-c:a", "aac", "-b:a", "192k", path
+        });
+        var speed = ClipSpeed.FromSteps(steps);
+        var s = (double)speed.ToDecimal();
+        var (first, left) = await Decode(path, speed);
+        var onset = Array.FindIndex(left, x => Math.Abs(x) > 0.2);
+        var errorMs = (first + onset * s - 14.0 * Rate) / s / Rate * 1000;
+        _output.WriteLine($"{speed}: onset error {errorMs:0.00} ms");
+        Assert.InRange(errorMs, -30.0, 30.0);   // less than one frame of 30 fps
+        Assert.True(first + left.Length * s >= 20.0 * Rate);
+    }
+
+    [FfmpegTheory]
     [MemberData(nameof(SpeedSteps))]
     public async Task The_pitch_is_kept_and_the_source_reaches_the_end_of_the_file(int steps)
     {
@@ -144,6 +166,7 @@ public sealed class FfmpegSpeedIntegrationTests : IDisposable
     [InlineData(27, ",apad=pad_dur=0.25,atempo=1.35")]
     [InlineData(40, ",apad=pad_dur=0.25,atempo=2")]
     [InlineData(80, ",apad=pad_dur=0.25,atempo=4")]
+    [InlineData(640, ",apad=pad_dur=0.25,atempo=32")]   // D089
     public void Tempo_chain_per_speed(int steps, string chain)
     {
         Assert.Equal(chain, FfmpegAudioDecoder.TempoFilters(ClipSpeed.FromSteps(steps)));

@@ -65,6 +65,11 @@ public sealed record VideoDecodeRequest
     /// <summary>D082 §3: only the key frames are decoded (ffmpeg's <c>-skip_frame nokey</c>) — a sparse, cheap look at a whole file
     /// (a phone writes about one a second). Their timestamps are exact as always; for analyses only, never for showing a picture.</summary>
     public bool KeyframesOnly { get; init; }
+
+    /// <summary>D089: a sped-up clip — only some of its frames are prepared, so decoding is nearly all the work. In the Preview the
+    /// graphics card decodes it wherever hardware is allowed at all (turned videos too, as D085 §8's tiles); in the export
+    /// (<see cref="StrictEnd"/>) only HEVC in tiles, which the processor decodes many times slower.</summary>
+    public bool Skips { get; init; }
 }
 
 /// <summary>How a decoder hands its frames to the app (D059 E1). The frames, their order and their timestamps are the same
@@ -107,8 +112,15 @@ public interface ISkippingFrameStream : IVideoFrameStream
 {
     /// <summary>The frame <see cref="SourceFrameSelector"/> picks for <paramref name="point"/> (null: none). With
     /// <paramref name="keyFrame"/> only the key frame before it — nothing between is decoded. <see cref="IVideoFrameStream.ReadFrameAsync"/>
-    /// is not used after it.</summary>
+    /// goes on with the frame after it (D089).</summary>
     ValueTask<DecodedFrame?> ReadAtAsync(SourceSamplePoint point, MediaTime startTime, bool keyFrame, CancellationToken ct = default);
+
+    /// <summary>D089: whether going straight to a frame costs less than reading every frame up to it (the export asks; not for HEVC
+    /// in tiles on the processor, where every jump starts its decoding threads anew).</summary>
+    bool SkippingPays => true;
+
+    /// <summary>D089: the times of the file's key frames (its own timestamps in 100 ns, ascending); empty — not known.</summary>
+    System.Collections.Immutable.ImmutableArray<long> KeyFrames => [];
 }
 
 public enum VideoDecodeError

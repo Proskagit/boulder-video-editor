@@ -24,7 +24,7 @@ internal sealed class AudioPipeline : IAsyncDisposable
 
     /// <summary>What must match for a reader to be reused (gain and mute are applied by the mixer).</summary>
     private readonly record struct ReaderKey(Guid ClipId, Guid AssetId, MediaTime Start, MediaTime End, MediaTime SourceIn,
-        string FilePath, MediaTime StartTime, MediaTime PlayStart, MediaTime PlayEnd);
+        string FilePath, MediaTime StartTime, MediaTime PlayStart, MediaTime PlayEnd, ClipSpeed Speed);
 
     public AudioPipeline(PlaybackSnapshot snapshot, long seekGeneration, long startSample, AudioMixer mixer,
         IAudioDecoder decoder, PlaybackSettings settings, ILogger logger, AudioPipeline? previous = null)
@@ -120,7 +120,7 @@ internal sealed class AudioPipeline : IAsyncDisposable
         // another reader, never the old one taken over.
         var asset = SourceOf(span);
         return new ReaderKey(span.ClipId, span.AssetId, span.TimelineStart, span.TimelineEnd, span.SourceIn, asset.FilePath, asset.StartTime,
-            span.PlayStart, span.PlayEnd);
+            span.PlayStart, span.PlayEnd, span.Speed);   // D089: a short clip can keep its length at another speed
     }
 
     public async ValueTask DisposeAsync()

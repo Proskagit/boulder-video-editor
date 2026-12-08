@@ -128,6 +128,12 @@ The Inspector's **«Follow and people»** section.
 - **Best after the cut is done:** a new recognition replaces the subtitles of that place together with your corrections.
 - **The .srt file** for YouTube: «Save .srt…» or the check box in the export window. To keep the subtitles out of the picture itself, hide their track before the export.
 
+# Speed
+
+- **A clip's speed** is in the Inspector's «Appearance, disappearance and speed» section: from 0.25× to 32×, with buttons for the usual values. The arrows change it by 0.05, from 4× by 0.5, from 8× by 1.
+- **Above 4× a clip has no sound.** «Sound above 4×» turns it on. At 4× and slower the sound comes back by itself.
+- At high speeds the Preview may show fewer frames; on pause and in the export the frames are exact.
+
 # Sound
 
 - **A clip's volume** and its fade in / out are in the Inspector's «Audio» section. Volume points can be set and the line dragged right on the timeline.

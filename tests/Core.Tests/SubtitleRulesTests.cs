@@ -242,6 +242,11 @@ public class SubtitleRulesTests
         Assert.Equal([heard.Id], SubtitleBuilder.ClipsOf(project, []).Select(c => c.Id));
         Assert.Equal([song.Id], SubtitleBuilder.ClipsOf(project, [song.Id]).Select(c => c.Id));
         Assert.Empty(SubtitleBuilder.ClipsOf(project, [muted.Id]));
+        heard.Speed = ClipSpeed.FromSteps(81);                      // D089: silent above 4×
+        Assert.Empty(SubtitleBuilder.ClipsOf(project, []));
+        heard.FastSound = true;
+        Assert.Equal([heard.Id], SubtitleBuilder.ClipsOf(project, []).Select(c => c.Id));
+        heard.Speed = ClipSpeed.Normal;
         a.IsSolo = true;                                            // only the solo track is heard
         Assert.Empty(SubtitleBuilder.ClipsOf(project, []));
         (a.IsSolo, v.Volume) = (false, 0);

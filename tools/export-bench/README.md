@@ -58,6 +58,7 @@ dotnet build ..\AiVideoEditor-baseline\tools\export-bench -c Release -p:DefineCo
 | `vert-blur` | → 1080×1920 with the blurred background | 600 |
 | `vert4k-blur` | → 2160×3840 with the blurred background | 600 |
 | `4k120` | a 4K120 source in a 60 fps project | 600 |
+| `fast4`, `fast8`, `fast16`, `fast32` | D089: a clip at that speed → 1920×1080 (`AIVE_BENCH_FAST_FILE`: another file; `AIVE_BENCH_NOSKIP=1`: every frame read) | 600 (`fast32`: 300) |
 | `overlays` | 4K + outlined text, «Боулдер», heart rate, animated hold outlines | 600 |
 | `vhs` | 4K + the VHS template | 600 |
 | `tracks2` | two 4K video layers (picture in picture) | 600 |

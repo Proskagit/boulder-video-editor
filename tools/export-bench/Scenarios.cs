@@ -32,6 +32,10 @@ internal sealed class Scenarios
         ["vert-blur"] = ("4K60 source → vertical 1080×1920, blurred background", 600),
         ["vert4k-blur"] = ("4K60 source → vertical 2160×3840, blurred background", 600),
         ["4k120"] = ("4K120 source in a 60 fps project, 4K canvas", 600),
+        ["fast4"] = ("D089: AIVE_BENCH_FAST_FILE (default 4K60 H.264) at ×4, 1920×1080", 600),
+        ["fast8"] = ("… at ×8", 600),
+        ["fast16"] = ("… at ×16", 600),
+        ["fast32"] = ("… at ×32", 300),
         ["overlays"] = ("4K + outlined text + «Боулдер» + heart rate + animated hold outlines", 600),
         ["vhs"] = ("4K + the VHS template (a treatment)", 600),
         ["tracks2"] = ("4K, two video layers (picture in picture)", 600),
@@ -67,6 +71,15 @@ internal sealed class Scenarios
                 return p;
             }
             case "4k120": { var p = New(3840, 2160, rate); await Video(p, Track(p), File12(1), 0, frames); return p; }
+            case "fast4" or "fast8" or "fast16" or "fast32":
+            {
+                var p = New(1920, 1080, rate);
+                var speed = int.Parse(scenario["fast".Length..]);
+                var clip = await Video(p, Track(p), Environment.GetEnvironmentVariable("AIVE_BENCH_FAST_FILE") ?? File12(0), 0, frames);
+                clip.Speed = ClipSpeed.FromSteps(speed * 20);
+                clip.SourceOut = MediaTime.FromFrame(frames * speed, rate);
+                return p;
+            }
             case "hevc-vert": { var p = New(1080, 1920, rate); await Video(p, Track(p), Vivo, 0, frames); return p; }
             case "overlays":
             {

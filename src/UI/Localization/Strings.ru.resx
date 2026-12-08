@@ -813,6 +813,12 @@
   <data name="Inspector_FadeWholeFrames" xml:space="preserve">
     <value>Длительность появления и исчезания — целое число кадров.</value>
   </data>
+  <data name="Inspector_FastSound" xml:space="preserve">
+    <value>Звук выше 4×</value>
+  </data>
+  <data name="Inspector_FastSoundTip" xml:space="preserve">
+    <value>Выше 4× клип по умолчанию без звука. На 4× и медленнее звук есть всегда.</value>
+  </data>
   <data name="Inspector_FileName" xml:space="preserve">
     <value>Имя файла</value>
   </data>

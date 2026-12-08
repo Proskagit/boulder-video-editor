@@ -813,6 +813,12 @@ The file is replaced only when the export succeeds.</value>
   <data name="Inspector_FadeWholeFrames" xml:space="preserve">
     <value>A fade is a whole number of frames.</value>
   </data>
+  <data name="Inspector_FastSound" xml:space="preserve">
+    <value>Sound above 4×</value>
+  </data>
+  <data name="Inspector_FastSoundTip" xml:space="preserve">
+    <value>Above 4× a clip has no sound by default. At 4× and slower its sound is always there.</value>
+  </data>
   <data name="Inspector_FileName" xml:space="preserve">
     <value>File Name</value>
   </data>

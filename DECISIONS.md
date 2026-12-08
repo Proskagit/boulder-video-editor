@@ -13760,7 +13760,7 @@ recognising, the `.srt` taken later than the export's snapshot, Ctrl+Z after Ent
 
 ## D088 — Phase 68: the postponed small features (2026-12-08)
 
-**Status:** implemented on `feat/phase-68-small-features` (from `main` `53e4d8e`), the owner's check open. `project.json` **v32**. Portable 1.21.0.
+**Status:** implemented on `feat/phase-68-small-features` (from `main` `53e4d8e`); **accepted by the owner on 2026-12-08**, PR #101 merged (`fde83ef`), not released; the separate steps of its manual plan were not reported. `project.json` **v32**. Portable 1.21.0.
 Step 0: Phase 67 accepted, PR #100 merged `53e4d8e`, not released. The owner's order of the postponed features: 68 — this phase; 69 — the
 clip's speed up to ×32; 70 — the music's pieces by hand (FU-MU.2); 71 — the highlights' list with previews and a better gym rule (FU-HL.1).
 **Dropped by the owner for good:** the Insta360 marks and the clip-bound markers (FU-21.2).
@@ -13796,3 +13796,62 @@ When only a part of the models is missing, the offer names it and gives its own 
 ### 5. The format
 
 v32 writes the new members only when they differ from the defaults and ignores them in older files. 1.20.5 cannot open a v32 project.
+
+---
+
+## D089 — Phase 69: a clip's speed up to ×32 (2026-12-08)
+
+**Status:** implemented on `feat/phase-69-speed-x32` (from `main` `fde83ef`), the owner's check open. `project.json` **v33**. Portable 1.22.0.
+Step 0: Phase 68 accepted, PR #101 merged (`fde83ef`), not released.
+
+### 1. The speed
+
+- `ClipSpeed` is still k / 20, now 5 ≤ k ≤ 640 (0.25×–32×): D022's exact arithmetic is unchanged.
+- The Inspector: the arrows step by 0.05 below 4×, 0.5 from 4×, 1 from 8×; buttons 0.5, 1, 2, 4, 8, 16, 32. Any multiple of 0.05 can be typed.
+- The group Inspector has no speed field, as before.
+
+### 2. The sound
+
+- Above 4× a clip has no sound by default: it is not decoded, does not duck the music, gets no new subtitles, and its waveform is drawn as muted.
+- «Звук выше 4×» (`FastSound`, a video's own sound or an audio clip) turns it on; the pitch is kept (one `atempo`).
+- Nothing of the clip changes with the speed, so at 4× and slower the sound is as before.
+
+### 3. The Preview
+
+From 2.5 source frames per timeline frame only the shown frames are prepared (D085 §9), now always decoded on the graphics card inside the app
+(turned videos too). The reader measures what a frame costs. When the next picture would be late, it shows the file's next due key frame
+(`Mp4KeyFrames`, from the MP4's header). On pause the exact frame is decoded.
+
+Pictures a second / the longest still, a 60 fps timeline (the bench, without the window's drawing; 30 is the aim):
+
+| Source, 4K60 | | ×4 | ×8 | ×16 | ×32 |
+|---|---|---|---|---|---|
+| H.264, key frames 2.5 s apart | before | 11 / 1776 ms | 3 / 1407 | 3 / 1080 | 3 / 855 |
+| | now | 29 / 63 ms | 17 / 94 | 13 / 172 | 15 / 190 |
+| HEVC, phone («Карелия») | before | 30 / 48 ms | 24 / 486 | 7 / 498 | 14 / 268 |
+| | now | 30 / 48 ms | 26 / 111 | 21 / 112 | 31 / 48 |
+| HEVC HLG (vivo) | before | 4 / 1187 ms | 6 / 1002 | 3 / 695 | 3 / 782 |
+| | now | 30 / 48 ms | 30 / 49 | 24 / 94 | 32 / 48 |
+
+### 4. The export
+
+- The same frames as before; those between are decoded only where needed and never prepared. The canvases' hash is equal to reading every
+  frame on the processor in all 12 cases below; a test compares the bytes, open GOPs included.
+- HEVC in tiles at such a speed is decoded on the graphics card, as the Preview does, turned videos too
+  (this replaces D085 §8's «the export decodes as before» for such clips). If the card fails, the export goes on in software.
+- Export fps before → now (150 frames, 1920 × 1080, preset «Быстрый»):
+
+| Source, 4K60 | ×4 | ×8 | ×16 | ×32 |
+|---|---|---|---|---|
+| H.264 | 51 → 56 | 29 → 30 | 14 → 15 | 7.2 → 8.1 |
+| HEVC, phone («Карелия») | 15 → 54 | 7.2 → 42 | 3.8 → 29 | 1.9 → 19 |
+| HEVC HLG (vivo) | 30 → 32 | 16 → 16 | 8.1 → 8.9 | 4.1 → 5.3 |
+
+### 5. The format
+
+v33 allows speeds above 4× and writes `fastSound` only when set. A file before v33 with such a speed is damaged. 1.21.0 cannot open a v33 project.
+
+### 6. Limits
+
+A file decoded by `ffmpeg.exe` (no decoder DLLs, or a file they refuse) is read frame by frame: the Preview falls behind, the export is slow but exact.
+H.264 with rare key frames stays below 30 pictures a second above ×4.

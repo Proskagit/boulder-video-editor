@@ -73,7 +73,7 @@ public class SpeedPersistenceTests
         Assert.Equal((S(4), S(6), S(1), S(7)), (video.TimelineStart, video.Duration, video.SourceIn, video.SourceOut));
 
         var saved = JsonNode.Parse(ProjectSerializer.Serialize(loaded, Folder))!;
-        Assert.Equal(32, saved["formatVersion"]!.GetValue<int>());
+        Assert.Equal(33, saved["formatVersion"]!.GetValue<int>());
         var clip = Clip(saved);
         Assert.False(clip.ContainsKey("speed"));                           // the v1 number is not written
         Assert.Equal(1, clip["speedRatio"]!["numerator"]!.GetValue<long>());
@@ -181,6 +181,25 @@ public class SpeedPersistenceTests
     }
 
     [Fact]
+    public void V33_stores_speeds_up_to_32x_and_the_sound_above_4x_and_older_versions_have_neither()
+    {
+        var project = SpeedProject();   // D089
+        var video = (VideoClip)project.Timeline.VideoTracks[0].Clips[0];
+        Assert.DoesNotContain("fastSound", ProjectSerializer.Serialize(project, Folder));   // written only when set
+        (video.Speed, video.Duration, video.FastSound) = (ClipSpeed.Max, F(104) - F(100), true);
+        ((AudioClip)project.Timeline.AudioTracks[0].Clips[0]).FastSound = true;
+
+        var json = ProjectSerializer.Serialize(project, Folder);
+        var loaded = Load(json);
+        var clip = (VideoClip)loaded.Timeline.VideoTracks[0].Clips[0];
+        Assert.Equal((ClipSpeed.Max, true, S(1), S(7)), (clip.Speed, clip.FastSound, clip.SourceIn, clip.SourceOut));
+        Assert.True(((AudioClip)loaded.Timeline.AudioTracks[0].Clips[0]).FastSound);
+        Assert.Equal(json, ProjectSerializer.Serialize(loaded, Folder));
+
+        Assert.Contains("damaged", Rejected(json.Replace("\"formatVersion\": 33", "\"formatVersion\": 32")).Message);
+    }
+
+    [Fact]
     public void A_recovery_file_keeps_the_speed()
     {
         var info = new RecoveryInfo(Folder, DateTimeOffset.UnixEpoch, 1, DateTimeOffset.UnixEpoch);
@@ -191,7 +210,7 @@ public class SpeedPersistenceTests
     public static TheoryData<string, Action<JsonObject>> Damages => new()
     {
         { "not a multiple of 0.05", c => c["speedRatio"] = new JsonObject { ["numerator"] = 1, ["denominator"] = 3 } },
-        { "above 4x", c => c["speedRatio"] = new JsonObject { ["numerator"] = 81, ["denominator"] = 20 } },
+        { "above 32x", c => c["speedRatio"] = new JsonObject { ["numerator"] = 641, ["denominator"] = 20 } },
         { "below 0.25x", c => c["speedRatio"] = new JsonObject { ["numerator"] = 1, ["denominator"] = 5 } },
         { "zero", c => c["speedRatio"] = new JsonObject { ["numerator"] = 0, ["denominator"] = 1 } },
         { "zero denominator", c => c["speedRatio"] = new JsonObject { ["numerator"] = 1, ["denominator"] = 0 } },

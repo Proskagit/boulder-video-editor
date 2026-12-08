@@ -252,7 +252,7 @@ public sealed record DissolveZone(Guid LeftClipId, Guid RightClipId, MediaTime S
 }
 
 /// <summary>An audible source: a VideoClip with an audio stream (on any video track, hidden or
-/// not) or an AudioClip. Clips on muted tracks are left out. A muted clip stays in the snapshot
+/// not) or an AudioClip. Clips on muted tracks and clips silenced by their speed (D089) are left out. A muted clip stays in the snapshot
 /// with <see cref="IsMuted"/> set (mixed at zero gain), so its reader keeps running and unmuting
 /// — like a volume change — only changes the mix, never the decoding. <see cref="Gain"/> is the
 /// clip's volume either way.</summary>

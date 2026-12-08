@@ -82,7 +82,7 @@ public class FollowScalePersistenceTests
     public void A_version_29_file_opens_with_the_scale_as_before_and_is_saved_as_version_30_differing_only_in_the_version()
     {
         var current = Save(Build(dynamic: false));
-        var loaded = Load(current.Replace("\"formatVersion\": 32", "\"formatVersion\": 29"));
+        var loaded = Load(current.Replace("\"formatVersion\": 33", "\"formatVersion\": 29"));
         Assert.All(loaded.Timeline.VideoTracks[0].Clips.OfType<VideoClip>().Single().Follow!.Parts, p => Assert.False(p.DynamicScale));
         Assert.Equal(current, Save(loaded));
 

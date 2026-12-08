@@ -143,7 +143,7 @@ public sealed partial class TimelineViewModel
         };
         if (media is null || _waveforms.Get(media.MediaAssetId) is not { } data) return null;
         return new ClipWaveform(data, media.TimelineStart, media.TimelineEnd, media.SourceIn, media.Speed, volume,
-            muted || track.IsMuted, lowerHalf, PixelsPerSecond);
+            muted || track.IsMuted || AudioProperties.IsSilencedBySpeed(media), lowerHalf, PixelsPerSecond);
     }
 
     /// <summary>Called by the view whenever it scrolls or resizes.</summary>

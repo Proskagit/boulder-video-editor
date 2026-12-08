@@ -167,6 +167,12 @@ public sealed class TimelineWaveformTests
         Assert.Same(Data, Row(clip).Waveform!.Data);
 
         clip.IsMuted = false;
+        clip.Speed = ClipSpeed.FromSteps(160);   // D089: silent above 4×
+        _projects.NotifyTimelineChanged();
+        Assert.True(Row(clip).Waveform!.IsMuted);
+        clip.Speed = ClipSpeed.Normal;
+        _projects.NotifyTimelineChanged();
+        Assert.False(Row(clip).Waveform!.IsMuted);
         _projects.Current.Timeline.AudioTracks[0].IsMuted = true;
         _projects.NotifyTimelineChanged();
         Assert.True(Row(clip).Waveform!.IsMuted);

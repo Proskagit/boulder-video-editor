@@ -129,10 +129,12 @@ public class AudioMixEditTests
         video.Cleanup = new AudioCleanup(30, 0);
         video.FadeIn = F(f, 5);
         video.SoundFadeIn = F(f, 12);
+        video.FastSound = true;   // D089
         Ok(f.Service.UnlinkAudio(video.Id));
         var sound = f.Project.Timeline.AudioTracks.SelectMany(t => t.Clips).OfType<AudioClip>().Single(c => c.MediaAssetId == video.MediaAssetId);
         Assert.Equal(video.Volumes, sound.Volumes);
         Assert.Equal(new AudioCleanup(30, 0), sound.Cleanup);
+        Assert.True(sound.FastSound);
         Assert.Equal(F(f, 12), sound.FadeIn);
     }
 
