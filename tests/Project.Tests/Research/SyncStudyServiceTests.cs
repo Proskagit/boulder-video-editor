@@ -1,4 +1,5 @@
 using AiVideoEditor.Core.Telemetry.Research;
+using AiVideoEditor.Core.Telemetry;
 using AiVideoEditor.Project.Research;
 using Xunit;
 using static AiVideoEditor.Project.Tests.Research.StudyTestFiles;
@@ -50,6 +51,19 @@ public sealed class SyncStudyServiceTests : IDisposable
         var frozen = _service.Freeze("rev 1");
         Assert.True(frozen.Ok);
         Assert.Equal(1, frozen.Revision!.Number);
+    }
+
+    [Fact]
+    public async Task A_climb_the_import_moved_is_recorded_as_the_file_states_it()
+    {
+        var workout = Workout();
+        var segments = (WorkoutSegment[])workout.Segments;
+        var stated = segments[0];
+        segments[0] = stated with { StartUtc = T0.AddSeconds(122), EndUtc = T0.AddSeconds(143), Stated = new WorkoutInterval(stated.StartUtc, stated.EndUtc) };
+
+        var study = await _service.CreateAsync(Fit, workout, new[] { Video(A), Video(B) });
+
+        Assert.Equal((stated.StartUtc, stated.EndUtc), (study.Draft.Fit.Climbs[0].StartUtc, study.Draft.Fit.Climbs[0].EndUtc));
     }
 
     [Fact]

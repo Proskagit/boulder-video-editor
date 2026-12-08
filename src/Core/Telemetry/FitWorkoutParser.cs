@@ -10,7 +10,7 @@ namespace AiVideoEditor.Core.Telemetry;
 /// <para>One reader by the FIT standard for every maker: it uses what the file contains and refuses it only when nothing a
 /// video can be matched with is there (no absolute times, or neither heart rate nor splits). The maker
 /// (<see cref="FitVendor"/>) is recognised for the summary and the log; the two makers' known differences are rules on the
-/// data, not on the maker's name.</para>
+/// data, not on the maker's name — but for COROS's misplaced first climb (<see cref="PlaceFirstClimb"/>).</para>
 /// <para>COROS (APEX 4, the owner's exports of 2026-08-08 and 2026-09-27, protocol 2.0, profile 21.158): <c>file_id</c>
 /// with the device's name, one <c>session</c> / <c>lap</c> / <c>activity</c>, timer <c>event</c>s, 1 s <c>record</c>s,
 /// the climbing <c>split</c>s (message 312: type 9 climb, 10 rest; 15 / 16 the split's average / maximum heart rate).</para>
@@ -90,6 +90,7 @@ public static class FitWorkoutParser
         var pauses = ReadPauses(messages);
         var heartRate = ReadHeartRate(messages, warnings);
         var segments = ReadSegments(messages, warnings);
+        if (VendorOf(manufacturer) == FitVendor.Coros) PlaceFirstClimb(segments, ToUtc(start), pauses, messages);
         if (heartRate.Count == 0 && !segments.Any(s => s.Kind == WorkoutSegmentKind.Climb))
             throw new TrainingFileException(TrainingFileError.NoTrainingData, "The activity has neither heart-rate samples nor climbs.");
 
@@ -321,6 +322,58 @@ public static class FitWorkoutParser
 
         if (invalid > 0) warnings.Add(new TrainingFileWarning(TrainingFileWarningKind.InvalidSegments, invalid));
         return segments;
+    }
+
+    /// <summary>How far COROS's altitude may lead or trail a split's times (2 s on the owner's exports), and the shortest
+    /// misplacement that can be told from it.</summary>
+    private static readonly TimeSpan FirstClimbSlack = TimeSpan.FromSeconds(3);
+
+    /// <summary>The altitude's steps (FIT record field 2, 0.2 m each) that are a climb (1 m), and the most that is standing
+    /// on the ground (0.4 m).</summary>
+    private const long ClimbRise = 5;
+
+    private const long GroundRise = 2;
+
+    /// <summary>
+    /// D062 amendment 2: COROS begins the first climb's split at the training's start — the wait before the climb belongs to
+    /// it (its heart rate and calories cover both) — but states the climb's own duration, so the stated interval lies too
+    /// early by the wait (83, 122 and 504 s on the owner's three exports). The climb ends where the next split begins. It is
+    /// moved there only when two signs agree: time between the two splits that no pause explains, and the altitude — flat at
+    /// the stated time, a climb at the new one. Otherwise the file's time stays. The stated interval is kept in
+    /// <see cref="WorkoutSegment.Stated"/>.
+    /// </summary>
+    private static void PlaceFirstClimb(List<WorkoutSegment> segments, DateTimeOffset recordingStart,
+        IReadOnlyList<WorkoutInterval> pauses, IReadOnlyList<FitMessage> messages)
+    {
+        if (segments.Count < 2 || segments[0] is not { Index: 0, Kind: WorkoutSegmentKind.Climb } first || segments[1].Index != 1) return;
+        if (first.StartUtc != recordingStart || first.Elapsed <= MediaTime.Zero) return;
+
+        var end = segments[1].StartUtc;
+        var start = end.AddTicks(-first.Elapsed.Ticks);
+        var paused = pauses.Where(p => p.Overlaps(first.StartUtc, end))
+            .Sum(p => Math.Min(p.End.UtcTicks, end.UtcTicks) - Math.Max(p.Start.UtcTicks, first.StartUtc.UtcTicks));
+        if ((start - first.StartUtc).Ticks - paused <= FirstClimbSlack.Ticks) return;
+        if (pauses.Any(p => p.Overlaps(start, end))) return;   // a pause inside the climb: its start is not end − elapsed
+
+        // The stated time only up to the new one: after a short wait the two overlap.
+        var statedEnd = first.End < start - FirstClimbSlack ? first.End : start - FirstClimbSlack;
+        if (Rise(first.StartUtc, statedEnd) is not <= GroundRise || Rise(start - FirstClimbSlack, end + FirstClimbSlack) is not >= ClimbRise) return;
+
+        segments[0] = first with { StartUtc = start, EndUtc = end, Stated = new WorkoutInterval(first.StartUtc, first.EndUtc) };
+
+        long? Rise(DateTimeOffset from, DateTimeOffset to)
+        {
+            long? low = null, high = null;
+            foreach (var m in messages)
+            {
+                if (m.GlobalNumber != RecordMessage || m.Get(2) is not { } altitude || m.Get(FitFile.TimestampField) is not { } seconds) continue;
+                var time = ToUtc(seconds);
+                if (time < from || time > to) continue;
+                low = low is { } l ? Math.Min(l, altitude) : altitude;
+                high = high is { } h ? Math.Max(h, altitude) : altitude;
+            }
+            return high - low;
+        }
     }
 
     /// <summary>A climb's route (split fields 69–73); null when the split states none of them. A value outside its enum is

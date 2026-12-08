@@ -41,8 +41,8 @@ Earlier notes: `VideosForTest/R3_COROS_preliminary/notes.md` (local, not committ
 | Timer events | start 07:02:39, stop 08:18:17, start 08:18:45, stop 08:39:14 — one 28 s pause |
 | Records | 5 769 at 1 s (one 28 s gap = the pause), monotonic; heart rate in 5 766 (85–169 bpm), altitude in 5 755, field 42 (activity type); **no GPS** |
 | Splits (message 312) | 33: type 9 climb (14), 10 rest (19); start / end in whole seconds, elapsed in ms; fields 15 / 16 = the split's average / maximum HR (equal to the records' in 30 of 33 splits) |
-| Grade (6C / 7A), flash | not found in any standard field; no developer field descriptions in the file |
-| Result (onsight / attempt) | split field 71 (3 or 2 or empty) — **not confirmed**: six 3s and three 2s against five onsights and four attempts in the app |
+| Grade (6C / 7A), flash | none in this export; later exports have the grade in split fields 69 / 70 (D062); flash is in none |
+| Result (onsight / attempt) | split field 71 (3 or 2 or empty) — **confirmed 2026-12-08** (D062 amendment 2): six 3s and three 2s = five onsights + one redpoint and three attempts in the app (first misread as four attempts) |
 
 Video side: 3840 × 2160 HEVC ≈ 60 fps SDR, one vertical (preliminary notes). **Recording time, measured 2026-10-29**
 (ffprobe on all 16 videos): `creation_time` is present in the container format, the video and the audio stream (equal),
@@ -353,8 +353,10 @@ What both trainings show:
   constant lag of 4.6 s);
 - short attempts (3.4–14.5 s) can be missing from the FIT; a FIT climb can have no attempt (C10 of 27.09, by the owner's
   observation); a boundary between two rests need not be an attempt;
-- the first climb starts at the activity's start, followed by a gap without splits (122 s on 27.09, 83 s on 08.08);
-- grade and result are not in the standard FIT (set by hand in the overlay, §6.3).
+- the first climb starts at the activity's start, followed by a gap without splits (122 s on 27.09, 83 s on 08.08) — explained and
+  corrected at the import by D062 amendment 2 (2026-12-08);
+- grade and result are not in the standard FIT (set by hand in the overlay, §6.3) — superseded by D062 §3 and amendment 2: split
+  fields 69–71.
 
 Not established: the source of short tones heard at many FIT boundaries on 08.08 (20 of 36) and at few on 27.09 (6 of
 34) — an observation, not evidence of the clocks' synchronisation. Body position and height were not studied.

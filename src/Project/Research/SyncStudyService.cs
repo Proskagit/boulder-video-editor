@@ -482,7 +482,8 @@ public sealed class SyncStudyService : ISyncStudyService
         IProgress<StudyHashProgress>? progress, CancellationToken ct)
     {
         var print = await HashOrThrowAsync(fitPath, progress, ct).ConfigureAwait(false);
-        var climbs = workout.Climbs.Select(c => new StudyClimb(c.Index, c.ClimbNumber!.Value, c.StartUtc, c.Elapsed.Ticks, c.EndUtc)).ToList();
+        var climbs = workout.Climbs.Select(c => new StudyClimb(c.Index, c.ClimbNumber!.Value, c.StatedStartUtc, c.Elapsed.Ticks, c.Stated?.End ?? c.EndUtc)).ToList();
+        // (The climbs as the file states them: a study is a record of the file, D062 amendment 2.)
         // The watch's offset only as the parser found it usable (null otherwise) — an observation, never the hypothesis h.
         var offset = workout.UtcOffset is { } o ? (int?)checked((int)(o.Ticks / TimeSpan.TicksPerMinute)) : null;
         return (print, new StudyFit(fitKey, print.Sha256, print.Before.SizeBytes, TrainingActivity.Of(workout), climbs, offset));

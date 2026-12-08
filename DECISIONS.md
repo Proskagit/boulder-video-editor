@@ -10434,6 +10434,25 @@ added, «Общие» / «FFmpeg» / «Таймлайн и разметка» / 
 the route's holds only — the Inspector shows **the «Зацепки» section alone** (opened), none of the video's other sections
 (transform, crop, people, fades, training, audio, …).
 
+### D062 amendment 2 — COROS's first climb at its real time (the owner, 2026-12-08)
+
+Research: `docs/COROS_FIT_ROUTE_METADATA_RESEARCH.md`. COROS begins the first climb's split at the training's start (the wait before
+the climb belongs to it) but states the climb's own duration, so the climb lay too early by the wait: 83 s (08.08), 123 s (27.09),
+504 s (25.11). Its video got no area; a video of the training's start could get a false one.
+
+1. The import moves **the first climb of a COROS file** to end where the next split begins, only when **two signs agree**: more than 3 s
+   between its stated place and the new one that no pause explains, and the altitude — at most 0.4 m at the stated time (up to 3 s before
+   the new one, when the two overlap), at least 1 m at the new one. Otherwise (no altitude, no next split, a pause inside the climb, a start of its own) the file's time stays. An exception
+   by the maker to §1's one reader.
+2. The stated interval is kept (`WorkoutSegment.Stated`) and still names the climb (`ClimbIdentity`): saved marks, declined climbs and
+   areas keep their climb; the sync study records the file as stated. No `project.json` change.
+3. Areas and marks made earlier are not moved. «Распознать прохождения из FIT» gives the right video its area; a false one is deleted by
+   hand. An untouched mark made by the old time gives neither an area its start nor the calibration a value. A video whose `Z` was set by
+   climb 1 needs it set again.
+4. The route fields are confirmed on three COROS trainings: the result in 36 of 36 climbs, the grade in 27 of 27 (08.08, 25.11). §3's
+   doubt about 27.09 was a misread screenshot (5 onsights + 1 redpoint = 6 completed). Flash / Onsight / Redpoint / Repeat are not in the
+   file: all are «completed».
+
 
 ## D063 — Phase 44: Transform keyframes, canvas snapping, the route plate and the heart rate in any corner *(set by the owner's task of 2026-11-17; implemented 2026-11-17)*
 

@@ -58,6 +58,14 @@ public sealed record WorkoutSegment(
     /// <summary>The route's grade and the attempt's result as the watch stored them (FIT split fields 69–73); null when the
     /// split states none of them.</summary>
     public ClimbRoute? Route { get; init; }
+
+    /// <summary>The split's interval as the file states it, when the import moved the split (COROS's first climb, D062
+    /// amendment 2); null for every other split.</summary>
+    public WorkoutInterval? Stated { get; init; }
+
+    /// <summary>The start the file states — what names the split (<see cref="ClimbIdentity"/>), so a climb the import moved
+    /// stays the climb of the projects saved before.</summary>
+    public DateTimeOffset StatedStartUtc => Stated?.Start ?? StartUtc;
 }
 
 /// <summary>A non-fatal finding of the import: data that was left out, with how many items it concerned.</summary>

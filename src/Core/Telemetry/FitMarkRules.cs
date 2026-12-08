@@ -113,8 +113,8 @@ public static class FitMarkRules
         return marks;
     }
 
-    /// <summary>A climb split's full identity (D050 B8).</summary>
-    public static ClimbIdentity IdentityOf(WorkoutSegment climb) => new(climb.Index, climb.ClimbNumber ?? 0, climb.StartUtc);
+    /// <summary>A climb split's full identity (D050 B8), by the start the file states.</summary>
+    public static ClimbIdentity IdentityOf(WorkoutSegment climb) => new(climb.Index, climb.ClimbNumber ?? 0, climb.StatedStartUtc);
 
     /// <summary>The climb of the workout a mark names, or null (another FIT, or no FIT read).</summary>
     public static WorkoutSegment? ClimbOf(ClimbingWorkout? workout, ClimbIdentity identity) =>
@@ -186,6 +186,12 @@ public static class FitMarkRules
     /// <summary>Whether a mark counts for the calibration (D051 §5.8): a <c>clamped</c> mark without a link does not.</summary>
     public static bool IsUsable(FitMark mark) => mark.LinkedClipId is not null || mark.Position.Kind != FitMarkPositionKind.Clamped;
 
+    /// <summary>A mark nobody touched (proposed or clamped, not linked) made by the file's wrong time of a climb the import
+    /// moves now (D062 amendment 2): it says nothing about the climb's start — neither to the calibration nor to an area.</summary>
+    public static bool IsMadeByStatedTime(FitMark mark, WorkoutSegment climb) =>
+        climb.Stated is { } stated && mark.LinkedClipId is null && mark.Position.Kind != FitMarkPositionKind.Moved &&
+        mark.AutoStartUtc == stated.Start.AddTicks(-mark.StartCorrectionTicks);
+
     /// <summary>The observations of a save (D051 §5.8): one per usable mark whose climb is in the training's FIT —
     /// <c>c = W_FITStart − W(effective start)</c>, or no value when the video of its effective start has no <c>Z</c>
     /// (§5.9). Empty while the FIT is not usable (nothing is known of the climbs).</summary>
@@ -195,7 +201,7 @@ public static class FitMarkRules
         var observations = new List<CalibrationObservation>();
         foreach (var mark in training.Marks)
         {
-            if (!IsUsable(mark) || ClimbOf(workout, mark.Climb) is not { } climb) continue;
+            if (!IsUsable(mark) || ClimbOf(workout, mark.Climb) is not { } climb || IsMadeByStatedTime(mark, climb)) continue;
             var key = new CalibrationKey(training.Activity, mark.Climb);
             long? value = WatchTimeOfStart(mark, project) is { } w ? climb.StartUtc.UtcTicks - w.UtcTicks : null;
             observations.Add(new CalibrationObservation(key, value, mark.PositionChangedAt));
