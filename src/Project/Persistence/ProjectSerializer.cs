@@ -29,7 +29,8 @@ namespace AiVideoEditor.Project.Persistence;
 public static class ProjectSerializer
 {
     public const string FormatId = "AiVideoEditor.Project";
-    /// <summary>31 since Phase 67 (D087): a text clip that is a subtitle.
+    /// <summary>32 since Phase 68 (D088): a text background's rounding and «По строкам», the plates' X / Y offsets.
+    /// 31 since Phase 67 (D087): a text clip that is a subtitle.
     /// 27 since Phase 54 (D073): «Итоги» (a template kind), FLASH (a status), a template's language and «Боулдер»'s stated attempts.
     /// 26 since Phase 50 (D069): the main track's magnet and a video clip's colour correction.
     /// 20 since Phase 42 (D061): a video clip's Follow and its outlines hidden behind people. 19 since Phase 38: a video clip's blurred background.
@@ -45,7 +46,7 @@ public static class ProjectSerializer
     /// files without the text style and motion, version 7 files with dissolves only; all are saved as version 8. A newer
     /// version is refused, so an older build never drops what it doesn't know on a save.
     /// </summary>
-    public const int CurrentFormatVersion = 31;
+    public const int CurrentFormatVersion = 32;
     public const string RecoveryFormatId = "AiVideoEditor.Recovery";
 
     /// <summary>The first version with fades and anchored transitions (D025).</summary>
@@ -53,6 +54,9 @@ public static class ProjectSerializer
 
     /// <summary>The first version with subtitles (D087).</summary>
     private const int SubtitlesVersion = 31;
+
+    /// <summary>The first version with the background's rounding, «По строкам» and the plates' offsets (D088).</summary>
+    private const int CloudsAndOffsetsVersion = 32;
 
     /// <summary>The first version with links, unlinked sound and audio clips of video files (D032).</summary>
     private const int AudioEditingVersion = 4;
@@ -669,7 +673,12 @@ public static class ProjectSerializer
                 Outline = t.Outline == TextOutline.Default ? null
                     : new TextOutlineDto { Enabled = t.Outline.IsEnabled, ColorHex = t.Outline.ColorHex, Thickness = t.Outline.Thickness },
                 Background = t.Background == TextBackground.Default ? null
-                    : new TextBackgroundDto { Enabled = t.Background.IsEnabled, ColorHex = t.Background.ColorHex, Opacity = t.Background.Opacity },
+                    : new TextBackgroundDto
+                    {
+                        Enabled = t.Background.IsEnabled, ColorHex = t.Background.ColorHex, Opacity = t.Background.Opacity,
+                        Corner = t.Background.Corner.Equals(TextBackground.CornerFactor) ? null : t.Background.Corner,
+                        PerLine = t.Background.PerLine ? true : null
+                    },
                 MotionIn = ToDto(t.MotionIn),
                 MotionOut = ToDto(t.MotionOut),
                 Italic = t.Italic ? true : null,
@@ -702,6 +711,8 @@ public static class ProjectSerializer
                 ShowHeartRate = p.Kind == TemplateKind.Boulder ? p.ShowHeartRate : null,
                 HeartColorHex = p.Kind == TemplateKind.Boulder ? p.HeartHex : null,
                 PlateCorner = p.Kind == TemplateKind.Boulder && p.PlateCorner != OverlayCorner.BottomLeft ? p.PlateCorner : null,
+                PlateOffsetX = Share(p.PlateOffset.X), PlateOffsetY = Share(p.PlateOffset.Y),
+                HeartOffsetX = Share(p.HeartOffset.X), HeartOffsetY = Share(p.HeartOffset.Y),
                 Attempts = p.Kind == TemplateKind.Boulder ? p.Attempts : null,
                 Language = p.Kind is TemplateKind.Boulder or TemplateKind.Summary ? p.Language : null,
                 OwnBackground = p.Kind == TemplateKind.Summary && p.OwnBackground ? true : null
@@ -1302,6 +1313,8 @@ public static class ProjectSerializer
                 // D063 §C: absent — bottom left (an older file's plate, and the default).
                 PlateCorner = p.Template != TemplateKind.Boulder || formatVersion < KeyframesVersion || p.PlateCorner is null ? OverlayCorner.BottomLeft
                     : Enum.IsDefined(p.PlateCorner.Value) ? p.PlateCorner.Value : throw Damaged("unknown route plate corner"),
+                PlateOffset = Offset(p.PlateOffsetX, p.PlateOffsetY, formatVersion),
+                HeartOffset = Offset(p.HeartOffsetX, p.HeartOffsetY, formatVersion),
                 // D073 (v27): absent — Russian words (an older file), counted attempts, over the video.
                 Language = formatVersion < SummaryVersion || p.Language is null ? TemplateLanguage.Russian
                     : Enum.IsDefined(p.Language.Value) ? p.Language.Value : throw Damaged("unknown template language"),
@@ -1504,6 +1517,16 @@ public static class ProjectSerializer
         DisappearFade = new MediaTime(dto.DisappearFadeTicks ?? throw Damaged("a hold animation has no disappear fade"))
     };
 
+    /// <summary>D088 §3: a plate's shift along one axis: none is not written.</summary>
+    private static double? Share(double value) => value == 0 ? null : value;
+
+    private static Core.Composition.PointD Offset(double? x, double? y, int formatVersion)
+    {
+        if (formatVersion < CloudsAndOffsetsVersion) return default;
+        var offset = new Core.Composition.PointD(x ?? 0, y ?? 0);
+        return TemplateRules.IsOffset(offset) ? offset : throw Damaged("a plate's shift out of range");
+    }
+
     /// <summary>A text's motion: none is not written.</summary>
     private static TextMotionDto? ToDto(TextMotion motion) => motion == TextMotion.None
         ? null
@@ -1519,7 +1542,9 @@ public static class ProjectSerializer
                 o.ColorHex ?? throw Damaged("a text outline has no colour"), o.Thickness ?? throw Damaged("a text outline has no thickness"));
         if (dto.Background is { } b)
             clip.Background = new TextBackground(b.Enabled ?? throw Damaged("a text background has no state"),
-                b.ColorHex ?? throw Damaged("a text background has no colour"), b.Opacity ?? throw Damaged("a text background has no opacity"));
+                b.ColorHex ?? throw Damaged("a text background has no colour"), b.Opacity ?? throw Damaged("a text background has no opacity"),
+                formatVersion >= CloudsAndOffsetsVersion ? b.Corner ?? TextBackground.CornerFactor : TextBackground.CornerFactor,
+                formatVersion >= CloudsAndOffsetsVersion && (b.PerLine ?? false));
         clip.MotionIn = FromDto(dto.MotionIn);
         clip.MotionOut = FromDto(dto.MotionOut);
 

@@ -20,6 +20,11 @@ public interface IExportEncoder
     /// <see cref="ExportException"/> (<see cref="ExportFailure.EncoderUnavailable"/>).
     /// </summary>
     Task<IExportEncoding> StartAsync(ExportOutput output, ExportEncoding encoding, string destinationPath, CancellationToken ct = default);
+
+    /// <summary>As <see cref="StartAsync(ExportOutput, ExportEncoding, string, CancellationToken)"/> with a cover inside the file
+    /// (D088 §4); an encoder that writes none ignores it.</summary>
+    Task<IExportEncoding> StartAsync(ExportOutput output, ExportEncoding encoding, string destinationPath, byte[]? coverJpeg, CancellationToken ct) =>
+        StartAsync(output, encoding, destinationPath, ct);
 }
 
 /// <summary>

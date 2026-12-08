@@ -54,11 +54,14 @@ public static class SubtitleLayout
         return pieces;
     }
 
+    /// <summary>D088 §2: a new subtitle's background rounding, × the font size.</summary>
+    public const double CloudCorner = 0.45;
+
     /// <summary>The look of a project's first subtitles: white, bold, on a dark plate, at the bottom.</summary>
-    public static TextProperties DefaultText(FrameSize canvas) =>
+    public static TextProperties DefaultText(FrameSize canvas) =>   // D088 §2: on a rounded cloud along each line
         new("", new TextClip().FontFamily, FontSize(canvas), "#FFFFFF", TextAlignment.Center)
         {
-            Bold = true, Background = TextBackground.Default with { IsEnabled = true }
+            Bold = true, Background = TextBackground.Default with { IsEnabled = true, Corner = CloudCorner, PerLine = true }
         };
 
     /// <summary>Where a subtitle's bottom edge is against the default place (0: there) — kept when its text or look changes.</summary>

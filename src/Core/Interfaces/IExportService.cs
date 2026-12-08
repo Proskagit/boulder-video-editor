@@ -20,4 +20,9 @@ public interface IExportService
     /// left and an existing file at the output path is untouched.
     /// </summary>
     Task ExportAsync(ExportJob job, IProgress<ExportProgress>? progress, CancellationToken ct = default);
+
+    /// <summary>D088 §4: the timeline frame <paramref name="timelineFrame"/> of <paramref name="job"/> (its range does not matter)
+    /// drawn as the export draws it, at <paramref name="size"/>; off the calling thread, nothing is written.</summary>
+    Task<RenderedFrame> RenderFrameAsync(ExportJob job, long timelineFrame, Composition.FrameSize size, CancellationToken ct = default) =>
+        throw new NotSupportedException();
 }

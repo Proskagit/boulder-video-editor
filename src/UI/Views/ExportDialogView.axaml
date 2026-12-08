@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:l="using:AiVideoEditor.UI.Localization"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:rendering="using:AiVideoEditor.UI.Rendering"
              xmlns:views="using:AiVideoEditor.UI.Views"
              x:Class="AiVideoEditor.UI.Views.ExportDialogView">
 
@@ -28,6 +29,18 @@
       <!-- D087 Q3 -->
       <CheckBox x:Name="SubtitlesBox" Content="{x:Static l:Strings.ExportDialog_Subtitles}" IsChecked="{Binding SaveSubtitles, Mode=TwoWay}"
                 IsVisible="{Binding HasSubtitles}" ToolTip.Tip="{x:Static l:Strings.ExportDialog_SubtitlesTip}" Margin="0,0,0,8"/>
+      <!-- D088 §4: the frame at the playhead as the cover, shown as it will be saved. -->
+      <StackPanel IsVisible="{Binding HasCover}" Spacing="6" Margin="0,0,0,8">
+        <CheckBox x:Name="CoverBox" Content="{Binding CoverText}" IsChecked="{Binding SaveCover, Mode=TwoWay}" ToolTip.Tip="{x:Static l:Strings.ExportDialog_CoverTip}"/>
+        <Panel IsVisible="{Binding SaveCover}">
+          <Image x:Name="CoverImage" Source="{Binding CoverJpeg, Converter={x:Static rendering:JpegBitmapConverter.Instance}}" MaxHeight="180"
+                 HorizontalAlignment="Left" Margin="28,0,0,0"/>
+          <TextBlock x:Name="CoverDrawingText" Text="{x:Static l:Strings.ExportDialog_CoverDrawing}" IsVisible="{Binding IsDrawingCover}" Margin="28,0,0,0"
+                     Foreground="{DynamicResource TextSecondaryBrush}" FontSize="{DynamicResource FontSizeCaption}"/>
+          <TextBlock x:Name="CoverErrorText" Text="{Binding CoverError}" IsVisible="{Binding CoverFailed}" TextWrapping="Wrap" Margin="28,0,0,0"
+                     Foreground="{DynamicResource TextSecondaryBrush}" FontSize="{DynamicResource FontSizeCaption}"/>
+        </Panel>
+      </StackPanel>
     <!-- D068 item 13: the YouTube timestamps stay one click away, folded. -->
     <Expander x:Name="TimestampsExpander" Header="{x:Static l:Strings.ExportDialog_Timestamps}" IsExpanded="False"
               HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalAlignment="Top">

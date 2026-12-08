@@ -14,6 +14,15 @@ public sealed record ModelInstallResult(int Installed, int Kept);
 public sealed record ModelInstallState(IReadOnlyList<string> MissingFiles)
 {
     public bool IsComplete => MissingFiles.Count == 0;
+
+    /// <summary>D088 §1: the size of the missing files, in bytes.</summary>
+    public long MissingBytes { get; init; }
+
+    /// <summary>D088 §1: some pinned files are in place and some are not (an update that brought a new model).</summary>
+    public bool IsPartial { get; init; }
+
+    /// <summary>D088 §1: the model folders that lack a file, in the catalogue's order.</summary>
+    public IEnumerable<string> MissingFolders => MissingFiles.Select(f => f.Split('\\')[0]).Distinct();
 }
 
 /// <summary>Why an installation could not finish; the message is the user's (localized).</summary>

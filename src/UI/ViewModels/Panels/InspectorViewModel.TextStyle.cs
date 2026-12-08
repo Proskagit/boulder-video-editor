@@ -153,11 +153,14 @@ public sealed partial class InspectorViewModel
     [ObservableProperty] private bool _isBackgroundOn;
     [ObservableProperty] private decimal? _backgroundOpacityPercent;
     [ObservableProperty] private string _backgroundColorSwatch = "#000000";
+    [ObservableProperty] private decimal? _backgroundCornerPercent;
+    [ObservableProperty] private bool _isBackgroundPerLine;
 
     public decimal MinOutlineThicknessPercent => (decimal)ClipPropertyLimits.MinOutlineThickness * 100;
     public decimal MaxOutlineThicknessPercent => (decimal)ClipPropertyLimits.MaxOutlineThickness * 100;
     public decimal MinBackgroundOpacityPercent => (decimal)ClipPropertyLimits.MinBackgroundOpacity * 100;
     public decimal MaxBackgroundOpacityPercent => (decimal)ClipPropertyLimits.MaxBackgroundOpacity * 100;
+    public decimal MaxBackgroundCornerPercent => (decimal)ClipPropertyLimits.MaxBackgroundCorner * 100;
 
     partial void OnIsBoldChanged(bool value) => EditStyle(t => t with { Bold = value }, "Change Bold");
     partial void OnIsOutlineOnChanged(bool value) => EditStyle(t => t with { Outline = t.Outline with { IsEnabled = value } }, "Change Outline");
@@ -178,6 +181,18 @@ public sealed partial class InspectorViewModel
         EditStyle(t => t with { Background = t.Background with { Opacity = (double)(whole / 100m) } }, gesture: null);
         if (whole != percent) ShowModelAfterRejection();
     }
+
+    /// <summary>D088 §2: «Скругление» (% of the font size) and «По строкам».</summary>
+    partial void OnBackgroundCornerPercentChanged(decimal? value)
+    {
+        if (_syncing || value is not { } percent) return;
+        var whole = WholePercent(percent);
+        EditStyle(t => t with { Background = t.Background with { Corner = (double)(whole / 100m) } }, gesture: null);
+        if (whole != percent) ShowModelAfterRejection();
+    }
+
+    partial void OnIsBackgroundPerLineChanged(bool value) =>
+        EditStyle(t => t with { Background = t.Background with { PerLine = value } }, "Change Text Background");
 
     [RelayCommand] private void SetTextColor(string hex) => EditStyle(t => t with { ColorHex = hex }, "Change Text Color");
 
@@ -247,6 +262,8 @@ public sealed partial class InspectorViewModel
         IsBackgroundOn = text.Background.IsEnabled;
         BackgroundOpacityPercent = (decimal)text.Background.Opacity * 100m;
         BackgroundColorSwatch = text.Background.ColorHex;
+        BackgroundCornerPercent = (decimal)text.Background.Corner * 100m;
+        IsBackgroundPerLine = text.Background.PerLine;
         SyncTextStyle2(text);
     }
 }

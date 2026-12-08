@@ -86,9 +86,17 @@ public enum ClipPropertyFields : long
     LineSpacing = 1L << 54,
     BoxWidth = 1L << 55,
 
+    // D088: the text background's rounding and «По строкам»; the plates' X / Y offsets.
+    BackgroundCorner = 1L << 56,
+    BackgroundPerLine = 1L << 57,
+    TemplatePlateX = 1L << 58,
+    TemplatePlateY = 1L << 59,
+    TemplateHeartX = 1L << 60,
+    TemplateHeartY = 1L << 61,
+
     Template = TemplateDate | TemplateRoute | TemplateGrade | TemplateStatus | TemplateAccent | TemplateTitle | TemplateSubtitle |
                TemplateStatusAt | TemplateLook | TemplateCorner | TemplateShowHeartRate | TemplateHeart | TemplatePlateCorner |
-               TemplateAttempts | TemplateLanguage | TemplateBackground,
+               TemplateAttempts | TemplateLanguage | TemplateBackground | TemplatePlateX | TemplatePlateY | TemplateHeartX | TemplateHeartY,
 
     KeyframeValues = KeyframeX | KeyframeY | KeyframeScale,
 
@@ -165,6 +173,7 @@ public readonly record struct ClipPropertyValues(VisualProperties? Visual, Audio
                 (p.Date, p.Route, p.Grade, p.Status, p.AccentHex, p.Title, p.Subtitle, p.StatusAt, p.Look, p.Corner);
             (c.ShowHeartRate, c.HeartHex, c.PlateCorner) = (p.ShowHeartRate, p.HeartHex, p.PlateCorner);
             (c.Attempts, c.Language, c.OwnBackground) = (p.Attempts, p.Language, p.OwnBackground);
+            (c.PlateOffset, c.HeartOffset) = (p.PlateOffset, p.HeartOffset);
         }
 
         if (Keyframes is { } k)
@@ -217,6 +226,8 @@ public readonly record struct ClipPropertyValues(VisualProperties? Visual, Audio
             if (ta.Background.IsEnabled != tb.Background.IsEnabled) fields |= ClipPropertyFields.BackgroundEnabled;
             if (!string.Equals(ta.Background.ColorHex, tb.Background.ColorHex, StringComparison.Ordinal)) fields |= ClipPropertyFields.BackgroundColor;
             if (!ta.Background.Opacity.Equals(tb.Background.Opacity)) fields |= ClipPropertyFields.BackgroundOpacity;
+            if (!ta.Background.Corner.Equals(tb.Background.Corner)) fields |= ClipPropertyFields.BackgroundCorner;
+            if (ta.Background.PerLine != tb.Background.PerLine) fields |= ClipPropertyFields.BackgroundPerLine;
             if (ta.MotionIn != tb.MotionIn) fields |= ClipPropertyFields.MotionIn;
             if (ta.MotionOut != tb.MotionOut) fields |= ClipPropertyFields.MotionOut;
             if (ta.Italic != tb.Italic) fields |= ClipPropertyFields.Italic;
@@ -249,6 +260,10 @@ public readonly record struct ClipPropertyValues(VisualProperties? Visual, Audio
             if (pa.Attempts != pb.Attempts) fields |= ClipPropertyFields.TemplateAttempts;
             if (pa.Language != pb.Language) fields |= ClipPropertyFields.TemplateLanguage;
             if (pa.OwnBackground != pb.OwnBackground) fields |= ClipPropertyFields.TemplateBackground;
+            if (!pa.PlateOffset.X.Equals(pb.PlateOffset.X)) fields |= ClipPropertyFields.TemplatePlateX;
+            if (!pa.PlateOffset.Y.Equals(pb.PlateOffset.Y)) fields |= ClipPropertyFields.TemplatePlateY;
+            if (!pa.HeartOffset.X.Equals(pb.HeartOffset.X)) fields |= ClipPropertyFields.TemplateHeartX;
+            if (!pa.HeartOffset.Y.Equals(pb.HeartOffset.Y)) fields |= ClipPropertyFields.TemplateHeartY;
         }
 
         if (a.Keyframes is { } ka && b.Keyframes is { } kb && !Equals(ka.Keys, kb.Keys))

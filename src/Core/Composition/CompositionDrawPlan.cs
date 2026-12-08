@@ -76,6 +76,9 @@ public sealed record TemplateDraw(Guid ClipId, Affine2D Transform, double Opacit
     /// overlay stands beside it); null otherwise. A «Боулдер»'s own heart rate uses its <see cref="TemplateProperties.PlateCorner"/>.</summary>
     public OverlayCorner? PlateCorner { get; init; }
 
+    /// <summary>D088 §3: that plate's shift.</summary>
+    public PointD PlateOffset { get; init; }
+
     /// <summary>D073: «Итоги»'s board (null for the other kinds).</summary>
     public SummaryBoard? Summary { get; init; }
 }
@@ -334,6 +337,7 @@ public sealed record CompositionDrawPlan(FrameSize Canvas, Affine2D CanvasToTarg
                 {
                     HeartRate = template.HeartRate,
                     PlateCorner = template.PlateCorner,
+                    PlateOffset = template.PlateOffset,
                     Summary = template.Span.Summary
                 };
 

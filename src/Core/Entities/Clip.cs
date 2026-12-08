@@ -249,6 +249,13 @@ public sealed class TemplateClip : Clip
     /// the plate, nearer the canvas centre (<see cref="Composition.CornerOverlayLayout"/>).</summary>
     public OverlayCorner PlateCorner { get; set; } = OverlayCorner.BottomLeft;
 
+    /// <summary>D088 §3 (format v32): the route plate's shift from its corner, as shares of the canvas's width and height (+X to
+    /// the right, +Y down); the plate stays inside the picture.</summary>
+    public Composition.PointD PlateOffset { get; set; }
+
+    /// <summary>D088 §3: the heart rate's shift (the overlay's, a «Боулдер»'s own) — as <see cref="PlateOffset"/>.</summary>
+    public Composition.PointD HeartOffset { get; set; }
+
     /// <summary>D055 §5 (format v16): whether a «Боулдер» shows the heart rate of its anchored clip on its span — on by
     /// default, also for an older project's areas. With <see cref="Look"/>, <see cref="Corner"/> and
     /// <see cref="HeartHex"/> the area's own heart-rate settings (those of the heart-rate overlay).</summary>

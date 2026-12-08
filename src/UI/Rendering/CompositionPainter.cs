@@ -132,6 +132,9 @@ public static class CompositionPainter
             // D069 §8: a revealed layer only in its shape (target pixels, outside the operation's own transform).
             using (op.Reveal is { } reveal ? context.PushClip(RevealClip(reveal)) : default(DrawingContext.PushedState?))
             using (context.PushTransform(RenderConversions.ToMatrix(op.Transform)))
+            {
+            // D088 §2: a «По строкам» background composites its opacity itself, as a group.
+            if (op is TextDraw { Text.Background: { IsEnabled: true, PerLine: true } } cloud) DrawCloud(context, cloud.Text, op.Opacity);
             // An outline composites its opacity itself, as a group (D036 §4).
             using (context.PushOpacity(op is OutlineDraw ? 1.0 : op.Opacity))
             {
@@ -162,6 +165,7 @@ public static class CompositionPainter
                     default:
                         throw new NotSupportedException($"Unknown draw operation {op.GetType().Name}.");
                 }
+            }
             }
         }
     }
@@ -215,11 +219,11 @@ public static class CompositionPainter
     {
         var layout = Layout(text);
         var origin = BoxOrigin(layout);
-        if (text.Background.IsEnabled)
+        if (text.Background is { IsEnabled: true, PerLine: false })   // «По строкам» is drawn before (DrawCloud)
         {
             var background = text.Background;
             var box = new Rect(origin, new Size(layout.MaxTextWidth, layout.Height)).Inflate(TextBackground.PaddingFactor * text.FontSize);
-            var radius = TextBackground.CornerFactor * text.FontSize;
+            var radius = Math.Min(background.Corner * text.FontSize, Math.Min(box.Width, box.Height) / 2);
             context.DrawRectangle(new ImmutableSolidColorBrush(Color.Parse(background.ColorHex), background.Opacity), null, box, radius, radius);
         }
 
@@ -239,6 +243,55 @@ public static class CompositionPainter
             lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
         context.DrawGeometry(null, pen, geometry);
         context.DrawGeometry(new ImmutableSolidColorBrush(Color.Parse(text.ColorHex)), null, geometry);
+    }
+
+    /// <summary>D088 §2: the lines of <paramref name="text"/>'s layout in local units (its box centred on the origin); null for a
+    /// blank line. Laid out like <see cref="Layout(TextProperties)"/>, whose own lines Avalonia does not show.</summary>
+    internal static IReadOnlyList<RectD?> Lines(TextProperties text)
+    {
+        var box = Layout(text);
+        var origin = BoxOrigin(box);
+        var typeface = new Typeface(text.FontFamily, text.Italic ? FontStyle.Italic : FontStyle.Normal, text.Bold ? FontWeight.Bold : FontWeight.Normal);
+        using var layout = new Avalonia.Media.TextFormatting.TextLayout(text.Text, typeface, text.FontSize, Brushes.White, box.TextAlignment,
+            TextWrapping.Wrap, maxWidth: box.MaxTextWidth, lineHeight: box.LineHeight);
+        var lines = new List<RectD?>();
+        var y = origin.Y;
+        foreach (var line in layout.TextLines)
+        {
+            lines.Add(line.Width > 0 ? new RectD(origin.X + line.Start, y, line.Width, line.Height) : null);
+            y += line.Height;
+        }
+        return lines;
+    }
+
+    /// <summary>D088 §2: the «По строкам» background — the lines' plates and the rounded inner corners drawn opaque and faded
+    /// once as a group (an opacity mask, as the outlines: their overlaps never darken). An inner corner is a ring around its
+    /// circle, clipped to its square (no Geometry off the UI thread).</summary>
+    private static void DrawCloud(DrawingContext context, TextProperties text, double layerOpacity)
+    {
+        var opacity = text.Background.Opacity * layerOpacity;
+        if (!(opacity > 0)) return;
+        var cloud = TextCloud.Of(Lines(text), TextBackground.PaddingFactor * text.FontSize, text.Background.Corner * text.FontSize,
+            TextCloud.FlushFactor * text.FontSize);
+        if (cloud.Boxes.Count == 0) return;
+        var brush = new ImmutableSolidColorBrush(Color.Parse(text.Background.ColorHex));
+        var bounds = cloud.Boxes.Select(b => RenderConversions.ToRect(b.Box)).Aggregate((a, b) => a.Union(b)).Inflate(2);
+        using (opacity < 1 ? context.PushOpacityMask(new ImmutableSolidColorBrush(Colors.White, opacity), bounds) : default(DrawingContext.PushedState?))
+        {
+            foreach (var b in cloud.Boxes)
+                context.DrawRectangle(brush, null, new RoundedRect(RenderConversions.ToRect(b.Box), b.TopLeft, b.TopRight, b.BottomRight, b.BottomLeft));
+            foreach (var f in cloud.Fillets)
+            {
+                var square = RenderConversions.ToRect(f.Square);
+                // A little into both plates, so no seam shows between them.
+                var seam = Math.Min(f.Radius, text.FontSize * 0.04);
+                var (dx, dy) = (f.Centre.X > square.Center.X ? -seam : 0, f.Centre.Y > square.Center.Y ? -seam : 0);
+                var clip = new Rect(square.X + dx, square.Y + dy, square.Width + seam, square.Height + seam);
+                var ring = f.Radius;         // reaches past the square's corner (√2 r) and the seam
+                using (context.PushClip(clip))
+                    context.DrawEllipse(null, new ImmutablePen(brush, ring), new Point(f.Centre.X, f.Centre.Y), f.Radius + ring / 2, f.Radius + ring / 2);
+            }
+        }
     }
 
     /// <summary>D075 amendment 1: «Тень» — the text in the shadow's colour, shifted by its offset; its softness drawn as copies

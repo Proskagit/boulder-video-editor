@@ -141,6 +141,9 @@ public static class ClipPropertyLimits
     public const double MinBackgroundOpacity = 0;
     public const double MaxBackgroundOpacity = 1;
 
+    /// <summary>D088 §2: the background's corner radius, × the font size.</summary>
+    public const double MaxBackgroundCorner = 1;
+
     /// <summary>D075 amendment 1: «Интервал», × the font's own line height.</summary>
     public const double MinLineSpacing = 0.5;
     public const double MaxLineSpacing = 3.0;

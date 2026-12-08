@@ -649,8 +649,8 @@ tracking task. Sketch: `docs/DEVELOPMENT_PLAN.md`, "Future ideas (not phases)".
 
 - **FU-HL.1 — the moments' development (the product owner, 2026-11-30; D082 §6–§7)** — *Backlog.* The gym: a better rule than «someone
   in the centre» (the climber's own track and the lift-off / fall of D078, other people's climbs apart), the gym mode detected without a
-  FIT; the trips: more finished trips to learn the owner's taste (2 are too few), the moments' list with previews (Q1 В); reading the
-  marks an Insta360 file carries (its trailer's «Anchors», a sample with marks needed); 360° footage.
+  FIT; the trips: more finished trips to learn the owner's taste (2 are too few), the moments' list with previews (Q1 В);
+  360° footage. *(Reading the marks an Insta360 file carries: dropped by the owner on 2026-12-08, not to be re-proposed.)*
 - **FU-MU.1 — music suggestions for the timeline's footage (the product owner, 2026-11-30)** — *Taken by Phase 66 (D086, 2026-12-01; research `docs/MUSIC_SUGGESTIONS.md`).* A «Хайлайты ▾»
   item, independent of the moments: the selected clips (or the whole timeline) analysed by segments — mainly non-bouldering
   videos — a free track suggested for each by its character (calm / intense), a top-5 of
@@ -658,7 +658,7 @@ tracking task. Sketch: `docs/DEVELOPMENT_PLAN.md`, "Future ideas (not phases)".
   weight the order. Needs research first (sources with an API, licences and attribution, offline export). Sketch:
   `docs/DEVELOPMENT_PLAN.md`, "Future ideas (not phases)".
 - **FU-MU.2 — the music's pieces edited by hand (D086 Q5 А)** — *Backlog.* Moving, joining and splitting the pieces in the window.
-- **FU-MU.3 — the models' offer for an older set (the review of Phase 66)** — *Backlog, before a release.* A Portable update says «ИИ-модели не установлены» with the full size though only `scene-v1` is missing.
+- **FU-MU.3 — the models' offer for an older set (the review of Phase 66)** — *Done in Phase 68 (D088 §1).* A Portable update says «ИИ-модели не установлены» with the full size though only `scene-v1` is missing.
 - **FU-TL.1 — the owner's remarks on v1.15.x, after Phase 63 (the product owner, 2026-11-30)** — *Done in Phase 64 (D084 §1, 2026-11-30; accepted 2026-11-30, PR #96 merged `dccbcea`).* (a) A clip's speed changed on the magnetic main track does not close the gap: the clips to the right stay where they were. (b) After «Обрезать слева» (Q) the playhead stays where it was — it should move to the cut; the same after deleting a piece or a clip. (c) The Media Browser's scroll bar cannot be dragged up: a press on it starts the rubber-band selection of the clips instead (the owner, 2026-11-30). (d) «Моменты ▾»: instead of the «Скалодром» check item plus «Найти моменты» (two clicks and a look at the mark), two items that act at once — «Найти моменты (обычное видео)» and «Найти моменты на скалодроме (лазание в центре кадра)» (the owner, 2026-11-30, after D082 amendment 2).
 - **FU-PV.1 — the Preview's frame assembled on the graphics card (the product owner, 2026-11-29; D081 §1 (c), §5)** — *Future /
   Backlog.* Decoded frames kept as Direct3D 11 textures (FFmpeg's libraries in the app), the HDR LUT, the colour and the crop in
@@ -692,7 +692,7 @@ on 2026-11-19 (PR #79) — the final phase: the project's planned development is
 
 **Development after the release (D065 §5, 2026-11-17):** the route from its first hold (a research folding Phases 31 / 32:
 the user marks one hold, the editor proposes the holds of its colour); Phase 36's Steps 36.3 (`PassId`, the «Итоги» template)
-and 36.4 (the heart rate in the summary); FU-EX.1; Motion Tracking Camera (R4); the plate's X / Y offsets. (The installer:
+and 36.4 (the heart rate in the summary); FU-EX.1; Motion Tracking Camera (R4); the plate's X / Y offsets (Phase 68, D088 §3). (The installer:
 Phase 51, D070; the clips' thumbnails — Phase 49, D068 item 10; more transitions — Phase 50, D069.)
 
 **The owner's queue after 1.3.0 (2026-11-19), each a phase of its own in this order:** 1) proxies for 4K / HEVC and the
@@ -706,6 +706,8 @@ the page restructured). Other ideas (Shorts per route, comparing attempts, beta 
 **Phase 60 (D079, 2026-11-23) — the plates above YouTube's description, softer fields and buttons — accepted by the owner 2026-11-24 (check of 1.13.1, PR #90 merged `48bf90a`, release v1.13.1)** on `feat/phase-60-plates-ui` (from `main` `a59d41f`; `project.json` v29 unchanged): in a bottom corner «Боулдер»'s route plate and the heart rate stand one plate higher (YouTube's description covered them; top corners unchanged; Preview = export); the owner's style «C» in the theme (`BoulderTheme.axaml`): soft corners 8, filled fields, the focus ring round the whole field, small stacked arrows shown on hover / focus, numeric fields 60 / 80 px. Manual plan: `docs/PHASE60_MANUAL_TEST_PLAN.md`.
 
 **The owner's priorities after v1.15.0 (2026-11-29):** 1) universal highlight detection — **Phase 63**; 2) the Preview's frame on the graphics card (FU-PV.1); 3) Shorts per route — a concept first, then the owner's decision; 4) comparing the attempts of one route. **The WASTED template is dropped for good** (not in the plan, not in the backlog, not to be re-proposed). Everything else stays in the backlog.
+
+**Phase 68 / D088 (2026-12-08) — the postponed small features** on `feat/phase-68-small-features` (from `main` `53e4d8e`; `project.json` **v32**): the models' offer names what is missing (FU-MU.3), the text background's rounding and «По строкам», the plates' X / Y shift with «Положение — всем», the export's cover; the owner's check open. **Next, in the owner's order:** 69 — the clip's speed up to ×32; 70 — FU-MU.2; 71 — FU-HL.1 (the list of moments with previews, then a better gym rule). Dropped for good: the Insta360 marks, the clip-bound markers.
 
 **Phase 67 / D087 (2026-12-08) — subtitles from the speech** on `feat/phase-67-subtitles` (from `main` `2d78f4a`; `project.json` **v31**): Step 0 — Phase 66 accepted, release v1.19.7; whisper.cpp with `large-v3-turbo`, the «Субтитры» window, the `.srt`; **accepted by the owner on 2026-12-08** (1.20.5).
 
@@ -774,7 +776,7 @@ it is dropped (D037 Q8 replaced). Manual plan: `docs/PHASE52_MANUAL_TEST_PLAN.md
 taken by Phase 39; custom shortcuts, clip-bound markers, reverse / fast playback / shuttle, moving a selection between
 tracks, the magnetic main track and every §4.3 function deferred; the transitions (about five, Preview = export) a task of
 their own.)*
-The UX backlog, not in Phase 38 without a decision (§4.2): custom shortcuts, clip-bound markers (FU-21.2), marker labels,
+The UX backlog, not in Phase 38 without a decision (§4.2): custom shortcuts, clip-bound markers (FU-21.2 — dropped 2026-12-08), marker labels,
 reverse / fast playback / shuttle, dragging Scale / Rotation / Position by their labels, moving a selection between tracks,
 the magnetic main track, slider steps. After the MVP (§4.3): Motion Tracking Camera, occlusion, advanced object tracking,
 K1 key frames, advanced tracking correction. Removed: WASTED. Phase 32: a distant idea only.
@@ -860,7 +862,7 @@ takes the vertical-video export.
   "There is no marker before the playhead", although a second press moves the playhead; after returning, the warning
   stays in the status bar. Cause to be found (Previous / Next compare with the playhead's nearest frame; a successful jump
   reports nothing, so an earlier message is not replaced). Details: `docs/PHASE21_MANUAL_TEST_PLAN.md`, "Follow-ups".
-- **FU-21.2 — Markers stay in place when a clip is moved (marker semantics).** Markers are sequence (timeline) markers and
+- **FU-21.2 — Markers stay in place when a clip is moved (marker semantics)** — *Dropped by the owner for good (2026-12-08, D088); the timeline's markers stay as they are.* Markers are sequence (timeline) markers and
   D027 says no edit moves them, so this is the current decided behaviour. Open product question: whether markers bound
   to a clip (moving with it) are wanted. Not to be treated as a bug before that is decided.
 - **FU-22.1 — The hold markup mode left on its own after entering it (observed at Step 22.6)** — *Phase 25 (D040 §3).* With the

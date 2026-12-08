@@ -691,6 +691,9 @@
   <data name="Prop_BackgroundOpacity" xml:space="preserve">
     <value>Непрозрачность подложки должна быть от {0} до {1}.</value>
   </data>
+  <data name="Prop_BackgroundCorner" xml:space="preserve">
+    <value>Скругление подложки должно быть от {0} до {1}.</value>
+  </data>
   <data name="Prop_ColorFormat" xml:space="preserve">
     <value>Цвет нужно указать в формате #RRGGBB.</value>
   </data>
@@ -1155,6 +1158,9 @@
   </data>
   <data name="Template_FieldLength" xml:space="preserve">
     <value>Поле шаблона вмещает не больше {0} символов.</value>
+  </data>
+  <data name="Template_OffsetRange" xml:space="preserve">
+    <value>Сдвиг должен быть от −{0} % до {0} %.</value>
   </data>
   <data name="Template_OneLine" xml:space="preserve">
     <value>Поле шаблона — одна строка текста.</value>

@@ -93,7 +93,7 @@ public class SubtitleEditTests
         Assert.Equal(2, SubtitleFile.ClipsOf(loaded.Timeline).Count);
         Assert.Equal(json, ProjectSerializer.Serialize(loaded, @"C:\P"));
         // Before v31 the member is not known.
-        Assert.Empty(SubtitleFile.ClipsOf(ProjectSerializer.Deserialize(json.Replace("\"formatVersion\": 31", "\"formatVersion\": 30"), @"C:\P", _ => true).Timeline));
+        Assert.Empty(SubtitleFile.ClipsOf(ProjectSerializer.Deserialize(json.Replace("\"formatVersion\": 32", "\"formatVersion\": 30"), @"C:\P", _ => true).Timeline));
 
         foreach (var c in SubtitleFile.ClipsOf(f.Project.Timeline)) c.IsSubtitle = false;
         Assert.DoesNotContain("\"subtitle\"", ProjectSerializer.Serialize(f.Project, @"C:\P"));

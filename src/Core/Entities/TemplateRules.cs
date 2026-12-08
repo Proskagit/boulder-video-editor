@@ -16,6 +16,10 @@ public readonly record struct TemplateProperties(
     /// <summary>D063 §C: «Боулдер»'s route plate corner (bottom left by default, as before).</summary>
     public OverlayCorner PlateCorner { get; init; } = OverlayCorner.BottomLeft;
 
+    /// <summary>D088 §3: the route plate's and the heart rate's shifts from their corners (shares of the canvas).</summary>
+    public Composition.PointD PlateOffset { get; init; }
+    public Composition.PointD HeartOffset { get; init; }
+
     /// <summary>D073: «Боулдер»'s stated attempts (null: counted from the video).</summary>
     public int? Attempts { get; init; }
 
@@ -28,7 +32,8 @@ public readonly record struct TemplateProperties(
     /// <summary>The clip's current values, or null for clips that aren't templates.</summary>
     public static TemplateProperties? Of(Clip clip) => clip is TemplateClip t
         ? new TemplateProperties(t.Date, t.Route, t.Grade, t.Status, t.AccentHex, t.Title, t.Subtitle, t.StatusAt, t.Look, t.Corner,
-            t.ShowHeartRate, t.HeartHex) { PlateCorner = t.PlateCorner, Attempts = t.Attempts, Language = t.Language, OwnBackground = t.OwnBackground }
+            t.ShowHeartRate, t.HeartHex) { PlateCorner = t.PlateCorner, Attempts = t.Attempts, Language = t.Language, OwnBackground = t.OwnBackground,
+                PlateOffset = t.PlateOffset, HeartOffset = t.HeartOffset }
         : null;
 
     /// <summary>The heart's colour as drawn: the overlay's accent, a «Боулдер»'s own heart colour (D055 §5).</summary>
@@ -85,6 +90,12 @@ public static class TemplateRules
     /// <summary>D073: the stated attempts' bounds.</summary>
     public const int MinAttempts = 1;
     public const int MaxAttempts = 99;
+
+    /// <summary>D088 §3: a plate's largest shift either way, × the canvas's width / height.</summary>
+    public const double MaxOffset = 1;
+
+    /// <summary>D088 §3: a shift inside its bounds.</summary>
+    public static bool IsOffset(Composition.PointD o) => Math.Abs(o.X) <= MaxOffset && Math.Abs(o.Y) <= MaxOffset;   // false for NaN
 
     /// <summary>D073: a new template's language — the interface's: Russian for a Russian interface, English otherwise (the neutral resources are English).</summary>
     public static TemplateLanguage InterfaceLanguage() =>
@@ -143,6 +154,7 @@ public static class TemplateRules
         if (p.Attempts is { } attempts && (attempts < MinAttempts || attempts > MaxAttempts))
             return string.Format(Messages.Template_AttemptsRange, MinAttempts, MaxAttempts);
         if (!Enum.IsDefined(p.Look) || !Enum.IsDefined(p.Corner)) return Messages.Template_UnknownLook;
+        if (!IsOffset(p.PlateOffset) || !IsOffset(p.HeartOffset)) return string.Format(Messages.Template_OffsetRange, MaxOffset * 100);
         if (p.StatusAt < MediaTime.Zero) return Messages.Template_StatusAtNegative;
         if (!ClipPropertyValidator.IsHexColor(p.AccentHex)) return Messages.Prop_ColorFormat;
         if (p.HeartHex is null || !ClipPropertyValidator.IsHexColor(p.HeartHex)) return Messages.Prop_ColorFormat;

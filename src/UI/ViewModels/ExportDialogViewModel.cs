@@ -20,7 +20,15 @@ public sealed record ExportDialogResult(string OutputPath)
 
     /// <summary>D087 Q3: the subtitles also as an .srt beside the video.</summary>
     public bool SaveSubtitles { get; init; }
+
+    /// <summary>D088 §4: a cover is wanted; <see cref="Cover"/> is its JPEG, null when it could not be drawn.</summary>
+    public bool SaveCover { get; init; }
+
+    public byte[]? Cover { get; init; }
 }
+
+/// <summary>D088 §4: the cover offered by the dialog — the frame at the playhead, its time as text, how it is drawn.</summary>
+public sealed record ExportCoverSource(string Time, Func<CancellationToken, Task<byte[]>> Render);
 
 /// <summary>
 /// The owner's acceptance of 2026-11-10 (Phase 38): the main «Экспорт» opens one dialog — the output folder and file name
@@ -43,8 +51,9 @@ public sealed partial class ExportDialogViewModel : ViewModelBase
     /// <param name="encoders">Which encoders work here (NVENC offered only when confirmed); null = libx264 only.</param>
     public ExportDialogViewModel(Sequence sequence, FrameRate rate, ExportOutput output, string suggestedPath,
         ExportRange? range = null, Func<string, string, Task<string?>>? browse = null, ExportEncoding? encoding = null,
-        ExportEncoderAvailability? encoders = null, Core.Interfaces.IUserSettingsService? userSettings = null, string? musicCredits = null)
+        ExportEncoderAvailability? encoders = null, Core.Interfaces.IUserSettingsService? userSettings = null, string? musicCredits = null, ExportCoverSource? cover = null)
     {
+        _cover = cover;
         HasSubtitles = Core.Subtitles.SubtitleFile.ClipsOf(sequence).Count > 0;
         _browse = browse;
         _canvas = output.Size;
@@ -106,6 +115,65 @@ public sealed partial class ExportDialogViewModel : ViewModelBase
     public bool HasSubtitles { get; }
 
     [ObservableProperty] private bool _saveSubtitles;
+
+    // --- D088 §4: «Обложка» — drawn once when ticked, shown, and exactly that picture is saved ----------------------------
+
+    private readonly ExportCoverSource? _cover;
+    private readonly CancellationTokenSource _coverCancellation = new();
+    private Task<byte[]?>? _coverTask;
+
+    public bool HasCover => _cover is not null;
+
+    public string CoverText => _cover is null ? "" : string.Format(Strings.ExportDialog_Cover, _cover.Time);
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CoverFailed))]
+    private bool _saveCover;
+
+    [ObservableProperty] private byte[]? _coverJpeg;
+
+    /// <summary>Why the cover could not be drawn.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CoverFailed))]
+    private string? _coverError;
+
+    public bool CoverFailed => SaveCover && CoverError is not null;
+
+    /// <summary>The cover is being drawn (a line says so; «Экспорт» waits for it in the open window, where «Отмена» works).</summary>
+    [ObservableProperty] private bool _isDrawingCover;
+
+    /// <summary>How long «Экспорт» waits for a cover at most; then the video is exported without it.</summary>
+    internal TimeSpan CoverTimeout { get; set; } = TimeSpan.FromSeconds(20);
+
+    partial void OnSaveCoverChanged(bool value)
+    {
+        if (value && _cover is not null) _coverTask ??= RenderCoverAsync(_cover);
+    }
+
+    private async Task<byte[]?> RenderCoverAsync(ExportCoverSource cover)
+    {
+        IsDrawingCover = true;
+        try
+        {
+            return CoverJpeg = await cover.Render(_coverCancellation.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return null;
+        }
+        catch (Exception ex)
+        {
+            CoverError = string.Format(Strings.ExportDialog_CoverFailed, ex.Message);
+            return null;
+        }
+        finally
+        {
+            IsDrawingCover = false;
+        }
+    }
+
+    /// <summary>The dialog closed: a cover still being drawn is given up.</summary>
+    public void CancelCover() => _coverCancellation.Cancel();
 
     /// <summary>The YouTube timestamps of the exported part, one line per route.</summary>
     public string Timestamps { get; }
@@ -176,17 +244,37 @@ public sealed partial class ExportDialogViewModel : ViewModelBase
     private bool CanExport() => OutputPath is not null && Settings.CanEncode;
 
     [RelayCommand(CanExecute = nameof(CanExport))]
-    private void Export()
+    private async Task Export()
     {
         // D060 §3: a preset of exactly the canvas's size is stored as the canvas — the same output, nothing new in the file.
         if (OutputPath is not { } path) return;
+        var result = new ExportDialogResult(path) { Encoding = ExportResolutions.Normalize(Settings.Value, _canvas), SaveSubtitles = SaveSubtitles && HasSubtitles };
+        if (SaveCover && _coverTask is { } drawing)
+        {
+            byte[]? cover = null;
+            try
+            {
+                cover = await drawing.WaitAsync(CoverTimeout, _coverCancellation.Token);
+            }
+            catch (TimeoutException)
+            {
+                // a decoder that does not answer: the video goes without the cover, and its end says so
+            }
+            catch (OperationCanceledException)
+            {
+                return;     // the window was closed meanwhile
+            }
+            if (_coverCancellation.IsCancellationRequested) return;
+            result = result with { SaveCover = true, Cover = cover };
+        }
         Settings.Detach();
-        Closed?.Invoke(this, new ExportDialogResult(path) { Encoding = ExportResolutions.Normalize(Settings.Value, _canvas), SaveSubtitles = SaveSubtitles && HasSubtitles });
+        Closed?.Invoke(this, result);
     }
 
     [RelayCommand]
     private void Cancel()
     {
+        CancelCover();
         Settings.Detach();
         Closed?.Invoke(this, null);
     }

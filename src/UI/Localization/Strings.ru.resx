@@ -681,6 +681,18 @@
   <data name="Inspector_Background" xml:space="preserve">
     <value>Подложка</value>
   </data>
+  <data name="Inspector_BackgroundCorner" xml:space="preserve">
+    <value>Скругление</value>
+  </data>
+  <data name="Inspector_BackgroundCornerTip" xml:space="preserve">
+    <value>Скругление углов подложки, % от размера шрифта</value>
+  </data>
+  <data name="Inspector_BackgroundPerLine" xml:space="preserve">
+    <value>По строкам</value>
+  </data>
+  <data name="Inspector_BackgroundPerLineTip" xml:space="preserve">
+    <value>Подложка повторяет ширину каждой строки, а не один прямоугольник на весь текст</value>
+  </data>
   <data name="Inspector_BackgroundOpacity" xml:space="preserve">
     <value>Непрозрачность</value>
   </data>
@@ -3410,6 +3422,30 @@
   <data name="Inspector_FollowOffsetTip" xml:space="preserve">
     <value>Где стоит скалолаз в кадре на участке слежения под указателем, в пикселях от центра (+X вправо, +Y вниз). Или тяните кадр в Preview.</value>
   </data>
+  <data name="Inspector_ShiftX" xml:space="preserve">
+    <value>Сдвиг X</value>
+  </data>
+  <data name="Inspector_ShiftY" xml:space="preserve">
+    <value>Сдвиг Y</value>
+  </data>
+  <data name="Inspector_ShiftXTip" xml:space="preserve">
+    <value>Сдвиг от угла, % ширины кадра: + вправо, − влево. Нажатие на угол возвращает 0</value>
+  </data>
+  <data name="Inspector_ShiftYTip" xml:space="preserve">
+    <value>Сдвиг от угла, % высоты кадра: + вниз, − вверх. Нажатие на угол возвращает 0</value>
+  </data>
+  <data name="Inspector_CopyPlaces" xml:space="preserve">
+    <value>Положение — всем</value>
+  </data>
+  <data name="Inspector_CopyPlacesTip" xml:space="preserve">
+    <value>Углы и сдвиги этой плашки и пульса — всем «Боулдерам» проекта (одна отмена)</value>
+  </data>
+  <data name="Inspector_PlacesCopied" xml:space="preserve">
+    <value>Положение скопировано на «Боулдеры»: {0}.</value>
+  </data>
+  <data name="Inspector_PlacesNoOthers" xml:space="preserve">
+    <value>Других «Боулдеров» на незаблокированных дорожках нет.</value>
+  </data>
   <data name="Inspector_PlateCorner" xml:space="preserve">
     <value>Угол плашки</value>
   </data>
@@ -3979,6 +4015,33 @@
 
 Без моделей работают все остальные функции. Установить их можно и позже: «Настройки…» → «ИИ-модели».</value>
   </data>
+  <data name="ModelSetup_OfferPartMessage" xml:space="preserve">
+    <value>Не хватает части ИИ-моделей, остальные на месте. Нет вот чего:
+
+{0}
+
+Добавить сейчас из папки ai-models этой портативной версии? Скопируется только недостающее, {1}, в {2}; установленные файлы лишь проверяются. Установка идёт в фоне — редактором можно пользоваться. Из интернета ничего не скачивается.
+
+Добавить можно и позже: «Настройки…» → «ИИ-модели».</value>
+  </data>
+  <data name="ModelSetup_NameHolds" xml:space="preserve">
+    <value>разметка зацепок</value>
+  </data>
+  <data name="ModelSetup_NamePeople" xml:space="preserve">
+    <value>слежение за скалолазом (Follow) и скрытие контуров за людьми</value>
+  </data>
+  <data name="ModelSetup_NameAudio" xml:space="preserve">
+    <value>улучшение голоса и приглушение музыки под речь</value>
+  </data>
+  <data name="ModelSetup_NameScenes" xml:space="preserve">
+    <value>подбор музыки по содержанию видео</value>
+  </data>
+  <data name="ModelSetup_Megabytes" xml:space="preserve">
+    <value>{0} МБ</value>
+  </data>
+  <data name="ModelSetup_Gigabytes" xml:space="preserve">
+    <value>{0} ГБ</value>
+  </data>
   <data name="ModelSetup_Install" xml:space="preserve">
     <value>Установить</value>
   </data>
@@ -4031,7 +4094,7 @@
     <value>Все модели на месте (около {0} ГБ).</value>
   </data>
   <data name="AppSettings_ModelsMissing" xml:space="preserve">
-    <value>Не хватает файлов моделей: {0}. Функции, которым они нужны, сообщат об этом.</value>
+    <value>Не хватает файлов моделей: {0} ({1}). Функции, которым они нужны, сообщат об этом.</value>
   </data>
   <data name="AppSettings_ModelsChecking" xml:space="preserve">
     <value>Проверка…</value>
@@ -4943,6 +5006,24 @@
   </data>
   <data name="Music_Failed" xml:space="preserve">
     <value>Не удалось подобрать музыку (подробности в логе).</value>
+  </data>
+  <data name="ExportDialog_Cover" xml:space="preserve">
+    <value>Обложка — кадр у курсора ({0})</value>
+  </data>
+  <data name="ExportDialog_CoverTip" xml:space="preserve">
+    <value>Кадр сохранится как JPG рядом с видео (до 2 МБ, как просит YouTube), а в MP4 станет и обложкой внутри файла. Нужен другой кадр — переставьте курсор и откройте экспорт снова</value>
+  </data>
+  <data name="ExportDialog_CoverDrawing" xml:space="preserve">
+    <value>Обложка рисуется…</value>
+  </data>
+  <data name="ExportDialog_CoverFailed" xml:space="preserve">
+    <value>Не удалось нарисовать обложку: {0}</value>
+  </data>
+  <data name="Export_CoverNotDrawn" xml:space="preserve">
+    <value>Обложка не сохранена: не удалось нарисовать кадр.</value>
+  </data>
+  <data name="Export_CoverSaveFailed" xml:space="preserve">
+    <value>Обложка не сохранена: {0}</value>
   </data>
   <data name="ExportDialog_Subtitles" xml:space="preserve">
     <value>Субтитры файлом .srt рядом с видео</value>

@@ -1,4 +1,5 @@
 using AiVideoEditor.Core.Common;
+using AiVideoEditor.Core.Composition;
 using AiVideoEditor.Core.Entities;
 using AiVideoEditor.Core.Export;
 using AiVideoEditor.Core.Interfaces;
@@ -469,6 +470,154 @@ public sealed class ExportWorkflowTests : IDisposable
         _projects.Current.IsDirty = false;
         Assert.Equal(ExportOutcomeKind.Succeeded, (await Workflow(inOut, 0, 0, 0, 0).RunAsync()).Kind);
         Assert.Equal("1\r\n00:00:01,000 --> 00:00:02,000\r\nДавай\r\n\r\n", File.ReadAllText(Output("out.srt")));
+    }
+
+    /// <summary>D088 §4: the frame at the playhead (the last one past the end), drawn once when ticked, beside the video and
+    /// inside an MP4; a failed cover never stops the export and is told at its end.</summary>
+    [Fact]
+    public async Task The_cover_is_the_frame_at_the_playhead_beside_the_video_and_in_the_mp4()
+    {
+        ExportableProject();
+        var (tick, container) = (false, ExportContainer.Mp4);
+        _exportDialog = new ScriptedExportDialog(async d =>
+        {
+            Assert.True(d.HasCover);
+            d.Settings.SelectedContainer = d.Settings.Containers.Single(c => c.Value == container);
+            d.Folder = _root;
+            d.FileName = "out" + ExportFormat.ExtensionOf(container);
+            d.SaveCover = tick;
+            ExportDialogResult? result = null;
+            d.Closed += (_, r) => result = r;
+            await d.ExportCommand.ExecuteAsync(null);
+            return result;
+        });
+        var at = MediaTime.FromFrame(7, _projects.Current.Settings.FrameRate);
+        ExportWorkflow WithCover(params int?[] answers)
+        {
+            _projects.Current.IsDirty = false;
+            var workflow = Workflow(answers);
+            workflow.Playhead = () => at;
+            workflow.CoverEncoder = new FakeJpeg();
+            return workflow;
+        }
+
+        Assert.Equal(ExportOutcomeKind.Succeeded, (await WithCover(Ok).RunAsync()).Kind);
+        Assert.Empty(_export.Rendered);                                            // not ticked: nothing drawn or written
+        Assert.False(File.Exists(Output("out.jpg")));
+
+        tick = true;
+        Assert.Null((await WithCover(Ok).RunAsync()).Note);
+        Assert.Equal((7, new FrameSize(1920, 1080)), _export.Rendered.Single());
+        Assert.Equal(new byte[] { 92, 7 }, File.ReadAllBytes(Output("out.jpg")));
+        Assert.Equal(new byte[] { 92, 7 }, _export.Jobs[^1].CoverJpeg);
+
+        container = ExportContainer.Mkv;                                           // past the end, the old .jpg replaced, not inside
+        _projects.Current.Settings.Export = _projects.Current.Settings.Export with { Container = container };
+        at = MediaTime.FromSeconds(3600);
+        var replaced = WithCover(0, Ok);
+        await replaced.RunAsync();
+        Assert.Contains(_dialogs.Asked, a => a.Message.Contains("out.jpg"));
+        Assert.Null(_export.Jobs[^1].CoverJpeg);
+        var last = _projects.Current.Timeline.Duration().ToFrameCeiling(_projects.Current.Settings.FrameRate) - 1;
+        Assert.Equal(last, _export.Rendered[^1].Frame);
+
+        _export.RenderThrows = new ExportException(ExportFailure.DecodeFailed, "broken");
+        var failed = await WithCover(Ok).RunAsync();
+        Assert.Equal((ExportOutcomeKind.Succeeded, Strings.Export_CoverNotDrawn), (failed.Kind, failed.Note));
+        Assert.Contains(Strings.Export_CoverNotDrawn, _dialogs.Asked[^1].Message);
+    }
+
+    /// <summary>D088 §4: a file of the project is never replaced by the cover; «no» to replacing another stops before the export;
+    /// a cover that can't be written is told at the end.</summary>
+    [Fact]
+    public async Task The_cover_never_replaces_a_project_file_and_asks_before_another()
+    {
+        ExportableProject();
+        _exportDialog = new ScriptedExportDialog(async d =>
+        {
+            (d.Folder, d.FileName, d.SaveCover) = (_root, "out.mp4", true);
+            ExportDialogResult? result = null;
+            d.Closed += (_, r) => result = r;
+            await d.ExportCommand.ExecuteAsync(null);
+            return result;
+        });
+        ExportWorkflow WithCover(params int?[] answers)
+        {
+            _projects.Current.IsDirty = false;
+            var workflow = Workflow(answers);
+            (workflow.Playhead, workflow.CoverEncoder) = (() => MediaTime.Zero, new FakeJpeg());
+            return workflow;
+        }
+        File.WriteAllText(Output("out.jpg"), "photo");
+
+        Assert.Equal(ExportOutcomeKind.NotStarted, (await WithCover(1).RunAsync()).Kind);      // «no»
+        Assert.Empty(_export.Jobs);
+
+        _projects.Current.MediaAssets.Add(new MediaAsset { FilePath = Output("out.jpg") });
+        Assert.Null((await WithCover(Ok).RunAsync()).Note);
+        Assert.Equal("photo", File.ReadAllText(Output("out.jpg")));
+        Assert.True(File.Exists(Output("out-cover.jpg")));
+
+        File.Delete(Output("out-cover.jpg"));
+        Directory.CreateDirectory(Output("out-cover.jpg"));                                    // can't be written
+        var outcome = await WithCover(Ok).RunAsync();
+        Assert.Equal(ExportOutcomeKind.Succeeded, outcome.Kind);
+        Assert.NotNull(outcome.Note);
+    }
+
+    /// <summary>D088 §4: «Экспорт» waits for the cover in the open window — «Отмена» ends the wait, and a cover that never comes
+    /// is given up after the timeout.</summary>
+    [Fact]
+    public async Task A_cover_that_never_comes_is_cancelled_or_given_up()
+    {
+        ExportableProject();
+        var project = _projects.Current;
+        (ExportDialogViewModel Dialog, List<ExportDialogResult?> Closed) Open()
+        {
+            var dialog = new ExportDialogViewModel(project.Timeline, project.Settings.FrameRate,
+                ExportOutput.For(Core.Playback.PlaybackSnapshotBuilder.Build(project, 0), null), Output("out.mp4"), null, null, project.Settings.Export,
+                cover: new ExportCoverSource("0", _ => new TaskCompletionSource<byte[]>().Task)) { SaveCover = true };
+            var closed = new List<ExportDialogResult?>();
+            dialog.Closed += (_, r) => closed.Add(r);
+            return (dialog, closed);
+        }
+
+        var (cancelled, results) = Open();
+        var waiting = cancelled.ExportCommand.ExecuteAsync(null);
+        Assert.True(cancelled.IsDrawingCover);
+        Assert.Empty(results);
+        cancelled.CancelCommand.Execute(null);
+        await waiting;
+        Assert.Null(Assert.Single(results));
+
+        var (late, given) = Open();
+        late.CoverTimeout = TimeSpan.FromMilliseconds(50);
+        await late.ExportCommand.ExecuteAsync(null);
+        Assert.Equal((true, null), (Assert.Single(given)!.SaveCover, given[0]!.Cover));
+    }
+
+    private sealed class FakeJpeg : IJpegEncoder
+    {
+        public byte[] Encode(RenderedFrame frame, int quality) => new[] { (byte)quality, frame.Pixels[0] };
+    }
+
+    /// <summary>D088 §4: the cover's size and weight; the app's own JPEG encoder.</summary>
+    [Fact]
+    public void The_cover_is_at_most_1920_and_two_megabytes()
+    {
+        Assert.Equal(new FrameSize(1920, 1080), ExportCover.SizeFor(new FrameSize(3840, 2160)));
+        Assert.Equal(new FrameSize(1080, 1920), ExportCover.SizeFor(new FrameSize(2160, 3840)));
+        Assert.Equal(new FrameSize(1280, 720), ExportCover.SizeFor(new FrameSize(1280, 720)));
+
+        var noise = new byte[640 * 360 * 4];
+        new Random(1).NextBytes(noise);
+        var frame = new RenderedFrame(new FrameSize(640, 360), noise);
+        var encoder = new AiVideoEditor.App.Composition.SkiaJpegEncoder();
+        var best = ExportCover.Jpeg(frame, encoder);
+        Assert.Equal(new byte[] { 0xFF, 0xD8, 0xFF }, best[..3]);
+        Assert.Equal(encoder.Encode(frame, ExportCover.BestQuality), best);
+        Assert.InRange(ExportCover.Jpeg(frame, encoder, best.Length - 1).Length, 1, best.Length - 1);
+        Assert.Equal(encoder.Encode(frame, ExportCover.WorstQuality), ExportCover.Jpeg(frame, encoder, 1));
     }
 
     // --- Output file ------------------------------------------------------------------------------
@@ -1048,6 +1197,16 @@ public sealed class ExportWorkflowTests : IDisposable
         public bool Available { get; set; } = true;
         public Exception? Throw { get; set; }
         public List<ExportJob> Jobs { get; } = new();
+        public List<(long Frame, FrameSize Size)> Rendered { get; } = new();
+        public Exception? RenderThrows { get; set; }
+
+        public Task<RenderedFrame> RenderFrameAsync(ExportJob job, long timelineFrame, FrameSize size, CancellationToken ct = default)
+        {
+            if (RenderThrows is not null) return Task.FromException<RenderedFrame>(RenderThrows);
+            Rendered.Add((timelineFrame, size));
+            return Task.FromResult(new RenderedFrame(size, new[] { (byte)timelineFrame }));
+        }
+
         public CancellationToken Token { get; private set; }
         public Task Started => _started.Task;
 

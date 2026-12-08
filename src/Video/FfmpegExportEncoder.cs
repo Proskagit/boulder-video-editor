@@ -39,7 +39,10 @@ public sealed class FfmpegExportEncoder : IExportEncoder
         _capabilities = capabilities;
     }
 
-    public async Task<IExportEncoding> StartAsync(ExportOutput output, ExportEncoding encoding, string destinationPath, CancellationToken ct = default)
+    public Task<IExportEncoding> StartAsync(ExportOutput output, ExportEncoding encoding, string destinationPath, CancellationToken ct = default) =>
+        StartAsync(output, encoding, destinationPath, null, ct);
+
+    public async Task<IExportEncoding> StartAsync(ExportOutput output, ExportEncoding encoding, string destinationPath, byte[]? coverJpeg, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(output);
         ArgumentNullException.ThrowIfNull(encoding);
@@ -79,7 +82,8 @@ public sealed class FfmpegExportEncoder : IExportEncoder
         var videoTemp = Path.Combine(folder, baseName + ".partial" + ExportFormat.ExtensionOf(encoding.Container));
         var running = new FfmpegExportEncoding(ffmpeg, output, encoding, plan, destinationPath, audioTemp, videoTemp, _logger)
         {
-            FallbackReason = fallback
+            FallbackReason = fallback,
+            CoverTemp = encoding.Container == ExportContainer.Mp4 && coverJpeg is not null ? WriteCover(Path.Combine(folder, baseName + ".cover.jpg"), coverJpeg) : null
         };
         try
         {
@@ -91,6 +95,23 @@ public sealed class FfmpegExportEncoder : IExportEncoder
             throw;
         }
         return running;
+    }
+
+    /// <summary>D088 §4: the cover as a temporary file for the muxer; null when it can't be written (the video goes without it).</summary>
+    private string? WriteCover(string path, byte[] jpeg)
+    {
+        try
+        {
+            File.WriteAllBytes(path, jpeg);
+            return path;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "The cover '{Path}' could not be written; the video is exported without it.", path);
+            try { File.Delete(path); }      // a part of it (a full disk)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            return null;
+        }
     }
 
     /// <summary>"H.264", "HEVC", "AV1".</summary>
@@ -120,35 +141,48 @@ public sealed class FfmpegExportEncoder : IExportEncoder
     /// <summary>Pass 2: BGRA canvases on stdin (exact rational rate) + the encoded audio → the MP4, encoded by
     /// <paramref name="plan"/> (D059 §3). The input, the colour conversion (on the CPU and the same for both encoders: NVENC
     /// receives the converted yuv420p frames, never BGRA — the research §4), the tags, the audio copy and the container are
-    /// the same for every plan; libx264 at constant quality is exactly the D028 command line.</summary>
+    /// the same for every plan; libx264 at constant quality is exactly the D028 command line. D088 §4: with
+    /// <paramref name="coverPath"/> (MP4) the JPEG is copied in as the file's attached picture — not a track of the video;
+    /// the video's own options then name its stream.</summary>
     internal static List<string> VideoArguments(ExportOutput output, ExportVideoPlan plan, string audioPath, string videoPath,
-        ExportContainer container = ExportContainer.Mp4)
+        ExportContainer container = ExportContainer.Mp4, string? coverPath = null)
     {
         var args = new List<string>(Common)
         {
             "-f", "rawvideo", "-pix_fmt", "bgra", "-s", $"{Invariant(output.Size.Width)}x{Invariant(output.Size.Height)}",
             "-framerate", $"{Invariant(output.FrameRate.Numerator)}/{Invariant(output.FrameRate.Denominator)}", "-i", "pipe:0",
-            "-i", audioPath,
-            "-map", "0:v:0", "-map", "1:a:0",
+            "-i", audioPath
+        };
+        if (coverPath is not null) args.AddRange(new[] { "-f", "jpeg_pipe", "-i", coverPath });   // not image2: a «%» in the name is no pattern
+        args.AddRange(new[] { "-map", "0:v:0", "-map", "1:a:0" });
+        if (coverPath is not null) args.AddRange(new[] { "-map", "2:v:0" });
+        var video = new List<string>
+        {
             // BGRA → YUV with the BT.709 matrix, limited range, 4:2:0; the frames are tagged so the encoder writes every tag.
             "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p," +
                    "setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709",
             "-fps_mode", "passthrough"
         };
-        args.AddRange(CodecArguments(plan));
+        video.AddRange(CodecArguments(plan));
         // D076: HEVC in MP4 / MOV tagged hvc1 — what Apple's and Windows' players read (Matroska has no such tag).
-        if (plan.Codec == ExportVideoCodec.Hevc && container != ExportContainer.Mkv) args.AddRange(new[] { "-tag:v", "hvc1" });
-        args.AddRange(new[]
+        if (plan.Codec == ExportVideoCodec.Hevc && container != ExportContainer.Mkv) video.AddRange(new[] { "-tag:v", "hvc1" });
+        video.AddRange(new[]
         {
             "-pix_fmt", "yuv420p",
-            "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
-            "-c:a", "copy"
+            "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"
         });
+        args.AddRange(coverPath is null ? video : FirstVideoOnly(video));
+        args.AddRange(new[] { "-c:a", "copy" });
+        if (coverPath is not null) args.AddRange(new[] { "-c:v:1", "copy", "-disposition:v:1", "attached_pic" });
         // D076: the index at the front — MP4 / MOV with +faststart (the D023 command line), Matroska with its cues first.
         args.AddRange(container == ExportContainer.Mkv ? new[] { "-cues_to_front", "1" } : new[] { "-movflags", "+faststart" });
         args.AddRange(new[] { "-f", ExportFormat.MuxerOf(container), videoPath });
         return args;
     }
+
+    /// <summary>D088 §4: option–value pairs of the video named for the first video stream, so none reaches the copied cover.</summary>
+    private static IEnumerable<string> FirstVideoOnly(IReadOnlyList<string> pairs) => pairs.Select((arg, i) => i % 2 == 1 ? arg
+        : arg == "-vf" ? "-filter:v:0" : arg.EndsWith(":v", StringComparison.Ordinal) ? arg + ":0" : arg + ":v:0");
 
     /// <summary>The encoder's own options of <paramref name="plan"/> (also those of the NVENC trial encoding).</summary>
     internal static List<string> CodecArguments(ExportVideoPlan plan)
@@ -260,6 +294,9 @@ internal sealed class FfmpegExportEncoding : IExportEncoding
     internal string AudioTemp { get; }
     internal string VideoTemp { get; }
 
+    /// <summary>D088 §4: the cover for the muxer; null: none.</summary>
+    internal string? CoverTemp { get; init; }
+
     internal void StartAudio() => _audio = Start(FfmpegExportEncoder.AudioArguments(_encoding, AudioTemp), "audio");
 
     public async ValueTask WriteAudioAsync(ReadOnlyMemory<float> interleaved, CancellationToken ct = default)
@@ -296,7 +333,8 @@ internal sealed class FfmpegExportEncoding : IExportEncoding
             throw new InvalidOperationException($"More frames than the export's {_output.FrameCount}.");
 
         if (!_audioDone) await FinishAudioAsync(ct);
-        _video ??= Start(FfmpegExportEncoder.VideoArguments(_output, _plan, AudioTemp, VideoTemp, _encoding.Container), "video");
+        _video ??= Start(FfmpegExportEncoder.VideoArguments(_output, _plan, AudioTemp, VideoTemp, _encoding.Container,
+            CoverTemp is not null && File.Exists(CoverTemp) ? CoverTemp : null), "video");     // a cover removed meanwhile never stops the export
 
         if (stride == rowBytes)
         {
@@ -428,6 +466,7 @@ internal sealed class FfmpegExportEncoding : IExportEncoding
         if (_audio is not null) { await _audio.DisposeAsync(); _audio = null; }
         if (_video is not null) { await _video.DisposeAsync(); _video = null; }
         Delete(AudioTemp);
+        if (CoverTemp is not null) Delete(CoverTemp);
         if (!_completed) Delete(VideoTemp);
     }
 

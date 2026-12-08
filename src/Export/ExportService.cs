@@ -69,6 +69,21 @@ public sealed class ExportService : IExportService
         return Task.Run(() => RunAsync(job, progress, ct), ct);
     }
 
+    public Task<RenderedFrame> RenderFrameAsync(ExportJob job, long timelineFrame, FrameSize size, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        return Task.Run(async () =>
+        {
+            var output = ExportOutput.For(job.Snapshot, new ExportRange(timelineFrame, timelineFrame + 1), size);
+            await using var frames = new ExportFrameSource(job.Snapshot, _videoDecoder, _decode, output);
+            var frame = await frames.GetFrameAsync(0, ct);
+            using var rasterizer = _rasterizerFactory() ?? throw new InvalidOperationException("The rasterizer factory returned null.");
+            var pixels = new byte[checked(size.Width * size.Height * 4)];
+            rasterizer.Render(frame.DrawPlan(), pixels, size.Width * 4, ct);
+            return new RenderedFrame(size, pixels);
+        }, ct);
+    }
+
     private async Task RunAsync(ExportJob job, IProgress<ExportProgress>? progress, CancellationToken ct)
     {
         var output = job.Output;
@@ -142,7 +157,9 @@ public sealed class ExportService : IExportService
         {
             for (var i = 0; i < count; i++)
                 rasterizers.Add(_rasterizerFactory() ?? throw new InvalidOperationException("The rasterizer factory returned null."));
-            await using var encoding = await _encoder.StartAsync(output, settings, job.OutputPath, ct);
+            await using var encoding = await (job.CoverJpeg is { } cover
+                ? _encoder.StartAsync(output, settings, job.OutputPath, cover, ct)
+                : _encoder.StartAsync(output, settings, job.OutputPath, ct));
             attempt.Hardware = encoding.IsHardware;
             attempt.Description = encoding.EncoderDescription;
             _logger.LogInformation("Export pipeline: {Rasterizers} rasterizers, {Queued} queued frames; video encoder {Encoder}.",

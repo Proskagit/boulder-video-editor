@@ -557,7 +557,8 @@ public sealed class SetClipPropertiesCommand(Clip clip, ClipPropertyValues befor
         ClipPropertyFields.LineSpacing => "Change Line Spacing",
         ClipPropertyFields.BoxWidth => "Change Text Width",
         ClipPropertyFields.OutlineEnabled or ClipPropertyFields.OutlineColor or ClipPropertyFields.OutlineThickness => "Change Outline",
-        ClipPropertyFields.BackgroundEnabled or ClipPropertyFields.BackgroundColor or ClipPropertyFields.BackgroundOpacity => "Change Text Background",
+        ClipPropertyFields.BackgroundEnabled or ClipPropertyFields.BackgroundColor or ClipPropertyFields.BackgroundOpacity or
+            ClipPropertyFields.BackgroundCorner or ClipPropertyFields.BackgroundPerLine => "Change Text Background",
         _ when (fields & ~(ClipPropertyFields.MotionIn | ClipPropertyFields.FadeIn)) == 0 => "Change Appearance",
         _ when (fields & ~(ClipPropertyFields.MotionOut | ClipPropertyFields.FadeOut)) == 0 => "Change Disappearance",
         _ when (fields & ~ClipPropertyFields.Template) == 0 => "Change Template",

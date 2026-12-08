@@ -182,6 +182,22 @@ public class TemplateEditTests
             new ClipPropertyChange { Visual = VisualProperties.Default }).Message);
     }
 
+    /// <summary>D088 §3: both parts of a split and a duplicate keep the plates' shifts.</summary>
+    [Fact]
+    public void A_split_and_a_duplicate_keep_the_shifts()
+    {
+        var f = new TimelineFixture();
+        var clip = Add(f, TemplateKind.Boulder, 30);
+        (clip.PlateOffset, clip.HeartOffset) = (new Core.Composition.PointD(0.1, -0.2), new Core.Composition.PointD(0, 0.3));
+
+        Ok(f.Service.Split(clip.TimelineStart + MediaTime.FromFrame(20, f.Rate), new[] { clip.Id }));
+        Ok(f.Service.DuplicateClips(new[] { clip.Id }));
+
+        var all = f.Project.Timeline.VideoTracks.SelectMany(t => t.Clips).OfType<TemplateClip>().ToList();
+        Assert.Equal(3, all.Count);
+        Assert.All(all, c => Assert.Equal((clip.PlateOffset, clip.HeartOffset), (c.PlateOffset, c.HeartOffset)));
+    }
+
     [Fact]
     public void Split_keeps_the_outer_animation_and_continues_the_counter()
     {
